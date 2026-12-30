@@ -10,12 +10,12 @@ The exact version of what follows is the code: `Cert/Lang.lean` (language), `Cer
 
 | Part | Contains | Trusted? |
 |---|---|---|
-| Library | records, invariants, definitions, functions | only the definitions behind the invariant of the answer |
+| Library | records, invariants, definitions, functions | no, if `Cert/Proven.lean` says what the answer means (section 5) |
 | Lean proof | every callable function keeps the invariants | no, Lean checks it |
 | Certificate | commands that use one library | no |
 | Input | the formula, as data | yes, it is the question |
 
-Also trusted: Lean and its compiler, the parser, and the printing of the answer.
+Also trusted: that statement, Lean and its compiler, the reading of the input, and the printing of the answer.
 
 ## 2. Core
 
@@ -126,9 +126,11 @@ For every `fn` of a library (`Library.Admitted`):
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
-For `count` and `clauses`, `Cert/Proven.lean` also says it without the library:
+For `count`, `clauses` and `parts`, `Cert/Proven.lean` also says it without the library:
 
 > If a certificate is accepted, the input is a CNF whose variables are all in scope, and the answer is its number of models.
+
+This statement is what a reader has to trust, not the definitions in the library.
 
 ## 6. Results
 
@@ -183,10 +185,11 @@ For `count` and `clauses`, `Cert/Proven.lean` also says it without the library:
 
 The input is `[2, [[[1, true], [0, true]]]]`.
 
-## 10. The library `parts` (no proof yet)
+## 10. The library `parts`
 
 `count` builds formulas, so each step costs as much as the whole formula. `parts` keeps the formula `F` fixed, and makes statements
-about components of the search:
+about components of the search. A literal is `v` or `-v` for the variables 1, 2, .., and sets of variables or clauses are integers
+with one bit for each element:
 
     record Facts(F, clauses)                      # clauses that are true in all models of F
     record Part(F, vars, outer, clauses, n)

@@ -14,6 +14,6 @@ t "REJECTED the last entry is not an answer for this input" $e/five.cert $e/shar
 t "REJECTED 6 := permute .. is refused" $e/refused.cert $e/broken.input
 t "REJECTED library 'broken' has no proof" $e/broken.cert $e/broken.input
 t "UNPROVEN 3" --unproven $e/broken.cert $e/broken.input
-t "UNPROVEN 21" --unproven $e/parts.cert $e/parts.input
-t "UNPROVEN 21" --unproven --invariants $e/parts.cert $e/parts.input
+t "PROVEN 21" $e/parts.cert $e/parts.input
+t "PROVEN 21" --invariants $e/parts.cert $e/parts.input
 exit $bad

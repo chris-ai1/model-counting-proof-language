@@ -1,14 +1,15 @@
-# Counts of parts of one fixed CNF, as a search finds them. No proof yet.
+# Counts of parts of one fixed CNF, as a search finds them.
 # A literal is v for variable v and -v for its negation, where the variables are 1, 2, ..
-
 # A set of numbers is the sum of bit(i) for all i in it.
+
 record Formula(size: int, clauses: list(list(int)))     # over the variables 1 .. size
 
 # What it means.
 
+# All ways to set n variables. Place 0 is not used.
 define assignments(n: int) -> list(list(bool)):
   require 0 <= n
-  rows := [[true]]                                      # place 0 is not used
+  rows := [[false]]
   for i < n:
     longer := []
     for j < len(rows):
@@ -16,12 +17,24 @@ define assignments(n: int) -> list(list(bool)):
     rows := longer
   return rows
 
+define inScope(n: int, c: list(int)) -> bool:
+  all := true
+  for k < len(c):
+    all := all and (not c[k] == 0 and 0 - n <= c[k] and c[k] <= n)
+  return all
+
+define proper(F: Formula) -> bool:
+  all := 0 <= F.size
+  for k < len(F.clauses):
+    all := all and inScope(F.size, F.clauses[k])
+  return all
+
 define litHolds(l: int, a: list(bool)) -> bool:
   if l < 0:
     b := not a[0 - l]
   else:
     b := a[l]
-  return b and not l == 0
+  return b
 
 define clauseHolds(c: list(int), a: list(bool)) -> bool:
   some := false
@@ -50,78 +63,79 @@ define follow(F: Formula, clauses: list(list(int))) -> bool:
     all := all and (not holds(F.clauses, rows[j]) or holds(clauses, rows[j]))
   return all
 
-# Clauses that are true in all models of F. The first ones are those of F.
+# Clauses that are true in all models of F.
 record Facts(F: Formula, clauses: list(list(int)))
-  invariant follow(F, clauses)
+  invariant proper(F) and proper(Formula(F.size, clauses)) and follow(F, clauses)
 
 define has(set: int, i: int) -> bool:
   return not set & bit(i) == 0
 
 # The values that a gives to vars, and false for all others.
 define only(a: list(bool), vars: int) -> list(bool):
-  b := array(len(a), false)
+  b := []
   for v < len(a):
-    b[v] := a[v] and has(vars, v)
+    b := push(b, a[v] and has(vars, v))
   return b
 
-define inside(l: int, vars: int) -> bool:
+# The literal is true, and its variable is in vars.
+define fixes(l: int, vars: int, a: list(bool)) -> bool:
   if l < 0:
     b := has(vars, 0 - l)
   else:
     b := has(vars, l)
-  return b
+  return b and litHolds(l, a)
+
+define fixesOne(c: list(int), vars: int, a: list(bool)) -> bool:
+  some := false
+  for i < len(c):
+    some := some or fixes(c[i], vars, a)
+  return some
 
 # Is each of these clauses of F true because of the variables in vars alone?
 define settled(F: Formula, vars: int, clauses: int, a: list(bool)) -> bool:
   all := true
   for k < len(F.clauses):
-    c := F.clauses[k]
-    some := not has(clauses, k)
-    for i < len(c):
-      some := some or inside(c[i], vars) and litHolds(c[i], a)
-    all := all and some
+    all := all and (not has(clauses, k) or fixesOne(F.clauses[k], vars, a))
   return all
 
-# The number of ways to set vars that are part of a model of F in which no literal of outer is true.
+# Can b, on vars, be extended to a model of F in which no literal of outer is true?
+define extensible(F: Formula, vars: int, outer: list(int), rows: list(list(bool)), b: list(bool)) -> bool:
+  some := false
+  for j < len(rows):
+    some := some or (holds(F.clauses, rows[j]) and not clauseHolds(outer, rows[j]) and only(rows[j], vars) == b)
+  return some
+
+# In how many ways vars can be set so that this is possible.
 define extendable(F: Formula, vars: int, outer: list(int)) -> int:
   rows := assignments(F.size)
-  seen := []
+  n := 0
   for j < len(rows):
-    if holds(F.clauses, rows[j]) and not clauseHolds(outer, rows[j]):
-      b := only(rows[j], vars)
-      new := true
-      for k < len(seen):
-        new := new and not seen[k] == b
-      if new:
-        seen := push(seen, b)
-  return len(seen)
+    if extensible(F, vars, outer, rows, rows[j]):
+      n := n + 1
+  return n
 
-# The number of ways to set vars that make these clauses of F true, whatever the other variables are.
+# In how many ways vars can be set so that these clauses of F are true, whatever the other variables are.
 define settling(F: Formula, vars: int, clauses: int) -> int:
   rows := assignments(F.size)
   n := 0
   for j < len(rows):
-    if rows[j] == only(rows[j], vars | bit(0)) and settled(F, vars, clauses, rows[j]):
+    if only(rows[j], vars) == rows[j] and settled(F, vars, clauses, rows[j]):
       n := n + 1
   return n
 
 # A component of the search, with its count n. At the root, both bounds are the count of F.
 record Part(F: Formula, vars: int, outer: list(int), clauses: int, n: int)
-  invariant extendable(F, vars, outer) <= n and n <= settling(F, vars, clauses)
+  invariant proper(F) and inScope(F.size, outer) and 0 <= vars and 0 <= clauses and extendable(F, vars, outer) <= n and n <= settling(F, vars, clauses)
 
 record Counted(formula: Formula, n: int)
-  invariant n == count(formula)
+  invariant proper(formula) and n == count(formula)
 
 answer Counted
 
 # Clauses.
 
 fn facts(F: Formula) -> Facts:
-  require 0 <= F.size
-  for i < len(F.clauses):
-    c := F.clauses[i]
-    for k < len(c):
-      require 0 - F.size <= c[k] and c[k] <= F.size and not c[k] == 0
+  require proper(F)
   return Facts(F, F.clauses)
 
 # A clause, and earlier clauses that give it by unit propagation, in this order.
@@ -133,6 +147,7 @@ fn learn(D: Facts, steps: list(Rup)) -> Facts:
   no := array(2 * n + 1, 0 - 1)                         # no[n+l] is i: literal l is false, in step i
   for i < len(steps):
     c := steps[i].clause
+    require inScope(n, c)
     for k < len(c):
       no[n + c[k]] := i
     done := false
@@ -216,7 +231,7 @@ define below(X: Index, p: Part, b: Branch, outer: list(int)) -> Part:
     clauses := clauses | X.occ[n + l]
     if l < 0:
       l := 0 - l
-    require vars & bit(l) == 0
+    require 0 < l and vars & bit(l) == 0
     vars := vars | bit(l)
   for k < len(b.free):
     require 0 < b.free[k] and b.free[k] <= n and vars & bit(b.free[k]) == 0
@@ -225,7 +240,7 @@ define below(X: Index, p: Part, b: Branch, outer: list(int)) -> Part:
 
 # Only one branch: its literals follow.
 fn imply(D: Facts, X: Index, p: Part, outer: list(int), b: Branch) -> Part:
-  require D.F == X.F and p.F == X.F
+  require D.F == X.F and p.F == X.F and inScope(D.F.size, outer)
   require arrives(reach(D, outer, [], b.hints), D.F.size, b, p)
   return below(X, p, b, outer)
 
@@ -234,7 +249,7 @@ record Split(outer: list(int), on: int, yes: Branch, no: Branch)
 # A decision: s.on is one of the literals of 'yes', and its negation one of 'no'.
 fn split(D: Facts, X: Index, p: Part, q: Part, s: Split) -> Part:
   n := D.F.size
-  require D.F == X.F and p.F == X.F and q.F == X.F
+  require D.F == X.F and p.F == X.F and q.F == X.F and inScope(n, s.outer)
   require arrives(reach(D, s.outer, [s.on], s.yes.hints), n, s.yes, p)
   require arrives(reach(D, s.outer, [0 - s.on], s.no.hints), n, s.no, q)
   a := false

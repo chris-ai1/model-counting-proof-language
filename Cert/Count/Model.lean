@@ -38,4 +38,10 @@ def clauseValue (c : List Lit) : Value := .list (c.map Lit.value).toArray
 def clausesValue (cs : List (List Lit)) : Value := .list (cs.map clauseValue).toArray
 def Formula.value (F : Formula) : Value := .list #[.int F.size, clausesValue F.clauses]
 
+/-! The same with signed numbers for the literals, as in DIMACS: variable `v` is `v+1`, and its negation `-(v+1)`. -/
+
+def Lit.signed (l : Lit) : Int := if l.positive then l.var + 1 else -(l.var + 1)
+def signedClause (c : List Lit) : Value := .list (c.map fun l => .int l.signed).toArray
+def Formula.signed (F : Formula) : Value := .list #[.int F.size, .list (F.clauses.map signedClause).toArray]
+
 end Cert

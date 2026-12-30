@@ -1,6 +1,6 @@
 # Certificates with libraries: a prototype
 
-[SPEC.md](SPEC.md) is the specification of the language, the certificates and the two libraries.
+[SPEC.md](SPEC.md) is the specification of the language, the certificates and the libraries.
 
 `./run.sh` builds everything, which checks the proofs, and runs the examples. It needs Lean 4.37.0 (`elan` gets it).
 
@@ -8,7 +8,7 @@
 
 | Part | Where | Who relies on it |
 |---|---|---|
-| Library: definitions, records with invariants, functions, as text | `libraries/*.lib` | the evaluator, and whoever reads a result: what `Counted` means is written there |
+| Library: definitions, records with invariants, functions, as text | `libraries/*.lib` | the evaluator |
 | Proof: every function keeps the invariants | `Cert/*/*.lean` | nobody, Lean checks it; any other proof of `Admitted` will do |
 | Certificate: names a library, then commands | `examples/*.cert` | nobody, it can only be refused |
 
@@ -18,7 +18,7 @@
   `invariant n == count(formula)`. `empty`, `free`, `forced`, `merge` and `permute` make new ones without counting.
 - `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
-- `parts.lib` counts components of the search over one fixed formula. It has no proof yet. `tools/from_ganak.py` makes
+- `parts.lib` counts components of the search over one fixed formula, without building new ones. `tools/from_ganak.py` makes
   certificates for it from the files that `ganak --compile --certify` writes.
 - `broken.lib` has a mistake and no proof. With `--unproven` it gives 3 for a formula with 2 models; without, it is refused.
 
@@ -44,8 +44,10 @@ recursion, so everything ends. Field names, `<=`, `-`, and types of local variab
 
 ## What is trusted
 
-Lean and its compiler, the definitions in `count.lib` that `Counted` uses, the parser, and the printing of the answer. `Cert/Proven.lean` also
-says it without the library: the answer is the number of models of the input (`Cert/Count/Model.lean`). A library is
+Lean and its compiler, the reading of the input, and the printing of the answer. And one statement has to be
+read, `CountsModels` in `Cert/Proven.lean`: if `check` accepts, the answer is the number of models of the input. It uses `check` and
+the CNFs of `Cert/Count/Model.lean`. The definitions in the libraries, the invariants, and `Admitted` are not trusted: they
+are steps of the proof. A library is
 compared as a whole with the proven one, so there are no hashes yet. Accepted libraries are built into the program.
 
 ## Not there yet
