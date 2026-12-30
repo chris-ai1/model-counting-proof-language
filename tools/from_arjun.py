@@ -3,7 +3,7 @@
 variables (SBVA). How Arjun got there is not needed: this derives its clauses, then removes the variables that it removed.
 
 usage: from_arjun.py CADICAL F.cnf STAGES OUT        writes OUT.cert (up to the simplified formula), OUT.input, OUT.cnf
-       from_arjun.py join OUT PARTS.cert             PARTS.cert is for OUT.cnf: writes OUT.full.cert, with the count of F
+       from_arjun.py join OUT COUNT.cert             COUNT.cert, of from_ganak.py, is for OUT.cnf: writes OUT.full.cert, with the count of F
 """
 import heapq, json, os, re, subprocess, sys, tempfile
 from collections import defaultdict
@@ -535,10 +535,10 @@ def convert(cadical, cnf, stage, out):
                   hints=sum(len(s[2]) for s in steps), gone=sum(len(r[2]) for r in w.rounds), free=len(wait), new=two["n"] - one["n"], cadical=w.calls)))
 
 
-def join(out, parts):
+def join(out, count):
     lines = open(out + ".cert").read().splitlines()
-    p = open(parts).read().splitlines()
-    if p[0] != "library parts" or not p[1].startswith("0 := literal Formula "):
+    p = open(count).read().splitlines()
+    if p[0] != "library components" or not p[1].startswith("0 := literal Formula "):
         die("not a certificate of from_ganak.py")
     F, _, _, R = lines[-1].split()                        # F := result R
     move = lambda a: str(int(a) + int(F))

@@ -1,29 +1,29 @@
-import Arjun.Proof.Gone
+import Arjun.Proof.Eliminate
 /-
 All of `reduce`: the start, the rounds, and the new names in the end.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 set_option linter.unusedSimpArgs false
 
 variable {C : Calls}
 
-/-- The count, as `parts.lib` defines it -/
+/-- The count, as `components.lib` defines it -/
 def number (n : Nat) (cs : List (List Int)) : Nat := (table n).countP fun r => cnf (ofRow r) cs
 
 /-! Data -/
 
-abbrev Gone := Int × List Int × List Int × List Int × List (List Int × List Int)
-abbrev Round := List (Int × List Int) × List (Int × List Int × List Int) × List Gone × List Int
+abbrev Eliminated := Int × List Int × List Int × List Int × List (List Int × List Int)
+abbrev Round := List (Int × List Int) × List (Int × List Int × List Int) × List Eliminated × List Int
 
-def newV (p : Int × List Int) : Value := newValue p.1 p.2
+def gateV (p : Int × List Int) : Value := gateValue p.1 p.2
 def stepV (p : Int × List Int × List Int) : Value := stepValue p.1 p.2.1 p.2.2
-def goneV (p : Gone) : Value := goneValue p.1 p.2.1 p.2.2.1 p.2.2.2.1 p.2.2.2.2
+def elimV (p : Eliminated) : Value := elimValue p.1 p.2.1 p.2.2.1 p.2.2.2.1 p.2.2.2.2
 def roundV (p : Round) : Value :=
-  .list #[.list (p.1.map newV).toArray, .list (p.2.1.map stepV).toArray, .list (p.2.2.1.map goneV).toArray, ints p.2.2.2]
+  .list #[.list (p.1.map gateV).toArray, .list (p.2.1.map stepV).toArray, .list (p.2.2.1.map elimV).toArray, ints p.2.2.2]
 
-theorem new_ok (v : Value) : arjun.New.Ok C v ↔ ∃ p, v = newV p := by
+theorem gate_ok (v : Value) : arjun.AndGate.Ok C v ↔ ∃ p, v = gateV p := by
   constructor
   · rintro ⟨x, _, rfl, ⟨a, rfl⟩, y, _, e, hy, e'⟩
     cases e; cases e'
@@ -32,7 +32,7 @@ theorem new_ok (v : Value) : arjun.New.Ok C v ↔ ∃ p, v = newV p := by
   · rintro ⟨p, rfl⟩
     exact ⟨_, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, rfl⟩
 
-theorem step_ok (v : Value) : arjun.Step.Ok C v ↔ ∃ p, v = stepV p := by
+theorem step_ok (v : Value) : arjun.ClauseStep.Ok C v ↔ ∃ p, v = stepV p := by
   constructor
   · rintro ⟨x, _, rfl, ⟨a, rfl⟩, y, _, e, hy, z, _, e', hz, e''⟩
     cases e; cases e'; cases e''
@@ -42,7 +42,7 @@ theorem step_ok (v : Value) : arjun.Step.Ok C v ↔ ∃ p, v = stepV p := by
   · rintro ⟨p, rfl⟩
     exact ⟨_, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, rfl⟩
 
-theorem gone_ok (v : Value) : arjun.Gone.Ok C v ↔ ∃ p, v = goneV p := by
+theorem elim_ok (v : Value) : arjun.Eliminated.Ok C v ↔ ∃ p, v = elimV p := by
   constructor
   · rintro ⟨x, _, rfl, ⟨a, rfl⟩, y, _, e, hy, z, _, e', hz, w, _, e'', hw, u, _, e3, hu, e4⟩
     cases e; cases e'; cases e''; cases e3; cases e4
@@ -59,14 +59,14 @@ theorem round_ok (v : Value) : arjun.Round.Ok C v ↔ ∃ p, v = roundV p := by
   constructor
   · rintro ⟨x, _, rfl, hx, y, _, e, hy, z, _, e', hz, w, _, e'', hw, e3⟩
     cases e; cases e'; cases e''; cases e3
-    obtain ⟨a, rfl⟩ := (list_ok new_ok _).mp hx
+    obtain ⟨a, rfl⟩ := (list_ok gate_ok _).mp hx
     obtain ⟨b, rfl⟩ := (list_ok step_ok _).mp hy
-    obtain ⟨c, rfl⟩ := (list_ok gone_ok _).mp hz
+    obtain ⟨c, rfl⟩ := (list_ok elim_ok _).mp hz
     obtain ⟨d, rfl⟩ := (ints_ok _).mp hw
     exact ⟨(a, b, c, d), rfl⟩
   · rintro ⟨p, rfl⟩
-    exact ⟨_, _, rfl, (list_ok new_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (list_ok step_ok _).mpr ⟨_, rfl⟩,
-      _, _, rfl, (list_ok gone_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, rfl⟩
+    exact ⟨_, _, rfl, (list_ok gate_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (list_ok step_ok _).mpr ⟨_, rfl⟩,
+      _, _, rfl, (list_ok elim_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, rfl⟩
 
 /-! The rounds -/
 
@@ -110,9 +110,9 @@ theorem rounds_some {N n : Nat} {e e' : Env} {rs : List Round} (d : Done N n e) 
   have r3 := ((exec_keeps h3).2 16 rfl).trans r2
   have r4 := ((exec_keeps h4).2 16 rfl).trans r3
   have r5 := ((exec_keeps h5).2 16 rfl).trans r4
-  have d3 := each_some (g := newV) (body := newBody) d2 r2 rfl rfl (fun e e' a ⟨_, _, _, _, s⟩ hi h => new_some s hi h) h3
+  have d3 := each_some (g := gateV) (body := gateBody) d2 r2 rfl rfl (fun e e' a ⟨_, _, _, _, s⟩ hi h => gate_some s hi h) h3
   have d4 := each_some (g := stepV) (body := stepBody) d3 r3 rfl rfl (fun e e' a ⟨_, _, _, _, s⟩ hi h => step_some s hi h) h4
-  have d5 := each_some (g := goneV) (body := goneBody) d4 r4 rfl rfl (fun e e' a ⟨_, _, _, _, s⟩ hi h => gone_some s hi h) h5
+  have d5 := each_some (g := elimV) (body := elimBody) d4 r4 rfl rfl (fun e e' a ⟨_, _, _, _, s⟩ hi h => elim_some s hi h) h5
   exact each_some (g := Value.int) (body := freeBody) d5 r5 rfl rfl (fun e e' a ⟨_, _, _, _, s⟩ hi h => free_some s hi h) h6
 
 /-! The start -/

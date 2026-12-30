@@ -78,7 +78,7 @@ Indentation gives the blocks. `#` starts a comment. Names have to be defined bef
 
 - Certificates can call an `fn`. They cannot call a `define`, which only gives meaning.
 - An invariant is an expression over the fields. The evaluator never runs it.
-- `answer` names a record of two fields, the input and the answer. A library that extends another one takes it over.
+- `answer` names a record of two fields, the input and the answer. A library that extends another one takes it over. A base for others needs none.
 - `return` appears once, as the last line of a function.
 
 Operators, the loosest first:
@@ -132,7 +132,7 @@ For every `fn` of a library (`Library.Admitted`):
 
 | Claim | Libraries | The answer |
 |---|---|---|
-| `CountsModels` | `count`, `clauses`, `parts`, `arjun` | is its number of models |
+| `CountsModels` | `count`, `clauses`, `components`, `arjun` | is its number of models |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
 The claim is what a reader has to trust, not the definitions in the library.
@@ -148,7 +148,7 @@ The claim is what a reader has to trust, not the definitions in the library.
 ## 7. The library `count`
 
     record Lit(var: int, positive: bool)
-    record Formula(size: int, clauses: list(list(Lit)))      # variables 0 .. size-1
+    record Formula(nvars: int, clauses: list(list(Lit)))      # variables 0 .. nvars-1
     record Counted(formula: Formula, n: int)
       invariant n == count(formula)
     answer Counted
@@ -190,30 +190,33 @@ The claim is what a reader has to trust, not the definitions in the library.
 
 The input is `[2, [[[1, true], [0, true]]]]`.
 
-## 10. The library `parts`
+## 10. The libraries `cnf` and `components`
 
-`count` builds formulas, so each step costs as much as the whole formula. `parts` keeps the formula `F` fixed, and makes statements
+`cnf` is the base of `components`, `arjun` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
+`entails(F, clauses)`, and has no `fn` and no `answer`. So no certificate can name it.
+
+`count` builds formulas, so each step costs as much as the whole formula. `components` keeps the formula `F` fixed, and makes statements
 about components of the search. A literal is `v` or `-v` for the variables 1, 2, .., and sets of variables or clauses are integers
 with one bit for each element:
 
-    record Facts(F, clauses)                      # clauses that are true in all models of F
-    record Part(F, vars, outer, clauses, n)
-      invariant extendable(F, vars, outer) <= n and n <= settling(F, vars, clauses)
+    record Implied(F, clauses)                    # clauses that are true in all models of F
+    record Component(F, vars, assumedFalse, clauseSet, n)
+      invariant extendableCount(F, vars, assumedFalse) <= n and n <= settledCount(F, vars, clauseSet)
 
-- `extendable`: in how many ways `vars` can be set in models of `F` where all literals of `outer` are false.
-- `settling`: how many ways to set `vars` make these clauses true on their own.
+- `extendableCount`: in how many ways `vars` can be set in models of `F` where all literals of `assumedFalse` are false.
+- `settledCount`: how many ways to set `vars` make the clauses in `clauseSet` true on their own.
 
-If `vars` are all variables, `outer` is empty and `clauses` are all clauses, both are the count of `F`.
+If `vars` are all variables, `assumedFalse` is empty and `clauseSet` has all clauses, both are the count of `F`.
 
 | Function | Result |
 |---|---|
-| `facts(F)`, `learn(D, steps)` | clauses, each by unit propagation over the given earlier ones, as in LRAT |
+| `start(F)`, `learn(D, steps)` | clauses, each by unit propagation over the given earlier ones, as in LRAT |
 | `index(D)` | for each literal, the set of clauses with it |
-| `nothing(D)` | the part without variables, `n = 1` |
-| `both(x, y)` | two parts without a common variable: `x.n * y.n` |
+| `empty(D)` | the component without variables, `n = 1` |
+| `product(x, y)` | two components without a common variable: `x.n * y.n` |
 | `split(D, X, p, q, s)` | a decision: the sum of both sides. Given clauses lead to the literals of each side by unit propagation |
-| `imply(D, X, p, outer, b)` | the same with one side |
-| `whole(p)`, `refuted(D, i)` | the count of `F`; 0 if clause `i` is empty |
+| `imply(D, X, p, assumedFalse, b)` | the same with one side |
+| `whole(p)`, `unsat(D, i)` | the count of `F`; 0 if clause `i` is empty |
 
 `tools/from_ganak.py` makes such certificates from the circuit and the proof that `ganak --arjun 0 --compile C --uncompressed --certify P`
 writes. `check --invariants` also evaluates the invariant of each entry. That is only for tests on very small formulas.
@@ -226,15 +229,15 @@ Open: sets of clauses take one bit for each clause of `F`, which is slow above a
 
 It is for what Arjun does before the search, for plain counting. It is proven.
 
-    extends parts
+    extends components
     record Reduced(F, G, factor)
-      invariant proper(F) and proper(G) and count(F) == factor * count(G)
+      invariant wellFormed(F) and wellFormed(G) and count(F) == factor * count(G)
 
 | Function | Result |
 |---|---|
-| `reduce(F, top, rounds, names)` | `F` after the steps below, with new names for the variables |
+| `reduce(F, maxVar, rounds, renaming)` | `F` after the steps below, with new names for the variables |
 | `chain(r, s)` | one after the other |
-| `result(r)` | `G`, to count it with the functions of `parts` |
+| `result(r)` | `G`, to count it with the functions of `components` |
 | `back(r, c)` | the count of `F`, from that of `G` |
 
 Each round of `reduce` has four kinds of steps, in this order:
@@ -258,19 +261,19 @@ It cuts a long reduction into several calls of `reduce`, joined by `chain`, so t
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
-    extends parts
+    extends cnf
     record Answer(sat, model)
     record Solved(formula, answer)
-      invariant proper(formula) and right(formula, answer)
-    record Kept(F, G)
-      invariant proper(F) and proper(G) and (count(F) == 0 or 0 < count(G))
+      invariant wellFormed(formula) and correct(formula, answer)
+    record Derivation(F, G)
+      invariant wellFormed(F) and wellFormed(G) and (count(F) == 0 or 0 < count(G))
     answer Solved
 
 | Function | Result |
 |---|---|
 | `sat(F, model)` | `F` has this model. Variables that do not matter can be left out |
 | `start(F)` | `F` and `F` |
-| `refine(s, size, steps)` | `s` with `G` after these steps, over the variables up to `size` |
+| `derive(s, nvars, steps)` | `s` with `G` after these steps, over the variables up to `nvars` |
 | `unsat(s, i)` | clause `i` of `G` is empty, so `F` has no model |
 
 A step is `[drop, clause, pivot, hints]`, as in LRAT. The clauses `drop` go, and `clause` comes, with the next number. Numbers start at 0

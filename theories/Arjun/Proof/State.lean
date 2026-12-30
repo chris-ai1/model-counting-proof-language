@@ -1,10 +1,10 @@
 import Arjun.Proof.Math
-import Parts.Proof.Frame
+import ProofKit.Frame
 /-
 What the variables of `reduce` hold, and its unit propagation.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 set_option linter.unusedSimpArgs false
 

@@ -1,15 +1,15 @@
-import Parts.Proof.Search
+import Components.Proof.Search
 /-
-The proof of `parts.lib`: every function keeps the invariants.
+The proof of `components.lib`: every function keeps the invariants.
 -/
-namespace Cert.Parts
-open Cert Cert.Count
+namespace Cert.Components
+open Cert Cert.Count Cert.Cnf
 
 set_option linter.unusedSimpArgs false
 
 variable {C : Calls}
 
-/-! `below` -/
+/-! `extendBy` -/
 
 theorem Lower.sub {cs n V K A B k} (h : Lower cs n V K A k) (hs : ∀ l ∈ B, l ∈ A) : Lower cs n V K B k := by
   obtain ⟨L, e, hp, h⟩ := h
@@ -28,14 +28,14 @@ theorem join_run {C : Calls} {s : Nat} {b : Expr} {env : Env} {V v : Nat} {old :
     (Stmt.set s noPath (.op2 .or (.var s) (.op1 .bit b))).exec C env = some (env.set s (.int (V ||| 2 ^ v : Nat))) := by
   rw [exec_set, eval_op2 ((eval_var env s).trans ha) ((eval_op1 hb).trans (op_bit v)), op_join, hs]
 
-theorem below_some {n : Nat} {cs : List (List Int)} {V K k : Nat} {outer outer' lits free hints : List Int} {occ : Array Value} {v}
+theorem extendBy_some {n : Nat} {cs : List (List Int)} {V K k : Nat} {outer outer' lits free hints : List Int} {occ : Array Value} {v}
     (ho : Occ n cs occ)
-    (h : parts.below.call [.list #[cnfValue n cs, .list occ], partValue n cs V outer' K k, branchValue lits free hints, ints outer] = some v) :
-    ∃ V' K' k' : Nat, v = partValue n cs V' outer K' k' ∧
+    (h : components.extendBy.call [.list #[cnfValue n cs, .list occ], componentValue n cs V outer' K k, branchValue lits free hints, ints outer] = some v) :
+    ∃ V' K' k' : Nat, v = componentValue n cs V' outer K' k' ∧
       (∀ Q, (∀ σ, Q σ → ∀ l ∈ lits, l ≠ 0 → lit σ l = true) → Upper n V Q k → Upper n V' Q k') ∧
       (Lower cs n V K [] k → Lower cs n V' K' lits k') ∧ ∀ l ∈ lits, l ≠ 0 := by
   let X : Value := .list #[cnfValue n cs, .list occ]
-  let P : Value := partValue n cs V outer' K k
+  let P : Value := componentValue n cs V outer' K k
   let B : Value := branchValue lits free hints
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -108,7 +108,7 @@ theorem below_some {n : Nat} {cs : List (List Int)} {V K k : Nat} {outer outer' 
       ev_at h0 [B, branchValue, get_ints hi]
       ev_at hn [B, branchValue, get_ints hi]
       obtain ⟨v, hv⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ free[i] by omega)
-      have item : ∀ a b c d : Value, Expr.eval parts.below.calls [X, P, B, ints outer, a, b, c, .int i, d]
+      have item : ∀ a b c d : Value, Expr.eval components.extendBy.calls [X, P, B, ints outer, a, b, c, .int i, d]
           (.op2 .get (.op2 .get (.var 2) (.const (.int 1))) (.var 7)) = some (.int v) := by
         intro a b c d; ev [B, branchValue, get_ints hi, hv]
       have hd := disjoint_some (V := V') (v := v) hd rfl (item _ _ _ _)
@@ -121,7 +121,7 @@ theorem below_some {n : Nat} {cs : List (List Int)} {V K k : Nat} {outer outer' 
   refine ⟨V2, K1, k * 2 ^ free.length, ?_, fun Q hQ hU => hu2 Q (hu1 Q hQ hU), fun hL => ?_, fun l hl => ?_⟩
   · refine Option.some.inj (hr.symm.trans ?_)
     have hb : Op1.eval .bit (.int free.length) = some (.int (2 ^ free.length : Nat)) := op_bit _
-    simp [parts.below, Expr.eval, X, P, B, branchValue, partValue, op_get, get0, get1, get2, get3, get4, op_push, len_ints, hb, op_mul]
+    simp [components.extendBy, Expr.eval, X, P, B, branchValue, componentValue, op_get, get0, get1, get2, get3, get4, op_push, len_ints, hb, op_mul]
   · obtain ⟨A, hA, hL⟩ := hl1 hL
     refine (hl2 A hL).sub fun l hl => ?_
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hl
@@ -129,9 +129,9 @@ theorem below_some {n : Nat} {cs : List (List Int)} {V K k : Nat} {outer outer' 
   · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hl
     exact hz j hj hj
 
-/-! `trivial` -/
+/-! `tautology` -/
 
-theorem trivial_some {n : Nat} {c : List Int} (hc : Scope n c) (h : parts.trivial.call [ints c] = some (.bool true)) :
+theorem tautology_some {n : Nat} {c : List Int} (hc : Scope n c) (h : components.tautology.call [ints c] = some (.bool true)) :
     ∀ σ, clause σ c = true := by
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h2⟩ := seq_some h
@@ -158,20 +158,10 @@ theorem trivial_some {n : Nat} {c : List Int} (hc : Scope n c) (h : parts.trivia
 
 /-! `learn` -/
 
-/-- All places are for steps before `i`. -/
-def Before (i : Int) (a : Array Value) : Prop := ∀ j v, Value.get a j = some v → ∃ z, v = .int z ∧ z < i
-
-theorem Before.put {i j a b z} (h : Before i a) (hz : z < i) (hp : Put a j (.int z) b) : Before i b := by
-  intro m v hv
-  rw [hp.2] at hv
-  split at hv
-  · cases hv; exact ⟨z, rfl, hz⟩
-  · exact h m v hv
-
 theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int × List Int)} {v} (hd : InScope n ds)
-    (h : parts.learn.call [factsValue n cs ds, .list (steps.map rupValue).toArray] = some v) :
-    ∃ ds', v = factsValue n cs ds' ∧ InScope n ds' ∧ ∀ σ, cnf σ ds = true → cnf σ ds' = true := by
-  let D : Value := factsValue n cs ds
+    (h : components.learn.call [impliedValue n cs ds, .list (steps.map rupValue).toArray] = some v) :
+    ∃ ds', v = impliedValue n cs ds' ∧ InScope n ds' ∧ ∀ σ, cnf σ ds = true → cnf σ ds' = true := by
+  let D : Value := impliedValue n cs ds
   let S : Value := .list (steps.map rupValue).toArray
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -181,7 +171,7 @@ theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int �
   cases h2
   obtain ⟨x, hx, rfl⟩ := set_some h3
   have hx : x = .list (Array.replicate (2 * n + 1) (.int (-1))) := by
-    rw [eval_op2 (x := .int (2 * n + 1 : Nat)) (y := .int (-1)) (by ev [parts.learn]) rfl, op_fill] at hx
+    rw [eval_op2 (x := .int (2 * n + 1 : Nat)) (y := .int (-1)) (by ev [components.learn]) rfl, op_fill] at hx
     exact (Option.some.inj hx).symm
   subst hx
   obtain ⟨es, a, w1, w2, w3, w4, w5, w6, w7, w8, rfl, -, hs, hf⟩ := loop_inv (n := steps.length)
@@ -192,7 +182,7 @@ theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int �
       let c := steps[i].1
       let hints := steps[i].2
       have hstep : Op2.eval .get S (.int i) = some (rupValue steps[i]) := get_map rupValue steps hi
-      have hc : Expr.eval parts.learn.calls [D, S, .int n, cls es, .list a, .int i, w2, w3, w4, w5, w6, w7, w8]
+      have hc : Expr.eval components.learn.calls [D, S, .int n, cls es, .list a, .int i, w2, w3, w4, w5, w6, w7, w8]
         (.op2 .get (.op2 .get (.var 1) (.var 5)) (.const (.int 0))) = some (ints c) := by ev [hstep, rupValue]; rfl
       obtain ⟨e1, h1, h⟩ := seq_some h
       obtain ⟨e2, h2, h⟩ := seq_some h
@@ -204,7 +194,7 @@ theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int �
       obtain ⟨x, hx, rfl⟩ := set_some h1
       cases hc.symm.trans hx
       obtain ⟨hq, rfl⟩ := require_some h2
-      rw [eval_call (run := parts.inScope.call) rfl (vs := [.int n, ints c]) rfl, inScope_run] at hq
+      rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints c]) rfl, inScope_run] at hq
       have hsc := scopeB_iff.mp (Value.bool.inj (Option.some.inj hq))
       let G : Assignment → Prop := fun σ => cnf σ es = true ∧ clause σ c = false
       let I : Array Value → Prop := fun a => Before (i + 1) a ∧ Known n (.int i) (Fails G) a
@@ -219,7 +209,7 @@ theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int �
           subst hj
           exact ⟨ha.1.put (by omega) hp, ha.2.put hp fun _ σ hσ => not_clause hσ.2 (List.getElem_mem hk)⟩)
       cases h4
-      have hh : Expr.eval parts.learn.calls [D, S, .int n, cls es, .list a, .int i, ints c, w, .bool false, w5, w6, w7, w8]
+      have hh : Expr.eval components.learn.calls [D, S, .int n, cls es, .list a, .int i, ints c, w, .bool false, w5, w6, w7, w8]
         (.op2 .get (.op2 .get (.var 1) (.var 5)) (.const (.int 1))) = some (ints hints) := by ev [hstep, rupValue]; rfl
       obtain ⟨x, hx, rfl⟩ := set_some h5
       cases hh.symm.trans hx
@@ -277,48 +267,48 @@ theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int �
         · simp [e])
   refine ⟨es, ?_, hs, hf⟩
   refine (Option.some.inj (hr.symm.trans ?_))
-  ev [parts.learn, D, factsValue]
+  ev [components.learn, D, impliedValue]
 
 /-! The functions. `hF`, `hI`, `hP`, `hC`: the numbers of the invariants in `C`. -/
 
-variable (hF : C[8]? = some parts.Facts.invariant.call) (hP : C[17]? = some parts.Part.invariant.call)
-  (hN : C[18]? = some parts.Counted.invariant.call) (hI : C[22]? = some parts.Index.invariant.call)
+variable (hF : C[8]? = some components.Implied.invariant.call) (hP : C[17]? = some components.Component.invariant.call)
+  (hN : C[18]? = some components.Counted.invariant.call) (hI : C[22]? = some components.Index.invariant.call)
 
 include hF in
-theorem facts_ok : Keeps C parts.facts parts.facts.call := by
+theorem start_ok : Keeps C components.start components.start.call := by
   intro args v ha h
-  refine (facts_iff hF).mpr ?_
+  refine (implied_iff hF).mpr ?_
   match args, ha with
   | [x], ha =>
     obtain ⟨n, cs, rfl⟩ := cnf_ok.mp ha.1
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨hq, rfl⟩ := require_some h
-    rw [eval_call (run := parts.proper.call) rfl (vs := [cnfValue n cs]) rfl, proper_run] at hq
-    obtain ⟨n, rfl, hc⟩ := properB_iff.mp (Value.bool.inj (Option.some.inj hq))
+    rw [eval_call (run := cnf.wellFormed.call) rfl (vs := [cnfValue n cs]) rfl, wellFormed_run] at hq
+    obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj hq))
     exact ⟨n, cs, cs, hc, hc, fun _ h => h, (Option.some.inj hr).symm⟩
 
 include hF in
-theorem learn_ok : Keeps C parts.learn parts.learn.call := by
+theorem learn_ok : Keeps C components.learn components.learn.call := by
   intro args v ha h
-  refine (facts_iff hF).mpr ?_
+  refine (implied_iff hF).mpr ?_
   match args, ha with
   | [x, y], ha =>
-    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (facts_iff hF).mp ha.1
+    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp ha.1
     obtain ⟨steps, rfl⟩ := (list_ok rup_ok _).mp ha.2.1
     obtain ⟨es, rfl, he, hf'⟩ := learn_some hd h
     exact ⟨n, cs, es, hc, he, fun σ hσ => hf' σ (hf σ hσ), rfl⟩
 
 include hF hI in
-theorem index_ok : Keeps C parts.index parts.index.call := by
+theorem index_ok : Keeps C components.index components.index.call := by
   intro args v ha h
   match args, ha with
   | [x], ha =>
-    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (facts_iff hF).mp ha.1
+    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp ha.1
     obtain ⟨env, h, hr⟩ := call_some h
     cases h
     obtain ⟨a, b, h1, h2, h3⟩ := op2_some hr
     cases h1
-    have h2 := (eval_call (run := parts.occurrences.call) rfl (vs := [cnfValue n cs]) rfl).symm.trans h2
+    have h2 := (eval_call (run := components.occurrences.call) rfl (vs := [cnfValue n cs]) rfl).symm.trans h2
     obtain ⟨occ, rfl, ho⟩ := occurrences_some hc h2
     cases h3
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, rfl, fun x hx => ?_⟩, rfl⟩, _, _, hI, rfl, call_run rfl ?_⟩
@@ -326,16 +316,16 @@ theorem index_ok : Keeps C parts.index parts.index.call := by
       obtain ⟨-, s, e, -⟩ := ho (j - n) _ (by
         rw [show (n : Int) + (j - n) = (j : Nat) by omega, get_nat]; exact Array.getElem?_eq_getElem hj)
       exact ⟨s, e⟩
-    · refine (eval_op2 rfl ((eval_call (run := parts.occurrences.call) rfl (vs := [cnfValue n cs]) rfl).trans h2)).trans ?_
+    · refine (eval_op2 rfl ((eval_call (run := components.occurrences.call) rfl (vs := [cnfValue n cs]) rfl).trans h2)).trans ?_
       rw [op_eq, decide_eq_true rfl]
 
 include hF hP in
-theorem nothing_ok : Keeps C parts.nothing parts.nothing.call := by
+theorem empty_ok : Keeps C components.empty components.empty.call := by
   intro args v ha h
-  refine (part_iff hP).mpr ?_
+  refine (component_iff hP).mpr ?_
   match args, ha with
   | [x], ha =>
-    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (facts_iff hF).mp ha.1
+    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp ha.1
     cases h
     exact ⟨n, cs, 0, [], 0, 1, hc, by simp [Scope], ⟨upper_none _ _, lower_none _ _⟩, rfl⟩
 
@@ -343,13 +333,13 @@ theorem scope_append {n : Nat} {a b : List Int} (ha : Scope n a) (hb : Scope n b
   fun l hl => (List.mem_append.mp hl).elim (ha l) (hb l)
 
 include hP in
-theorem both_ok : Keeps C parts.both parts.both.call := by
+theorem product_ok : Keeps C components.product components.product.call := by
   intro args v ha h
-  refine (part_iff hP).mpr ?_
+  refine (component_iff hP).mpr ?_
   match args, ha with
   | [x, y], ha =>
-    obtain ⟨n, cs, V, o, K, k, hc, ho, hp, rfl⟩ := (part_iff hP).mp ha.1
-    obtain ⟨n', cs', V', o', K', k', -, ho', hp', rfl⟩ := (part_iff hP).mp ha.2.1
+    obtain ⟨n, cs, V, o, K, k, hc, ho, hp, rfl⟩ := (component_iff hP).mp ha.1
+    obtain ⟨n', cs', V', o', K', k', -, ho', hp', rfl⟩ := (component_iff hP).mp ha.2.1
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨hq, rfl⟩ := require_some h
     obtain ⟨h1, h2⟩ := and_true hq
@@ -369,36 +359,36 @@ theorem both_ok : Keeps C parts.both parts.both.call := by
       rw [List.any_append, Bool.or_eq_false_iff] at h2
       exact ⟨⟨h1, h2.1⟩, h1, h2.2⟩
     · refine Option.some.inj (hr.symm.trans ?_)
-      simp only [parts.both, Expr.eval, partValue, List.replicate, List.append_nil, List.getElem?_cons_zero, List.getElem?_cons_succ,
+      simp only [components.product, Expr.eval, componentValue, List.replicate, List.append_nil, List.getElem?_cons_zero, List.getElem?_cons_succ,
         op_get, get0, get1, get2, get3, get4, op_push, op_join, op_mul, ints, op_cat, List.map_append]
       simp [op_push, op_join, op_cat, op_mul]
 
-/-- The check before `below`. -/
+/-- The check before `extendBy`. -/
 theorem check_some {C : Calls} {D O S H N B P : Expr} {env : Env} {d o s h n b p : Value}
-    (h26 : C[26]? = some parts.reach.call) (h27 : C[27]? = some parts.arrives.call)
+    (h26 : C[26]? = some components.propagate.call) (h27 : C[27]? = some components.branchHolds.call)
     (hc : (Expr.call 27 (.op2 .push (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.call 26
       (.op2 .push (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) D) O) S) H))) N) B) P)).eval C env = some (.bool true))
     (hD : D.eval C env = some d) (hO : O.eval C env = some o) (hS : S.eval C env = some s) (hH : H.eval C env = some h)
     (hN : N.eval C env = some n) (hB : B.eval C env = some b) (hP : P.eval C env = some p) :
-    ∃ a, parts.reach.call [d, o, s, h] = some a ∧ parts.arrives.call [a, n, b, p] = some (.bool true) := by
-  cases e : parts.reach.call [d, o, s, h] with
+    ∃ a, components.propagate.call [d, o, s, h] = some a ∧ components.branchHolds.call [a, n, b, p] = some (.bool true) := by
+  cases e : components.propagate.call [d, o, s, h] with
   | none => simp [Expr.eval, h26, h27, hD, hO, hS, hH, hN, hB, hP, op_push, e] at hc
   | some a =>
     refine ⟨a, rfl, ?_⟩
     simpa [Expr.eval, h26, h27, hD, hO, hS, hH, hN, hB, hP, op_push, e] using hc
 
-/-- One branch: all that starts as `start` says is in the part that `below` gives, and all of that has the literals of the branch. -/
+/-- One branch: all that starts as `start` says is in the component that `extendBy` gives, and all of that has the literals of the branch. -/
 theorem arm {n : Nat} {cs ds : List (List Int)} {outer start o lits free hints : List Int} {a w : Value} {V K k : Nat} {occ : Array Value}
-    (hd : InScope n ds) (hf : ∀ σ, cnf σ cs = true → cnf σ ds = true) (hocc : Occ n cs occ) (ho : Scope n o) (hp : PartOk cs n V o K k)
-    (h1 : parts.reach.call [factsValue n cs ds, ints outer, ints start, ints hints] = some a)
-    (h2 : parts.arrives.call [a, .int n, branchValue lits free hints, partValue n cs V o K k] = some (.bool true))
-    (h3 : parts.below.call [.list #[cnfValue n cs, .list occ], partValue n cs V o K k, branchValue lits free hints, ints outer] = some w) :
-    ∃ V' K' k' : Nat, w = partValue n cs V' outer K' k' ∧
+    (hd : InScope n ds) (hf : ∀ σ, cnf σ cs = true → cnf σ ds = true) (hocc : Occ n cs occ) (ho : Scope n o) (hp : ComponentOk cs n V o K k)
+    (h1 : components.propagate.call [impliedValue n cs ds, ints outer, ints start, ints hints] = some a)
+    (h2 : components.branchHolds.call [a, .int n, branchValue lits free hints, componentValue n cs V o K k] = some (.bool true))
+    (h3 : components.extendBy.call [.list #[cnfValue n cs, .list occ], componentValue n cs V o K k, branchValue lits free hints, ints outer] = some w) :
+    ∃ V' K' k' : Nat, w = componentValue n cs V' outer K' k' ∧
       Upper n V' (fun σ => (cnf σ cs = true ∧ clause σ outer = false) ∧ ∀ l ∈ start, lit σ l = true) k' ∧
       Lower cs n V' K' lits k' ∧ ∀ l ∈ lits, l ≠ 0 := by
-  obtain ⟨a, rfl, hk⟩ := reach_some hd h1
-  obtain ⟨ha, hb⟩ := arrives_some h2
-  obtain ⟨V', K', k', rfl, hu, hl, hz⟩ := below_some hocc h3
+  obtain ⟨a, rfl, hk⟩ := propagate_some hd h1
+  obtain ⟨ha, hb⟩ := branchHolds_some h2
+  obtain ⟨V', K', k', rfl, hu, hl, hz⟩ := extendBy_some hocc h3
   refine ⟨V', K', k', rfl, hu _ ?_ (hp.upper.weaken ?_), hl hp.lower, hz⟩
   · intro σ hσ l hm h0
     have := hk (-l) (by omega) (ha l hm) σ ⟨hf σ hσ.1.1, hσ.1.2, hσ.2⟩
@@ -410,29 +400,21 @@ theorem arm {n : Nat} {cs ds : List (List Int)} {outer start o lits free hints :
     rw [hk l (ho l hm).1 (hb l hm) σ ⟨hf σ hσ.1.1, hσ.1.2, hσ.2⟩] at e
     cases e
 
-/-- The arguments are about the same CNF. -/
-theorem same_cnf {C : Calls} {a b : Expr} {env} {n m cs ds} (h : (Expr.op2 .eq a b).eval C env = some (.bool true))
-    (ha : a.eval C env = some (cnfValue n cs)) (hb : b.eval C env = some (cnfValue m ds)) : m = n ∧ ds = cs := by
-  obtain ⟨x, h1, h2⟩ := eq_true h
-  rw [ha] at h1
-  rw [hb, ← h1] at h2
-  exact cnf_inj (Option.some.inj h2)
-
 theorem promised5 {C : Calls} {t1 t2 t3 t4 t5 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5] args) :
     ∃ a b c d e, args = [a, b, c, d, e] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e := by
   match args, h with
   | [a, b, c, d, e], h => exact ⟨a, b, c, d, e, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
 include hF hI hP in
-theorem imply_ok : Keeps C parts.imply parts.imply.call := by
+theorem imply_ok : Keeps C components.imply components.imply.call := by
   intro args v ha h
-  refine (part_iff hP).mpr ?_
+  refine (component_iff hP).mpr ?_
   match args, ha with
   | [x, y, z, o, b], ha =>
     obtain ⟨hx, hy, hz, ho, hb, -⟩ := ha
-    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (facts_iff hF).mp hx
+    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp hx
     obtain ⟨n1, cs1, occ, hocc, rfl⟩ := index_iff hI hy
-    obtain ⟨n2, cs2, V, o', K, k, -, ho', hp, rfl⟩ := (part_iff hP).mp hz
+    obtain ⟨n2, cs2, V, o', K, k, -, ho', hp, rfl⟩ := (component_iff hP).mp hz
     obtain ⟨outer, rfl⟩ := (ints_ok _).mp ho
     obtain ⟨lits, free, hints, rfl⟩ := branch_some hb
     obtain ⟨env, h, hr⟩ := call_some h
@@ -444,24 +426,24 @@ theorem imply_ok : Keeps C parts.imply parts.imply.call := by
     obtain ⟨rfl, rfl⟩ := same_cnf hq1 rfl rfl
     obtain ⟨e, rfl⟩ := same_cnf (n := n2) (cs := cs2) hq2 rfl rfl
     cases Int.ofNat.inj e
-    rw [eval_call (run := parts.inScope.call) rfl (vs := [.int n, ints outer]) rfl, inScope_run] at hs
+    rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints outer]) rfl, inScope_run] at hs
     have hs := scopeB_iff.mp (Value.bool.inj (Option.some.inj hs))
     obtain ⟨occ, rfl, hoc⟩ := occurrences_some hc hocc
     obtain ⟨a, h3, h4⟩ := check_some rfl rfl hr1 rfl rfl rfl rfl rfl rfl rfl
-    have h5 := (eval_call (run := parts.below.call) rfl rfl).symm.trans hr
+    have h5 := (eval_call (run := components.extendBy.call) rfl rfl).symm.trans hr
     obtain ⟨V', K', k', rfl, hu, hl, -⟩ := arm (start := []) hd hf hoc ho' hp h3 h4 h5
     exact ⟨n, _, V', outer, K', k', hc, hs, ⟨hu.weaken fun σ hσ => ⟨hσ, by simp⟩, hl.forget⟩, rfl⟩
 
 include hF hI hP in
-theorem split_ok : Keeps C parts.split parts.split.call := by
+theorem split_ok : Keeps C components.split components.split.call := by
   intro args v ha h
-  refine (part_iff hP).mpr ?_
+  refine (component_iff hP).mpr ?_
   obtain ⟨x, y, z, w, b, rfl, hx, hy, hz, hw, hb⟩ := promised5 ha
   · skip
-    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (facts_iff hF).mp hx
+    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp hx
     obtain ⟨n1, cs1, occ, hocc, rfl⟩ := index_iff hI hy
-    obtain ⟨n2, cs2, V, o, K, k, -, ho, hp, rfl⟩ := (part_iff hP).mp hz
-    obtain ⟨n3, cs3, V', o', K', k', -, ho', hp', rfl⟩ := (part_iff hP).mp hw
+    obtain ⟨n2, cs2, V, o, K, k, -, ho, hp, rfl⟩ := (component_iff hP).mp hz
+    obtain ⟨n3, cs3, V', o', K', k', -, ho', hp', rfl⟩ := (component_iff hP).mp hw
     obtain ⟨outer, on, l, f, hi, l', f', hi', rfl⟩ := split_some hb
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨e1, h1, h⟩ := seq_some h
@@ -485,7 +467,7 @@ theorem split_ok : Keeps C parts.split parts.split.call := by
     cases Int.ofNat.inj e
     obtain ⟨e, rfl⟩ := same_cnf (n := n3) (cs := cs3) hq3 rfl rfl
     cases Int.ofNat.inj e
-    rw [eval_call (run := parts.inScope.call) rfl (vs := [.int n, ints outer]) rfl, inScope_run] at hs
+    rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints outer]) rfl, inScope_run] at hs
     have hs := scopeB_iff.mp (Value.bool.inj (Option.some.inj hs))
     obtain ⟨occ, rfl, hoc⟩ := occurrences_some hc hocc
     obtain ⟨hr1, rfl⟩ := require_some h3
@@ -494,10 +476,10 @@ theorem split_ok : Keeps C parts.split parts.split.call := by
     obtain ⟨b, b1, b2⟩ := check_some (s := ints [-on]) rfl rfl hr2 rfl rfl
       (by simp [Expr.eval, op_get, get1, op_mul, op_add, op_push, ints]) rfl rfl rfl rfl
     cases h5
-    let D : Value := factsValue n cs1 ds
+    let D : Value := impliedValue n cs1 ds
     let X : Value := .list #[cnfValue n cs1, .list occ]
-    let P : Value := partValue n cs1 V o K k
-    let Q : Value := partValue n cs1 V' o' K' k'
+    let P : Value := componentValue n cs1 V o K k
+    let Q : Value := componentValue n cs1 V' o' K' k'
     let S : Value := .list #[ints outer, .int on, branchValue l f hi, branchValue l' f' hi']
     obtain ⟨va, u, rfl, hon⟩ := any_some (n := l.length) (s := 6) (i := 7)
       (E := fun v w => [D, X, P, Q, S, .int n, v, w, .int 0, .int 0, .int 0]) places h6 (by ev [S, branchValue])
@@ -518,8 +500,8 @@ theorem split_ok : Keeps C parts.split parts.split.call := by
         rw [← e]; exact List.getElem_mem hj
     obtain ⟨x, hx, rfl⟩ := set_some h10
     obtain ⟨y, hy, rfl⟩ := set_some h11
-    have hx := (eval_call (run := parts.below.call) rfl rfl).symm.trans hx
-    have hy := (eval_call (run := parts.below.call) rfl rfl).symm.trans hy
+    have hx := (eval_call (run := components.extendBy.call) rfl rfl).symm.trans hx
+    have hy := (eval_call (run := components.extendBy.call) rfl rfl).symm.trans hy
     obtain ⟨V1, K1, k1, rfl, hu1, hl1, hz⟩ := arm (start := [on]) hd hf hoc ho hp a1 a2 hx
     obtain ⟨V2, K2, k2, rfl, hu2, hl2, -⟩ := arm (start := [-on]) hd hf hoc ho' hp' b1 b2 hy
     obtain ⟨hv, rfl⟩ := require_some h12
@@ -532,15 +514,15 @@ theorem split_ok : Keeps C parts.split parts.split.call := by
       · exact .inr ⟨hσ, by simp [lit_neg h0, e]⟩
       · exact .inl ⟨hσ, by simp [e]⟩
     · refine Option.some.inj (hr.symm.trans ?_)
-      simp [parts.split, Expr.eval, partValue, op_get, get0, get1, get2, get3, get4, op_push, op_meet, op_add, S, X]
+      simp [components.split, Expr.eval, componentValue, op_get, get0, get1, get2, get3, get4, op_push, op_meet, op_add, S, X]
 
 include hF hN in
-theorem refuted_ok : Keeps C parts.refuted parts.refuted.call := by
+theorem unsat_ok : Keeps C components.unsat components.unsat.call := by
   intro args v ha h
   refine (counted_iff hN).mpr ?_
   match args, ha with
   | [x, i], ha =>
-    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (facts_iff hF).mp ha.1
+    obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp ha.1
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨hq, rfl⟩ := require_some h
     obtain ⟨z, h1, h2⟩ := eq_true hq
@@ -561,12 +543,12 @@ theorem refuted_ok : Keeps C parts.refuted parts.refuted.call := by
     exact (Option.some.inj hr).symm
 
 include hP hN in
-theorem whole_ok : Keeps C parts.whole parts.whole.call := by
+theorem whole_ok : Keeps C components.whole components.whole.call := by
   intro args v ha h
   refine (counted_iff hN).mpr ?_
   match args, ha with
   | [x], ha =>
-    obtain ⟨n, cs, V, o, K, k, hc, ho, hp, rfl⟩ := (part_iff hP).mp ha.1
+    obtain ⟨n, cs, V, o, K, k, hc, ho, hp, rfl⟩ := (component_iff hP).mp ha.1
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨e1, h1, h⟩ := seq_some h
     obtain ⟨e2, h2, h3⟩ := seq_some h
@@ -593,25 +575,25 @@ theorem whole_ok : Keeps C parts.whole parts.whole.call := by
       obtain ⟨v, rfl⟩ : ∃ w, v = w + 1 := ⟨v - 1, by omega⟩
       rw [this, Nat.testBit_succ, Nat.mul_div_cancel_left _ (by omega), Nat.testBit_two_pow_sub_one]
       exact decide_eq_true (by omega)
-    have hK : (∃ w, env = [partValue n cs V [] K k, cnfValue n cs, w]) ∧
+    have hK : (∃ w, env = [componentValue n cs V [] K k, cnfValue n cs, w]) ∧
         ∀ i c, cs[i]? = some c → K.testBit i = true ∨ ∀ σ, clause σ c = true := by
       rcases ite_some h3 with ⟨-, h3⟩ | ⟨h1, h3⟩
-      · have := loop_inv (n := cs.length) (fun i e => (∃ w, e = [partValue n cs V [] K k, cnfValue n cs, w]) ∧
+      · have := loop_inv (n := cs.length) (fun i e => (∃ w, e = [componentValue n cs V [] K k, cnfValue n cs, w]) ∧
             ∀ j, j < i → ∀ c, cs[j]? = some c → K.testBit j = true ∨ ∀ σ, clause σ c = true)
-          h3 (by ev [parts.whole, List.replicate]) ⟨⟨_, rfl⟩, fun j h => absurd h (Nat.not_lt_zero j)⟩ (by
+          h3 (by ev [components.whole, List.replicate]) ⟨⟨_, rfl⟩, fun j h => absurd h (Nat.not_lt_zero j)⟩ (by
             rintro i e e' hi ⟨⟨w, rfl⟩, ih⟩ h
-            have hand : Expr.eval parts.whole.calls [partValue n cs V [] K k, cnfValue n cs, .int i]
+            have hand : Expr.eval components.whole.calls [componentValue n cs V [] K k, cnfValue n cs, .int i]
                 (.op2 .and (.op2 .get (.var 0) (.const (.int 3))) (.op1 .bit (.var 2))) = some (.int (K &&& 2 ^ i : Nat)) :=
               (eval_op2 rfl ((eval_op1 rfl).trans (op_bit i))).trans (op_meet _ _)
             rcases ite_some h with ⟨-, h⟩ | ⟨h1, h⟩
             · obtain ⟨hq, rfl⟩ := require_some h
-              rw [eval_call (run := parts.trivial.call) rfl (vs := [ints cs[i]]) (by ev [get_cls hi])] at hq
+              rw [eval_call (run := components.tautology.call) rfl (vs := [ints cs[i]]) (by ev [get_cls hi])] at hq
               refine ⟨⟨_, rfl⟩, fun j hj c hcj => ?_⟩
               by_cases e : j = i
               · subst e
                 rw [List.getElem?_eq_getElem hi] at hcj
                 cases hcj
-                exact .inr (trivial_some (hc _ (List.getElem_mem hi)) hq)
+                exact .inr (tautology_some (hc _ (List.getElem_mem hi)) hq)
               · exact ih j (by omega) c hcj
             · cases h
               have h1 := (eval_op2 hand rfl).symm.trans h1
@@ -632,7 +614,7 @@ theorem whole_ok : Keeps C parts.whole parts.whole.call := by
         obtain ⟨y, h1, h2⟩ := op1_some h1
         have h1 := (eval_op2 (x := .int K) (y := .int ((2 ^ cs.length : Nat) + -1)) rfl
           ((eval_op2 (x := .int (2 ^ cs.length : Nat)) (y := .int (-1))
-            ((eval_op1 (x := .int cs.length) (by ev [parts.whole, List.replicate])).trans hb) rfl).trans rfl)).symm.trans h1
+            ((eval_op1 (x := .int cs.length) (by ev [components.whole, List.replicate])).trans hb) rfl).trans rfl)).symm.trans h1
         rw [op_eq] at h1
         cases h1
         have h2 : (!decide (Value.int K = .int ((2 ^ cs.length : Nat) + -1))) = false := Value.bool.inj (Option.some.inj h2)
@@ -647,19 +629,19 @@ theorem whole_ok : Keeps C parts.whole parts.whole.call := by
     rw [root_count hV hK hp]
     exact (Option.some.inj hr).symm
 
-theorem admitted : parts.lib.Admitted := by
+theorem admitted : components.lib.Admitted := by
   intro i f run hf hr hc
   match i with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 26 | 27 | 28 | 32 => cases hf; cases hc
-  | 19 => cases hf; cases hr; exact facts_ok rfl
+  | 19 => cases hf; cases hr; exact start_ok rfl
   | 20 => cases hf; cases hr; exact learn_ok rfl
   | 23 => cases hf; cases hr; exact index_ok rfl rfl
-  | 24 => cases hf; cases hr; exact nothing_ok rfl rfl
-  | 25 => cases hf; cases hr; exact both_ok rfl
+  | 24 => cases hf; cases hr; exact empty_ok rfl rfl
+  | 25 => cases hf; cases hr; exact product_ok rfl
   | 29 => cases hf; cases hr; exact imply_ok rfl rfl rfl
   | 30 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 31 => cases hf; cases hr; exact refuted_ok rfl rfl
+  | 31 => cases hf; cases hr; exact unsat_ok rfl rfl
   | 33 => cases hf; cases hr; exact whole_ok rfl rfl
   | _ + 34 => cases hf
 
-end Cert.Parts
+end Cert.Components

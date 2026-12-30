@@ -3,7 +3,7 @@ extends count
 
 # Is the clause true in all models of the premises?
 define follows(premises: Formula, clause: list(Lit)) -> bool:
-  rows := assignments(premises.size)
+  rows := assignments(premises.nvars)
   all := true
   for j < len(rows):
     all := all and (not holds(premises.clauses, rows[j]) or clauseHolds(clause, rows[j]))
@@ -27,9 +27,9 @@ fn pick(F: Formula, i: int, clause: list(Lit)) -> Follows:
     for k < len(clause):
       found := found or c[j] == clause[k]
     require found
-  require 0 <= F.size and inScope(F.size, clause)
+  require 0 <= F.nvars and inScope(F.nvars, clause)
   for j < len(F.clauses):
-    require inScope(F.size, F.clauses[j])
+    require inScope(F.nvars, F.clauses[j])
   return Follows(F, clause)
 
 # One of a and b has v true, the other has it false: the rest of both, in one clause.
@@ -46,14 +46,14 @@ fn resolve(a: Follows, b: Follows, v: int, clause: list(Lit)) -> Follows:
     for k < len(clause):
       found := found or b.clause[j] == clause[k]
     require found
-  require inScope(a.premises.size, clause)
+  require inScope(a.premises.nvars, clause)
   return Follows(a.premises, clause)
 
 # Puts a clause at the end that follows from x.
 fn add(x: Counted, f: Follows) -> Counted:
   F := x.formula
   require f.premises == F
-  return Counted(Formula(F.size, push(F.clauses, f.clause)), x.n)
+  return Counted(Formula(F.nvars, push(F.clauses, f.clause)), x.n)
 
 # Removes clause i of x, which follows from the others. The last clause takes its place.
 fn drop(x: Counted, f: Follows, i: int) -> Counted:
@@ -63,5 +63,5 @@ fn drop(x: Counted, f: Follows, i: int) -> Counted:
   moved := cs[i]
   cs[i] := cs[last]
   cs[last] := moved
-  require x.formula == Formula(G.size, cs)
+  require x.formula == Formula(G.nvars, cs)
   return Counted(G, x.n)

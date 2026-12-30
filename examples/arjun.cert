@@ -6,9 +6,9 @@ library arjun
 4 := reduce 0 1 2 3
 delete 0 1 2 3
 5 := result 4
-6 := facts 5
+6 := start 5
 7 := index 6
-8 := nothing 6
+8 := empty 6
 9 := literal Split [[1],4,[[4],[2,3],[]],[[2,3,-4],[],[2,0]]]
 10 := split 6 7 8 8 9
 delete 9

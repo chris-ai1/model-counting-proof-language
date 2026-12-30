@@ -4,7 +4,7 @@ import Meaning.Claim
 From assignments with the variables 1, 2, .. to those of `Model.lean`, with 0, 1, ..
 -/
 namespace Cert.Sat
-open Cert Cert.Parts
+open Cert Cert.Cnf
 
 def up (σ : Assignment) : Assignment := fun v => σ (v - 1)
 def down (σ : Assignment) : Assignment := fun v => σ (v + 1)

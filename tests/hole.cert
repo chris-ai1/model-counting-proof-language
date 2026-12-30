@@ -5,9 +5,9 @@ library arjun
 3 := literal list(int) [0,0,1]
 4 := reduce 0 1 2 3
 5 := result 4
-6 := facts 5
+6 := start 5
 7 := index 6
-8 := nothing 6
+8 := empty 6
 9 := literal Branch [[1],[],[0]]
 10 := literal list(int) []
 11 := imply 6 7 8 10 9

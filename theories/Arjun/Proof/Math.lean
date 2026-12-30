@@ -1,10 +1,11 @@
-import Parts.Proof.Final
+import Components.Proof.Admitted
+import Cnf.Proof.Final
 /-
 What Arjun does to a CNF, as mathematics. `models xs L` is the number of ways to set the variables `xs` that satisfy the clauses `L`.
 Nothing here is about the language or the library.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 /-! Counts over a list of variables -/
 
@@ -61,7 +62,7 @@ theorem models_perm {xs ys : List Nat} (h : xs.Perm ys) (L) : models xs L = mode
 theorem models_same {xs : List Nat} {L L' : List (List Int)} (h : ∀ σ, cnf σ L = cnf σ L') : models xs L = models xs L' := by
   unfold models; rw [funext h]
 
-/-- The count of `parts.lib` -/
+/-- The count of `components.lib` -/
 theorem table_models {n : Nat} {cs : List (List Int)} (hc : InScope n cs) {xs : List Nat} (hx : xs.Nodup)
     (h : ∀ v, v ∈ xs ↔ 1 ≤ v ∧ v ≤ n) : ((table n).countP fun r => cnf (ofRow r) cs) = models xs cs := by
   let shift (σ : Assignment) : Assignment := fun v => if v = 0 then false else σ (v - 1)
@@ -111,7 +112,7 @@ theorem toNat_zero {b : Bool} (h : ¬ b = true) : b.toNat = 0 := by cases b <;> 
 theorem toNat_one {b : Bool} (h : b = true) : b.toNat = 1 := by rw [h]; rfl
 
 /-- A variable goes that the others define. `Y`: the clauses with it. `N`: those with its negation. `R`: those that stay. -/
-theorem models_gone {x : Nat} {xs : List Nat} {L Y N R : List (List Int)} (hx : x ∉ xs) (h0 : 1 ≤ x)
+theorem models_elim {x : Nat} {xs : List Nat} {L Y N R : List (List Int)} (hx : x ∉ xs) (h0 : 1 ≤ x)
     (hL : ∀ c, c ∈ L ↔ c ∈ Y ∨ c ∈ N ∨ c ∈ R)
     (hY : ∀ c ∈ Y, (x : Int) ∈ c ∧ -(x : Int) ∉ c) (hN : ∀ c ∈ N, -(x : Int) ∈ c ∧ (x : Int) ∉ c)
     (hR : ∀ c ∈ R, (x : Int) ∉ c ∧ -(x : Int) ∉ c)
@@ -185,7 +186,7 @@ theorem models_free {x : Nat} {xs : List Nat} {L : List (List Int)} (hx : x ∉ 
 def defines (on : Int) (ls : List Int) : List (List Int) := ls.map (fun l => [-on, l]) ++ [on :: ls.map (- ·)]
 
 /-- A new variable, with its definition. -/
-theorem models_new {on : Int} {xs : List Nat} {ls : List Int} {L : List (List Int)} (h0 : on ≠ 0) (hx : on.natAbs ∉ xs)
+theorem models_gate {on : Int} {xs : List Nat} {ls : List Int} {L : List (List Int)} (h0 : on ≠ 0) (hx : on.natAbs ∉ xs)
     (hL : ∀ c ∈ L, ∀ l ∈ c, l.natAbs ∈ xs) (hl : ∀ l ∈ ls, l ≠ 0 ∧ l.natAbs ∈ xs) :
     models (on.natAbs :: xs) (L ++ defines on ls) = models xs L := by
   have key := countL_less (f := fun σ => cnf σ (L ++ defines on ls)) (g := fun σ => cnf σ L) (k := 1) hx (fun σ => ?_) (fun _ => false)

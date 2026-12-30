@@ -1,9 +1,9 @@
-import Sat.Proof.Refine
+import Sat.Proof.Derive
 /-
-The proof of `sat.lib`: every function keeps the invariants. Those of `parts.lib` are the same functions, with the same proofs.
+The proof of `sat.lib`: every function keeps the invariants.
 -/
 namespace Cert.Sat
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf
 
 set_option linter.unusedSimpArgs false
 
@@ -48,9 +48,9 @@ theorem sat_some {n : Int} {cs : List (List Int)} {m : List Int} {v} (h : sat.sa
   cases h1
   obtain ⟨hq, rfl⟩ := require_some h2
   obtain ⟨h1, h2⟩ := and_true hq
-  rw [eval_call (run := parts.proper.call) rfl (vs := [cnfValue n cs]) rfl, proper_run] at h1
-  obtain ⟨n, rfl, hc⟩ := properB_iff.mp (Value.bool.inj (Option.some.inj h1))
-  rw [eval_call (run := parts.inScope.call) rfl (vs := [.int n, ints m]) rfl, inScope_run] at h2
+  rw [eval_call (run := cnf.wellFormed.call) rfl (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+  obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
+  rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints m]) rfl, inScope_run] at h2
   have hm := scopeB_iff.mp (Value.bool.inj (Option.some.inj h2))
   obtain ⟨y, hy, rfl⟩ := set_some h3
   have hy : y = .list (Array.replicate (2 * n + 1) (.bool false)) := by
@@ -111,7 +111,7 @@ theorem sat_some {n : Int} {cs : List (List Int)} {m : List Int} {v} (h : sat.sa
 
 /-! The functions. `hS`, `hK`: the numbers of the invariants in `C`. -/
 
-variable (hS : C[36]? = some sat.Solved.invariant.call) (hK : C[38]? = some sat.Kept.invariant.call)
+variable (hS : C[10]? = some sat.Solved.invariant.call) (hK : C[12]? = some sat.Derivation.invariant.call)
 
 include hS in
 theorem sat_ok : Keeps C sat.sat sat.sat.call := by
@@ -126,26 +126,26 @@ theorem sat_ok : Keeps C sat.sat sat.sat.call := by
 include hK in
 theorem start_ok : Keeps C sat.start sat.start.call := by
   intro args v ha h
-  refine (kept_iff hK).mpr ?_
+  refine (derivation_iff hK).mpr ?_
   match args, ha with
   | [x], ha =>
     obtain ⟨n, cs, rfl⟩ := cnf_ok.mp ha.1
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨hq, rfl⟩ := require_some h
-    rw [eval_call (run := parts.proper.call) rfl (vs := [cnfValue n cs]) rfl, proper_run] at hq
-    obtain ⟨n, rfl, hc⟩ := properB_iff.mp (Value.bool.inj (Option.some.inj hq))
+    rw [eval_call (run := cnf.wellFormed.call) rfl (vs := [cnfValue n cs]) rfl, wellFormed_run] at hq
+    obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj hq))
     exact ⟨n, cs, n, cs, hc, hc, id, (Option.some.inj hr).symm⟩
 
 include hK in
-theorem refine_ok : Keeps C sat.refine sat.refine.call := by
+theorem derive_ok : Keeps C sat.derive sat.derive.call := by
   intro args v ha h
-  refine (kept_iff hK).mpr ?_
+  refine (derivation_iff hK).mpr ?_
   match args, ha with
   | [x, y, z], ha =>
-    obtain ⟨n, cs, m, ds, hc, hd, hk, rfl⟩ := (kept_iff hK).mp ha.1
+    obtain ⟨n, cs, m, ds, hc, hd, hk, rfl⟩ := (derivation_iff hK).mp ha.1
     obtain ⟨size, rfl⟩ := ha.2.1
     obtain ⟨steps, rfl⟩ := (list_ok lemma_ok _).mp ha.2.2.1
-    obtain ⟨p, es, rfl, he, hk'⟩ := refine_some hd h
+    obtain ⟨p, es, rfl, he, hk'⟩ := derive_some hd h
     exact ⟨n, cs, p, es, hc, he, fun h => hk' (hk h), rfl⟩
 
 include hS hK in
@@ -154,7 +154,7 @@ theorem unsat_ok : Keeps C sat.unsat sat.unsat.call := by
   refine (solved_iff hS).mpr ?_
   match args, ha with
   | [x, i], ha =>
-    obtain ⟨n, cs, m, ds, hc, hd, hk, rfl⟩ := (kept_iff hK).mp ha.1
+    obtain ⟨n, cs, m, ds, hc, hd, hk, rfl⟩ := (derivation_iff hK).mp ha.1
     obtain ⟨env, h, hr⟩ := call_some h
     obtain ⟨hq, rfl⟩ := require_some h
     obtain ⟨z, h1, h2⟩ := eq_true hq
@@ -171,21 +171,11 @@ theorem unsat_ok : Keeps C sat.unsat sat.unsat.call := by
 theorem admitted : sat.lib.Admitted := by
   intro i f run hf hr hc
   match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 26 | 27 | 28 | 32 | 34 | 35 | 36 | 38 | 40 | 41 =>
-    cases hf; cases hc
-  | 19 => cases hf; cases hr; exact facts_ok rfl
-  | 20 => cases hf; cases hr; exact learn_ok rfl
-  | 23 => cases hf; cases hr; exact index_ok rfl rfl
-  | 24 => cases hf; cases hr; exact nothing_ok rfl rfl
-  | 25 => cases hf; cases hr; exact both_ok rfl
-  | 29 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 30 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 31 => cases hf; cases hr; exact refuted_ok rfl rfl
-  | 33 => cases hf; cases hr; exact whole_ok rfl rfl
-  | 37 => cases hf; cases hr; exact sat_ok rfl
-  | 39 => cases hf; cases hr; exact start_ok rfl
-  | 42 => cases hf; cases hr; exact refine_ok rfl
-  | 43 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | _ + 44 => cases hf
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12 | 14 | 15 => cases hf; cases hc
+  | 11 => cases hf; cases hr; exact sat_ok rfl
+  | 13 => cases hf; cases hr; exact start_ok rfl
+  | 16 => cases hf; cases hr; exact derive_ok rfl
+  | 17 => cases hf; cases hr; exact unsat_ok rfl rfl
+  | _ + 18 => cases hf
 
 end Cert.Sat

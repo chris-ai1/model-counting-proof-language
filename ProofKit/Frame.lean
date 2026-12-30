@@ -1,4 +1,5 @@
-import Parts.Proof.Search
+import ProofKit.Steps
+import ProofKit.Rows
 /-
 For functions with many variables: a statement changes only the variables that it writes, so what is known about the others stays.
 The state is not written down; what is known about it is `env[s]? = some v`, for each variable `s` that matters.
@@ -113,24 +114,6 @@ theorem flag_get {bs : List Bool} {i v} (h : Op2.eval .get (Count.rowValue bs) i
   cases e
   rw [List.getElem?_toArray, List.getElem?_map] at h
   cases hb : bs[m]? with
-  | none => rw [hb] at h; cases h
-  | some b => rw [hb] at h; cases h; exact ⟨m, rfl, b, hb, rfl⟩
-
-theorem cls_get {cs : List (List Int)} {i v} (h : Op2.eval .get (Parts.cls cs) i = some v) :
-    ∃ m : Nat, i = .int m ∧ ∃ c, cs[m]? = some c ∧ v = Parts.ints c := by
-  obtain ⟨xs, m, e, rfl, h⟩ := get_some h
-  cases e
-  rw [List.getElem?_toArray, List.getElem?_map] at h
-  cases hb : cs[m]? with
-  | none => rw [hb] at h; cases h
-  | some b => rw [hb] at h; cases h; exact ⟨m, rfl, b, hb, rfl⟩
-
-theorem ints_get {c : List Int} {i v} (h : Op2.eval .get (Parts.ints c) i = some v) :
-    ∃ m : Nat, i = .int m ∧ ∃ l, c[m]? = some l ∧ v = .int l := by
-  obtain ⟨xs, m, e, rfl, h⟩ := get_some h
-  cases e
-  rw [List.getElem?_toArray, List.getElem?_map] at h
-  cases hb : c[m]? with
   | none => rw [hb] at h; cases h
   | some b => rw [hb] at h; cases h; exact ⟨m, rfl, b, hb, rfl⟩
 

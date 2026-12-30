@@ -340,9 +340,7 @@ def reserved : List String :=
 partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m Draft) (text : String) : m Draft := do
   let rec go (d : Draft) (ls : List Line) : m Draft := do
     match ls with
-    | [] =>
-      if d.answer.isNone then throw "the library has no 'answer'"
-      return d
+    | [] => return d
     | l :: rest =>
       if l.indent > 0 then throw s!"line {l.number}: wrong indentation"
       let new (name : String) : m Unit := do

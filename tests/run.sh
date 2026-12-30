@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-parts check-arjun check-sat || exit 1
+cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-components check-arjun check-sat || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -15,15 +15,15 @@ both() {
 }
 both 24 count examples/five.cert examples/five.input
 both 4 clauses examples/shared.cert examples/shared.input
-both 21 parts examples/parts.cert examples/parts.input
-both 21 parts --invariants examples/parts.cert examples/parts.input
+both 21 components examples/components.cert examples/components.input
+both 21 components --invariants examples/components.cert examples/components.input
 both 22 arjun examples/arjun.cert examples/arjun.input
 both 22 arjun --invariants examples/arjun.cert examples/arjun.input
 both "[true, [1, 2, 3, 4]]" sat examples/sat.cert examples/sat.input
 both "[true, [1, 2, 3, 4]]" sat --invariants examples/sat.cert examples/sat.input
 both "[false, []]" sat examples/unsat.cert examples/unsat.input
 both "[false, []]" sat --invariants examples/unsat.cert examples/unsat.input
-t "REJECTED 4 := refine .. is refused" check-sat tests/pivot.cert examples/unsat.input
+t "REJECTED 4 := derive .. is refused" check-sat tests/pivot.cert examples/unsat.input
 t "REJECTED the last entry is not an answer for this input" check examples/five.cert examples/shared.input
 t "REJECTED 6 := permute .. is refused" check tests/refused.cert tests/broken.input
 t "REJECTED 4 := reduce .. is refused" check tests/hole.cert tests/hole.input
@@ -31,6 +31,7 @@ t "REJECTED 4 := reduce .. is refused" check-arjun tests/hole.cert tests/hole.in
 # A library with a mistake: no proof, so no PROVEN.
 t "ACCEPTED 3" check --libraries tests tests/broken.cert tests/broken.input
 t "REJECTED this checker is for another library, not 'broken'" check-count tests/broken.cert tests/broken.input
-t "REJECTED the library 'parts' is not the one that is proven" check-arjun examples/parts.cert examples/parts.input
+t "REJECTED the library 'components' is not the one that is proven" check-arjun examples/components.cert examples/components.input
 t "REJECTED there is no library 'broken'" check tests/broken.cert tests/broken.input
+t "REJECTED cnf.lib: the library has no 'answer'" check tests/base.cert tests/broken.input
 exit $bad

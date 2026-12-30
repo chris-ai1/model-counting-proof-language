@@ -32,17 +32,22 @@ Run `check` in this directory.
   `invariant n == count(formula)`. `empty`, `free`, `forced`, `merge` and `permute` make new ones without counting.
 - `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
-- `parts.lib` counts components of the search over one fixed formula, without building new ones. `tools/from_ganak.py` makes
+- `cnf.lib` is the base of the next three: what a CNF in DIMACS literals, its models and its count are. It has no functions for certificates.
+- `components.lib` counts components of the search over one fixed formula, without building new ones. `tools/from_ganak.py` makes
   certificates for it from the files that `ganak --compile --certify` writes.
-- `arjun.lib` is for Arjun's simplification before the search. It extends `parts.lib`, whose proofs are used again as they are.
+- `arjun.lib` is for Arjun's simplification before the search. It extends `components.lib`, whose proofs are used again as they are.
   `tools/from_arjun.py` makes certificates for it. `tests/hole.cert` is an attack on an earlier version, found by the proof.
-- `sat.lib` has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
+- `sat.lib` extends only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
 
 `define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean
 proof shows, for each `fn`: if the invariants hold for the arguments, they hold for the result. A certificate can write data
 down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
+
+    cnf ── components ── arjun
+     └──── sat
+    count ── clauses                 small examples, with other literals
 
 ## The core
 

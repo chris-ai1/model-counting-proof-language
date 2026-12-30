@@ -48,7 +48,7 @@ text = true
 name = "Clauses"
 srcDir = "theories"
 globs = ["Clauses.Theorem", "Clauses.Proof.+"]
-needs = ["clauses.lib"]
+needs = ["clauses.lib", "count.lib"]
 
 [[lean_exe]]
 name = "check-clauses"
@@ -56,22 +56,34 @@ srcDir = "theories"
 root = "Clauses.Check"
 needs = ["clauses.lib", "count.lib"]
 
+# The base of the next ones. It has no answer, so it needs no checker.
 [[input_file]]
-name = "parts.lib"
-path = "theories/Parts/parts.lib"
+name = "cnf.lib"
+path = "theories/Cnf/cnf.lib"
 text = true
 
 [[lean_lib]]
-name = "Parts"
+name = "Cnf"
 srcDir = "theories"
-globs = ["Parts.Theorem", "Parts.Proof.+"]
-needs = ["parts.lib"]
+globs = ["Cnf.Proof.+"]
+needs = ["cnf.lib"]
+
+[[input_file]]
+name = "components.lib"
+path = "theories/Components/components.lib"
+text = true
+
+[[lean_lib]]
+name = "Components"
+srcDir = "theories"
+globs = ["Components.Theorem", "Components.Proof.+"]
+needs = ["components.lib", "cnf.lib"]
 
 [[lean_exe]]
-name = "check-parts"
+name = "check-components"
 srcDir = "theories"
-root = "Parts.Check"
-needs = ["parts.lib"]
+root = "Components.Check"
+needs = ["components.lib", "cnf.lib"]
 
 [[input_file]]
 name = "arjun.lib"
@@ -82,13 +94,13 @@ text = true
 name = "Arjun"
 srcDir = "theories"
 globs = ["Arjun.Theorem", "Arjun.Proof.+"]
-needs = ["arjun.lib"]
+needs = ["arjun.lib", "components.lib", "cnf.lib"]
 
 [[lean_exe]]
 name = "check-arjun"
 srcDir = "theories"
 root = "Arjun.Check"
-needs = ["arjun.lib", "parts.lib"]
+needs = ["arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
 name = "sat.lib"
@@ -99,10 +111,10 @@ text = true
 name = "Sat"
 srcDir = "theories"
 globs = ["Sat.Theorem", "Sat.Proof.+"]
-needs = ["sat.lib"]
+needs = ["sat.lib", "cnf.lib"]
 
 [[lean_exe]]
 name = "check-sat"
 srcDir = "theories"
 root = "Sat.Check"
-needs = ["sat.lib", "parts.lib"]
+needs = ["sat.lib", "cnf.lib"]

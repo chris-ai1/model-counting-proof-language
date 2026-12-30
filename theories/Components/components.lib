@@ -1,0 +1,226 @@
+# Counts of the components of one fixed CNF, as a search finds them.
+# A set of numbers is the sum of bit(i) for all i in it.
+extends cnf
+
+# Clauses that are true in all models of F.
+record Implied(F: Formula, clauses: list(list(int)))
+  invariant wellFormed(F) and wellFormed(Formula(F.nvars, clauses)) and entails(F, clauses)
+
+define has(set: int, i: int) -> bool:
+  return not set & bit(i) == 0
+
+# The values that a gives to vars, and false for all others.
+define restrict(a: list(bool), vars: int) -> list(bool):
+  b := []
+  for v < len(a):
+    b := push(b, a[v] and has(vars, v))
+  return b
+
+# The literal is true, and its variable is in vars.
+define fixes(l: int, vars: int, a: list(bool)) -> bool:
+  if l < 0:
+    b := has(vars, 0 - l)
+  else:
+    b := has(vars, l)
+  return b and litHolds(l, a)
+
+define clauseSettled(c: list(int), vars: int, a: list(bool)) -> bool:
+  some := false
+  for i < len(c):
+    some := some or fixes(c[i], vars, a)
+  return some
+
+# Is each of these clauses of F true because of the variables in vars alone?
+define settled(F: Formula, vars: int, clauses: int, a: list(bool)) -> bool:
+  all := true
+  for k < len(F.clauses):
+    all := all and (not has(clauses, k) or clauseSettled(F.clauses[k], vars, a))
+  return all
+
+# Can b, on vars, be extended to a model of F in which no literal of assumedFalse is true?
+define extendsToModel(F: Formula, vars: int, assumedFalse: list(int), rows: list(list(bool)), b: list(bool)) -> bool:
+  some := false
+  for j < len(rows):
+    some := some or (holds(F.clauses, rows[j]) and not clauseHolds(assumedFalse, rows[j]) and restrict(rows[j], vars) == b)
+  return some
+
+# In how many ways vars can be set so that this is possible.
+define extendableCount(F: Formula, vars: int, assumedFalse: list(int)) -> int:
+  rows := assignments(F.nvars)
+  n := 0
+  for j < len(rows):
+    if extendsToModel(F, vars, assumedFalse, rows, rows[j]):
+      n := n + 1
+  return n
+
+# In how many ways vars can be set so that these clauses of F are true, whatever the other variables are.
+define settledCount(F: Formula, vars: int, clauses: int) -> int:
+  rows := assignments(F.nvars)
+  n := 0
+  for j < len(rows):
+    if restrict(rows[j], vars) == rows[j] and settled(F, vars, clauses, rows[j]):
+      n := n + 1
+  return n
+
+# A component of the search, with its count n. At the root, both bounds are the count of F.
+record Component(F: Formula, vars: int, assumedFalse: list(int), clauseSet: int, n: int)
+  invariant wellFormed(F) and inScope(F.nvars, assumedFalse) and 0 <= vars and 0 <= clauseSet and extendableCount(F, vars, assumedFalse) <= n and n <= settledCount(F, vars, clauseSet)
+
+record Counted(formula: Formula, n: int)
+  invariant wellFormed(formula) and n == count(formula)
+
+answer Counted
+
+# Clauses.
+
+fn start(F: Formula) -> Implied:
+  require wellFormed(F)
+  return Implied(F, F.clauses)
+
+# A clause, and earlier clauses that give it by unit propagation, in this order.
+record Rup(clause: list(int), hints: list(int))
+
+fn learn(D: Implied, steps: list(Rup)) -> Implied:
+  n := D.F.nvars
+  cs := D.clauses
+  no := array(2 * n + 1, 0 - 1)                         # no[n+l] is i: literal l is false, in step i
+  for i < len(steps):
+    c := steps[i].clause
+    require inScope(n, c)
+    for k < len(c):
+      no[n + c[k]] := i
+    done := false
+    hs := steps[i].hints
+    for h < len(hs):
+      d := cs[hs[h]]
+      unit := 0
+      for k < len(d):
+        if not no[n + d[k]] == i:
+          require unit == 0
+          unit := d[k]
+      if unit == 0:
+        done := true
+      no[n - unit] := i
+    require done
+    cs := push(cs, c)
+  return Implied(D.F, cs)
+
+# For each literal l, the clauses with it, at place nvars + l.
+define occurrences(F: Formula) -> list(int):
+  occ := array(2 * F.nvars + 1, 0)
+  for i < len(F.clauses):
+    c := F.clauses[i]
+    for k < len(c):
+      occ[F.nvars + c[k]] := occ[F.nvars + c[k]] | bit(i)
+  return occ
+
+record Index(F: Formula, occ: list(int))
+  invariant occ == occurrences(F)
+
+fn index(D: Implied) -> Index:
+  return Index(D.F, occurrences(D.F))
+
+# Components.
+
+fn empty(D: Implied) -> Component:
+  return Component(D.F, 0, [], 0, 1)
+
+# Two components without a common variable.
+fn product(x: Component, y: Component) -> Component:
+  require x.F == y.F and x.vars & y.vars == 0
+  return Component(x.F, x.vars | y.vars, x.assumedFalse ++ y.assumedFalse, x.clauseSet | y.clauseSet, x.n * y.n)
+
+# At place n+l: is l false, when no literal of assumedFalse is true, and those of start are.
+define propagate(D: Implied, assumedFalse: list(int), start: list(int), hints: list(int)) -> list(bool):
+  n := D.F.nvars
+  no := array(2 * n + 1, false)
+  for k < len(assumedFalse):
+    no[n + assumedFalse[k]] := true
+  for k < len(start):
+    no[n - start[k]] := true
+  for h < len(hints):
+    d := D.clauses[hints[h]]
+    unit := 0
+    for k < len(d):
+      if not no[n + d[k]]:
+        require unit == 0
+        unit := d[k]
+    no[n - unit] := true
+  return no
+
+# With the literals lits, and the variables free without a constraint.
+record Branch(lits: list(int), free: list(int), hints: list(int))
+
+# The literals of b and those that p needs are as they should be.
+define branchHolds(no: list(bool), n: int, b: Branch, p: Component) -> bool:
+  all := true
+  for k < len(b.lits):
+    all := all and no[n - b.lits[k]]
+  for k < len(p.assumedFalse):
+    all := all and no[n + p.assumedFalse[k]]
+  return all
+
+# p with the literals and free variables of b, as if nothing else could happen.
+define extendBy(X: Index, p: Component, b: Branch, assumedFalse: list(int)) -> Component:
+  n := X.F.nvars
+  vars := p.vars
+  clauses := p.clauseSet
+  for k < len(b.lits):
+    l := b.lits[k]
+    clauses := clauses | X.occ[n + l]
+    if l < 0:
+      l := 0 - l
+    require 0 < l and vars & bit(l) == 0
+    vars := vars | bit(l)
+  for k < len(b.free):
+    require 0 < b.free[k] and b.free[k] <= n and vars & bit(b.free[k]) == 0
+    vars := vars | bit(b.free[k])
+  return Component(X.F, vars, assumedFalse, clauses, p.n * bit(len(b.free)))
+
+# Only one branch: its literals follow.
+fn imply(D: Implied, X: Index, p: Component, assumedFalse: list(int), b: Branch) -> Component:
+  require D.F == X.F and p.F == X.F and inScope(D.F.nvars, assumedFalse)
+  require branchHolds(propagate(D, assumedFalse, [], b.hints), D.F.nvars, b, p)
+  return extendBy(X, p, b, assumedFalse)
+
+record Split(assumedFalse: list(int), decision: int, yes: Branch, no: Branch)
+
+# A decision: s.decision is one of the literals of 'yes', and its negation one of 'no'.
+fn split(D: Implied, X: Index, p: Component, q: Component, s: Split) -> Component:
+  n := D.F.nvars
+  require D.F == X.F and p.F == X.F and q.F == X.F and inScope(n, s.assumedFalse)
+  require branchHolds(propagate(D, s.assumedFalse, [s.decision], s.yes.hints), n, s.yes, p)
+  require branchHolds(propagate(D, s.assumedFalse, [0 - s.decision], s.no.hints), n, s.no, q)
+  a := false
+  for k < len(s.yes.lits):
+    a := a or s.yes.lits[k] == s.decision
+  b := false
+  for k < len(s.no.lits):
+    b := b or s.no.lits[k] == 0 - s.decision
+  require a and b
+  x := extendBy(X, p, s.yes, s.assumedFalse)
+  y := extendBy(X, q, s.no, s.assumedFalse)
+  require x.vars == y.vars
+  return Component(X.F, x.vars, s.assumedFalse, x.clauseSet & y.clauseSet, x.n + y.n)
+
+# Clause i has no literal, so there is no model.
+fn unsat(D: Implied, i: int) -> Counted:
+  require len(D.clauses[i]) == 0
+  return Counted(D.F, 0)
+
+# Is there a literal together with its negation?
+define tautology(c: list(int)) -> bool:
+  some := false
+  for i < len(c):
+    for k < i:
+      some := some or c[i] == 0 - c[k]
+  return some
+
+fn whole(p: Component) -> Counted:
+  F := p.F
+  require len(p.assumedFalse) == 0 and p.vars == bit(F.nvars + 1) - 2
+  if not p.clauseSet == bit(len(F.clauses)) - 1:
+    for i < len(F.clauses):
+      if p.clauseSet & bit(i) == 0:
+        require tautology(F.clauses[i])
+  return Counted(F, p.n)

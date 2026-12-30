@@ -1,28 +1,28 @@
 # Turns a CNF into another one, with a count that differs by a known factor. For what Arjun does before the search.
-extends parts
+extends components
 
 record Reduced(F: Formula, G: Formula, factor: int)
-  invariant proper(F) and proper(G) and count(F) == factor * count(G)
+  invariant wellFormed(F) and wellFormed(G) and count(F) == factor * count(G)
 
 # Adds the clause if drop < 0, otherwise removes clause number 'drop'. The hints are clauses that give it by unit propagation.
-record Step(drop: int, clause: list(int), hints: list(int))
+record ClauseStep(drop: int, clause: list(int), hints: list(int))
 
-# Removes a variable that the others define. yes and no: all clauses with it, and all with its negation.
-# into: for each of yes and each of no, a clause that is in their resolvent; any number if the resolvent is always true.
+# Removes a variable that the others define. pos and neg: all clauses with it, and all with its negation.
+# into: for each of pos and each of neg, a clause that is in their resolvent; any number if the resolvent is always true.
 # proof: ends with the empty clause, where the variable and its negation both count as false.
-record Gone(var: int, yes: list(int), no: list(int), into: list(int), proof: list(Rup))
+record Eliminated(var: int, pos: list(int), neg: list(int), into: list(int), proof: list(Rup))
 
-# A new variable: on, which is it or its negation, is true if all of these literals are.
-record New(on: int, lits: list(int))
+# A new variable: out, which is it or its negation, is true if all of the inputs are.
+record AndGate(out: int, inputs: list(int))
 
-# First new, then steps, gone, and free: variables that are in no clause.
-record Round(new: list(New), steps: list(Step), gone: list(Gone), free: list(int))
+# First gates, then steps, eliminated, and free: variables that are in no clause.
+record Round(gates: list(AndGate), steps: list(ClauseStep), eliminated: list(Eliminated), free: list(int))
 
-# Clauses are numbered in the order in which they come, and keep their number. top is the largest variable.
-# In the end, variable v becomes names[v], or names[v] is 0 if it is gone.
-fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduced:
-  require proper(F) and F.size <= top
-  n := top
+# Clauses are numbered in the order in which they come, and keep their number. maxVar is the largest variable.
+# In the end, variable v becomes renaming[v], or renaming[v] is 0 if it is gone.
+fn reduce(F: Formula, maxVar: int, rounds: list(Round), renaming: list(int)) -> Reduced:
+  require wellFormed(F) and F.nvars <= maxVar
+  n := maxVar
   cs := F.clauses
   live := array(len(cs), true)
   num := array(2 * n + 1, 0)                            # num[n+l]: how often l is in a clause that is still there
@@ -30,7 +30,7 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
     for k < len(cs[i]):
       num[n + cs[i][k]] := num[n + cs[i][k]] + 1
   used := array(n + 1, false)                           # the variables that are there now
-  for v < F.size:
+  for v < F.nvars:
     used[v + 1] := true
   factor := 1
   no := array(2 * n + 1, 0)                             # no[n+l] is t: literal l is false, in check t
@@ -38,9 +38,9 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
   for r < len(rounds):
     R := rounds[r]
 
-    for i < len(R.new):
-      x := R.new[i].on
-      ls := R.new[i].lits
+    for i < len(R.gates):
+      x := R.gates[i].out
+      ls := R.gates[i].inputs
       w := x
       if x < 0:
         w := 0 - x
@@ -100,13 +100,13 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
         cs := push(cs, c)
         live := push(live, true)
 
-    for i < len(R.gone):
-      g := R.gone[i]
+    for i < len(R.eliminated):
+      g := R.eliminated[i]
       x := g.var
       require 0 < x and used[x]
       # The others define x: it cannot be that both values are possible.
       more := []
-      only := false
+      contradiction := false
       for j < len(g.proof):
         c := g.proof[j].clause
         hs := g.proof[j].hints
@@ -132,22 +132,22 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
           no[n - unit] := t
         require done
         more := push(more, c)
-        only := only or len(c) == 0
-      require only
+        contradiction := contradiction or len(c) == 0
+      require contradiction
       # All clauses with x go.
-      for a < len(g.yes):
-        require live[g.yes[a]]
-        live[g.yes[a]] := false
-        c := cs[g.yes[a]]
+      for a < len(g.pos):
+        require live[g.pos[a]]
+        live[g.pos[a]] := false
+        c := cs[g.pos[a]]
         before := num[n + x]
         for k < len(c):
           require not c[k] == 0 - x                     # always true, so it says nothing about x
           num[n + c[k]] := num[n + c[k]] - 1
         require num[n + x] < before                     # x is in it
-      for b < len(g.no):
-        require live[g.no[b]]
-        live[g.no[b]] := false
-        c := cs[g.no[b]]
+      for b < len(g.neg):
+        require live[g.neg[b]]
+        live[g.neg[b]] := false
+        c := cs[g.neg[b]]
         before := num[n - x]
         for k < len(c):
           require not c[k] == x
@@ -156,21 +156,21 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
       require num[n + x] == 0 and num[n - x] == 0
       used[x] := false
       # One value is possible: the clauses that are left give all resolvents.
-      for a < len(g.yes):
-        for b < len(g.no):
+      for a < len(g.pos):
+        for b < len(g.neg):
           t := t + 1
-          c := cs[g.yes[a]]
+          c := cs[g.pos[a]]
           for k < len(c):
             if not c[k] == x:
               no[n + c[k]] := t
-          c := cs[g.no[b]]
+          c := cs[g.neg[b]]
           done := false
           for k < len(c):
             if not c[k] == 0 - x:
               done := done or no[n - c[k]] == t
               no[n + c[k]] := t
           if not done:
-            e := g.into[a * len(g.no) + b]
+            e := g.into[a * len(g.neg) + b]
             require live[e]
             for k < len(cs[e]):
               require no[n + cs[e][k]] == t
@@ -182,23 +182,23 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
       factor := 2 * factor
 
   # The new names: 1 .. size, each once.
-  require len(names) == n + 1
+  require len(renaming) == n + 1
   size := 0
   taken := array(n + 1, false)
   for v < n + 1:
     if used[v]:
       size := size + 1
-      require 0 < names[v] and not taken[names[v]]
-      taken[names[v]] := true
+      require 0 < renaming[v] and not taken[renaming[v]]
+      taken[renaming[v]] := true
   out := []
   for i < len(cs):
     if live[i]:
       c := cs[i]
       for k < len(c):
         if c[k] < 0:
-          c[k] := 0 - names[0 - c[k]]
+          c[k] := 0 - renaming[0 - c[k]]
         else:
-          c[k] := names[c[k]]
+          c[k] := renaming[c[k]]
       out := push(out, c)
   for v < n + 1:
     require not taken[v] or v <= size

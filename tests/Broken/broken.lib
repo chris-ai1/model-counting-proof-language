@@ -6,4 +6,4 @@ fn rename(x: Counted, p: list(int)) -> Counted:
   for c < len(out):
     for k < len(out[c]):
       out[c][k].var := p[out[c][k].var]
-  return Counted(Formula(x.formula.size, out), x.n)
+  return Counted(Formula(x.formula.nvars, out), x.n)

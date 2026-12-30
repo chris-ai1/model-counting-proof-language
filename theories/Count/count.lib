@@ -1,7 +1,7 @@
 # Model counts of CNFs.
 
 record Lit(var: int, positive: bool)                    # variables are 0, 1, ..
-record Formula(size: int, clauses: list(list(Lit)))     # over the variables 0 .. size-1
+record Formula(nvars: int, clauses: list(list(Lit)))     # over the variables 0 .. nvars-1
 
 # What a count is. 'define' is for meaning only: certificates cannot call it, so it need not be fast.
 
@@ -30,7 +30,7 @@ define holds(clauses: list(list(Lit)), a: list(bool)) -> bool:
   return all
 
 define count(F: Formula) -> int:
-  rows := assignments(F.size)
+  rows := assignments(F.nvars)
   n := 0
   for j < len(rows):
     if holds(F.clauses, rows[j]):
@@ -49,17 +49,17 @@ fn empty() -> Counted:
 # One more variable, in no clause.
 fn free(x: Counted) -> Counted:
   F := x.formula
-  return Counted(Formula(F.size + 1, F.clauses), 2 * x.n)
+  return Counted(Formula(F.nvars + 1, F.clauses), 2 * x.n)
 
 # One more variable, with a clause that gives its value.
 fn forced(x: Counted, value: bool) -> Counted:
   F := x.formula
-  return Counted(Formula(F.size + 1, [[Lit(F.size, value)]] ++ F.clauses), x.n)
+  return Counted(Formula(F.nvars + 1, [[Lit(F.nvars, value)]] ++ F.clauses), x.n)
 
 # One more variable: the formula is x where it is false, y where it is true.
 fn merge(x: Counted, y: Counted) -> Counted:
-  n := x.formula.size
-  require n == y.formula.size
+  n := x.formula.nvars
+  require n == y.formula.nvars
   out := []
   for i < len(x.formula.clauses):
     out := push(out, [Lit(n, true)] ++ x.formula.clauses[i])
@@ -69,7 +69,7 @@ fn merge(x: Counted, y: Counted) -> Counted:
 
 # Variable v becomes p[v].
 fn permute(x: Counted, p: list(int)) -> Counted:
-  n := x.formula.size
+  n := x.formula.nvars
   require len(p) == n
   seen := array(n, false)
   for i < n:

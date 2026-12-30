@@ -1,8 +1,8 @@
-import Parts.Proof.Admitted
+import Cnf.Proof.Ok
 /-
-From the counts of `parts.lib` to those of `Model.lean`, where variables are 0, 1, .. and literals are pairs.
+From the counts of `cnf.lib` to those of `Model.lean`, where variables are 0, 1, .. and literals are pairs.
 -/
-namespace Cert.Parts
+namespace Cert.Cnf
 open Cert Cert.Count
 
 def toLit (l : Int) : Lit := ⟨l.natAbs - 1, decide (0 < l)⟩
@@ -67,4 +67,4 @@ theorem table_count {n : Nat} {cs : List (List Int)} (hc : InScope n cs) :
   rw [table, List.countP_map, Formula.count, ← count_rows]
   exact congrArg (List.countP · (rows n)) (funext fun r => cnf_holds r hc)
 
-end Cert.Parts
+end Cert.Cnf

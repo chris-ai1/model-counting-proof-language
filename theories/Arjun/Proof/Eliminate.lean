@@ -3,15 +3,15 @@ import Arjun.Proof.Vars
 The part of `reduce` that removes a variable that the others define.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 set_option linter.unusedSimpArgs false
 
 variable {C : Calls}
 
-def goneBody : Stmt := (roundBody.nth 3).round
+def elimBody : Stmt := (roundBody.nth 3).round
 
-def goneValue (x : Int) (yes no into : List Int) (proof : List (List Int × List Int)) : Value :=
+def elimValue (x : Int) (yes no into : List Int) (proof : List (List Int × List Int)) : Value :=
   .list #[.int x, ints yes, ints no, ints into, .list (proof.map rupValue).toArray]
 
 /-! The others define it -/
@@ -20,14 +20,14 @@ def goneValue (x : Int) (yes no into : List Int) (proof : List (List Int × List
 def Sat (x : Int) (L : List (List Int)) (σ : Assignment) : Prop := ∀ d ∈ L, ∃ l ∈ d, value x σ l = true
 
 theorem proof_some {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into proof}
-    (r : Regs n cs bs T xs k e) (hx : e[17]? = some (.int x)) (hg : e[28]? = some (goneValue x yes no into proof))
+    (r : Regs n cs bs T xs k e) (hx : e[17]? = some (.int x)) (hg : e[28]? = some (elimValue x yes no into proof))
     (h29 : e[29]? = some (cls [])) (h30 : e[30]? = some (.bool false))
-    (h : (goneBody.nth 5).exec C e = some e') :
+    (h : (elimBody.nth 5).exec C e = some e') :
     Regs n cs bs T xs k e' ∧ ∃ only, e'[30]? = some (.bool only) ∧ (only = true → ∀ σ, ¬ Sat x (alive cs bs) σ) := by
   let L := alive cs bs
   let I : Env → Prop := fun e => Regs n cs bs T xs k e ∧ ∃ more only, e[29]? = some (cls more) ∧ e[30]? = some (.bool only) ∧
     (∀ c ∈ more, ∀ σ, Sat x L σ → ∃ l ∈ c, value x σ l = true) ∧ (only = true → [] ∈ more)
-  have p : I e' := loop_keeps (n := proof.length) (fun _ => I) h (by ev [hg, goneValue]) (by rw [r.len]; omega)
+  have p : I e' := loop_keeps (n := proof.length) (fun _ => I) h (by ev [hg, elimValue]) (by rw [r.len]; omega)
     ⟨r, [], false, h29, h30, by simp, fun h => by cases h⟩ (by
       rintro j e e' hj hle hk h31 ⟨e0, ⟨hr, more, only, hm, ho, hmore, honly⟩, h0⟩ h
       have hr := hr.same (e' := e) (by rw [hle, r.len, hr.len]) fun i hi => h0 i (by omega)
@@ -38,7 +38,7 @@ theorem proof_some {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into 
       let c := proof[j].1
       let hs := proof[j].2
       have item : (Expr.op2 .get (.op2 .get (.var 28) (.const (.int 4))) (.var 31)).eval C e = some (rupValue proof[j]) := by
-        rw [eval_op2 (x := .list (proof.map rupValue).toArray) (y := .int j) (by ev [hg, goneValue]) ((eval_var _ _).trans h31)]
+        rw [eval_op2 (x := .list (proof.map rupValue).toArray) (y := .int j) (by ev [hg, elimValue]) ((eval_var _ _).trans h31)]
         exact get_map rupValue proof hj
       obtain ⟨e1, h1, h⟩ := seq_some h
       obtain ⟨e2, h2, h⟩ := seq_some h
@@ -287,10 +287,10 @@ theorem res_of {x : Int} {R : List (List Int)} {a b : List Int} (hR : ∀ d ∈ 
   · exact .inl ⟨l, (mem_without.mp hl).1, (mem_without.mp hl).2, e⟩
   · exact .inr ⟨l, (mem_without.mp hl).1, (mem_without.mp hl).2, e⟩
 
-def resBody : Stmt := (goneBody.nth 11).round.round
+def resBody : Stmt := (elimBody.nth 11).round.round
 
 theorem one_res {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into proof} {i j : Nat}
-    (r : Regs n cs bs T xs k e) (hx : e[17]? = some (.int x)) (hg : e[28]? = some (goneValue x yes no into proof))
+    (r : Regs n cs bs T xs k e) (hx : e[17]? = some (.int x)) (hg : e[28]? = some (elimValue x yes no into proof))
     (h33 : e[33]? = some (.int i)) (h35 : e[35]? = some (.int j)) (hi : i < yes.length) (hj : j < no.length)
     (hR : ∀ d ∈ alive cs bs, ∀ l ∈ d, l ≠ 0) (h : resBody.exec C e = some e') :
     Regs n cs bs T xs k e' ∧ ∃ (a b : Nat) (A B : List Int), yes[i] = a ∧ no[j] = b ∧ cs[a]? = some A ∧ cs[b]? = some B ∧
@@ -304,7 +304,7 @@ theorem one_res {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into pro
   obtain ⟨a, A, ha, hA⟩ : ∃ (a : Nat) (A : List Int), yes[i] = a ∧ cs[a]? = some A := by
     obtain ⟨v, hv, -⟩ := set_some h2
     rw [eval_op2 ((eval_var _ _).trans (((exec_keeps h1).2 5 rfl).trans r.cs)) (y := .int yes[i]) (by
-      ev [(exec_keeps h1).2 28 rfl, (exec_keeps h1).2 33 rfl, hg, h33, goneValue, get_ints hi])] at hv
+      ev [(exec_keeps h1).2 28 rfl, (exec_keeps h1).2 33 rfl, hg, h33, elimValue, get_ints hi])] at hv
     obtain ⟨a, ea, A, hA, -⟩ := cls_get hv
     exact ⟨a, A, by simpa using ea, hA⟩
   obtain ⟨b, B, hb, hB⟩ : ∃ (b : Nat) (B : List Int), no[j] = b ∧ cs[b]? = some B := by
@@ -312,7 +312,7 @@ theorem one_res {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into pro
     have k (i) (h : i = 5 ∨ i = 28 ∨ i = 35) : e3[i]? = e[i]? := by
       rcases h with rfl | rfl | rfl <;> exact ((exec_keeps h3).2 _ rfl).trans (((exec_keeps h2).2 _ rfl).trans ((exec_keeps h1).2 _ rfl))
     rw [eval_op2 ((eval_var _ _).trans ((k 5 (by simp)).trans r.cs)) (y := .int no[j]) (by
-      ev [k 28 (by simp), k 35 (by simp), hg, h35, goneValue, get_ints hj])] at hv
+      ev [k 28 (by simp), k 35 (by simp), hg, h35, elimValue, get_ints hj])] at hv
     obtain ⟨b, eb, B, hB, -⟩ := cls_get hv
     exact ⟨b, B, by simpa using eb, hB⟩
   let R := alive cs bs
@@ -325,7 +325,7 @@ theorem one_res {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into pro
   have c2 : e2[23]? = some (ints A) := by
     refine set_get h2 ?_ (by rw [r1.len]; omega)
     rw [eval_op2 ((eval_var _ _).trans r1.cs) (y := .int a) (by
-      ev [(exec_keeps h1).2 28 rfl, (exec_keeps h1).2 33 rfl, hg, h33, goneValue, get_ints hi, ha])]
+      ev [(exec_keeps h1).2 28 rfl, (exec_keeps h1).2 33 rfl, hg, h33, elimValue, get_ints hi, ha])]
     obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.mp hA
     rw [get_cls hl, e]
   have x2 := ((exec_keeps h2).2 17 rfl).trans (((exec_keeps h1).2 17 rfl).trans hx)
@@ -351,7 +351,7 @@ theorem one_res {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into pro
   have c4 : e4[23]? = some (ints B) := by
     refine set_get h4 ?_ (by rw [r3.len]; omega)
     rw [eval_op2 ((eval_var _ _).trans r3.cs) (y := .int b) (by
-      ev [k3 28 (by simp), k3 35 (by simp), hg, h35, goneValue, get_ints hj, hb])]
+      ev [k3 28 (by simp), k3 35 (by simp), hg, h35, elimValue, get_ints hj, hb])]
     obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.mp hB
     rw [get_cls hl, e]
   have w5 := w4.keep h5 rfl rfl
@@ -456,20 +456,20 @@ theorem one_res {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into pro
     exact ⟨r6, a, b, A, B, ha, hb, hA, hB, fun hz => res_of hR (hf rfl hz)⟩
 
 theorem res_some {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into proof} {Y N : List (List Int)}
-    (r : Regs n cs bs T xs k e) (hx : e[17]? = some (.int x)) (hg : e[28]? = some (goneValue x yes no into proof))
+    (r : Regs n cs bs T xs k e) (hx : e[17]? = some (.int x)) (hg : e[28]? = some (elimValue x yes no into proof))
     (hY : At cs yes Y) (hN : At cs no N) (hz : ∀ c ∈ N, ∀ l ∈ c, l ≠ 0)
-    (hR : ∀ d ∈ alive cs bs, ∀ l ∈ d, l ≠ 0) (h : (goneBody.nth 11).exec C e = some e') :
+    (hR : ∀ d ∈ alive cs bs, ∀ l ∈ d, l ≠ 0) (h : (elimBody.nth 11).exec C e = some e') :
     Regs n cs bs T xs k e' ∧ ∀ a ∈ Y, ∀ b ∈ N, Res x (alive cs bs) a b := by
   let P (i j : Nat) : Prop := ∀ (hi : i < yes.length) (hj : j < no.length) (a b : Nat) (A B : List Int), yes[i] = a → no[j] = b →
     cs[a]? = some A → cs[b]? = some B → B ∈ N → Res x (alive cs bs) A B
   have p := loop_keeps (n := yes.length) (fun i e => Regs n cs bs T xs k e ∧ ∀ i', i' < i → ∀ j, j < no.length → P i' j) h
-    (by ev [hg, goneValue]) (by rw [r.len]; omega) ⟨r, fun i h => absurd h (Nat.not_lt_zero i)⟩ (by
+    (by ev [hg, elimValue]) (by rw [r.len]; omega) ⟨r, fun i h => absurd h (Nat.not_lt_zero i)⟩ (by
       rintro i e e' hi hle hk h33 ⟨e0, ⟨hr, ih⟩, h0⟩ h
       have hr := hr.same (e' := e) (by rw [hle, r.len, hr.len]) fun i hi => h0 i (by omega)
       have hx := (hk 17 rfl).trans hx
       have hg := (hk 28 rfl).trans hg
       have p := loop_keeps (n := no.length) (fun j e => Regs n cs bs T xs k e ∧ ∀ j', j' < j → P i j') h
-        (by ev [hg, goneValue]) (by rw [hr.len]; omega) ⟨hr, fun i h => absurd h (Nat.not_lt_zero i)⟩ (by
+        (by ev [hg, elimValue]) (by rw [hr.len]; omega) ⟨hr, fun i h => absurd h (Nat.not_lt_zero i)⟩ (by
           rintro j e1 e' hj hle hk h35 ⟨e0, ⟨hr', ih⟩, h0⟩ h
           have hr' := hr'.same (e' := e1) (by rw [hle, hr.len, hr'.len]) fun i hi => h0 i (by omega)
           have one := one_res (i := i) (j := j) hr' ((hk 17 rfl).trans hx) ((hk 28 rfl).trans hg) ((hk 33 rfl).trans h33) h35 hi hj hR h
@@ -495,9 +495,9 @@ theorem res_some {n : Nat} {cs bs T xs k} {e e' : Env} {x : Int} {yes no into pr
 
 /-! All together -/
 
-theorem gone_some {N n : Nat} {cs bs xs k} {e e' : Env} {x : Int} {yes no into proof} (h0 : State N n cs bs xs k e)
-    (hi : (Expr.op2 .get (.op2 .get (.var 16) (.const (.int 2))) (.var 8)).eval C e = some (goneValue x yes no into proof))
-    (h : goneBody.exec C e = some e') : Done N n e' := by
+theorem elim_some {N n : Nat} {cs bs xs k} {e e' : Env} {x : Int} {yes no into proof} (h0 : State N n cs bs xs k e)
+    (hi : (Expr.op2 .get (.op2 .get (.var 16) (.const (.int 2))) (.var 8)).eval C e = some (elimValue x yes no into proof))
+    (h : elimBody.exec C e = some e') : Done N n e' := by
   obtain ⟨r, w⟩ := h0
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨e2, h2, h⟩ := seq_some h
@@ -513,7 +513,7 @@ theorem gone_some {N n : Nat} {cs bs xs k} {e e' : Env} {x : Int} {yes no into p
   have r1 := r.aside h1 rfl
   have g1 := set_get h1 hi (by rw [r.len]; omega)
   have r2 := r1.aside h2 rfl
-  have x2 : e2[17]? = some (.int x) := set_get h2 (by ev [g1, goneValue]) (by rw [r1.len]; omega)
+  have x2 : e2[17]? = some (.int x) := set_get h2 (by ev [g1, elimValue]) (by rw [r1.len]; omega)
   have g2 := ((exec_keeps h2).2 28 rfl).trans g1
   obtain ⟨hq, rfl⟩ := require_some h3
   obtain ⟨hpos, hu⟩ := and_true hq
@@ -533,11 +533,11 @@ theorem gone_some {N n : Nat} {cs bs xs k} {e e' : Env} {x : Int} {yes no into p
   have h8 : (goLoop 1 33 (.op2 .add (.const (.int 0)) (.op2 .mul (.const (.int (-1))) (.var 17)))
     (.op2 .add (.var 4) (.var 17))).exec C _ = some e8 := h8
   have h9 : (goLoop 2 35 (.var 17) (.op2 .add (.var 4) (.op2 .mul (.const (.int (-1))) (.var 17)))).exec C _ = some e9 := h9
-  obtain ⟨bs1, Y, l1, r8, pY, hY, aY⟩ := go_some (y := x) (is := yes) (.inl rfl) r6 x6 (by ev [g6, goneValue])
+  obtain ⟨bs1, Y, l1, r8, pY, hY, aY⟩ := go_some (y := x) (is := yes) (.inl rfl) r6 x6 (by ev [g6, elimValue])
     (fun e h => by ev [h]) (fun e h h' => by ev [h, h']) h8
   have x8 := ((exec_keeps h8).2 17 rfl).trans x6
   have g8 := ((exec_keeps h8).2 28 rfl).trans g6
-  obtain ⟨bs2, Z, l2, r9, pZ, hZ, aZ⟩ := go_some (y := -x) (is := no) (.inr rfl) r8 x8 (by ev [g8, goneValue])
+  obtain ⟨bs2, Z, l2, r9, pZ, hZ, aZ⟩ := go_some (y := -x) (is := no) (.inr rfl) r8 x8 (by ev [g8, elimValue])
     (fun e h => by ev [h]) (fun e h h' => by ev [h, h']) h9
   have x9 := ((exec_keeps h9).2 17 rfl).trans x8
   have g9 := ((exec_keeps h9).2 28 rfl).trans g8
@@ -555,7 +555,7 @@ theorem gone_some {N n : Nat} {cs bs xs k} {e e' : Env} {x : Int} {yes no into p
   have hx1 := (w.range x hxs).1
   refine ⟨cs, bs2, _, k, r12, by rw [l2, l1]; exact w.same, w.nodup.erase _, fun v hv => w.range v (w.erase.mp hv).2,
     fun c hc l hl => w.erase.mpr ⟨hno c hc l hl, w.scope c ((hmem c).mpr (.inr (.inr hc))) l hl⟩, ?_⟩
-  rw [w.count, models_perm (List.perm_cons_erase hxs), models_gone (fun h => (w.erase.mp h).1 rfl) hx1 hmem hY
+  rw [w.count, models_perm (List.perm_cons_erase hxs), models_elim (fun h => (w.erase.mp h).1 rfl) hx1 hmem hY
     (fun c hc => by have := hZ c hc; rwa [Int.neg_neg] at this)
     (fun c hc => ⟨fun h => hno c hc _ h (by simp), fun h => hno c hc _ h (by simp)⟩) (fun σ hσ => hdef σ fun d hd => ?_)
     (fun a ha b hb σ hσ => hres a ha b hb σ hσ)]

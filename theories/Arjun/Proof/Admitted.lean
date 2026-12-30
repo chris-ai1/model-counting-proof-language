@@ -1,9 +1,9 @@
 import Arjun.Proof.Reduce
 /-
-The proof of `arjun.lib`: every function keeps the invariants. Those of `parts.lib` are the same functions, with the same proofs.
+The proof of `arjun.lib`: every function keeps the invariants. Those of `components.lib` are the same functions, with the same proofs.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 set_option linter.unusedSimpArgs false
 
@@ -14,8 +14,8 @@ def IsReduced (v : Value) : Prop :=
     (number n cs : Int) = k * number m ds ∧ v = .list #[cnfValue n cs, cnfValue m ds, .int k]
 
 theorem reduced_iff (hC : C[34]? = some arjun.Reduced.invariant.call) {v : Value} : arjun.Reduced.Ok C v ↔ IsReduced v := by
-  have c2 : arjun.Reduced.invariant.calls[2]? = some parts.proper.call := rfl
-  have c6 : arjun.Reduced.invariant.calls[6]? = some parts.count.call := rfl
+  have c2 : arjun.Reduced.invariant.calls[2]? = some cnf.wellFormed.call := rfl
+  have c6 : arjun.Reduced.invariant.calls[6]? = some cnf.count.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, hG, z, _, e', ⟨k, rfl⟩, e''⟩, _, _, hr, e3, h⟩
     cases e; cases e'; cases e''; cases e3
@@ -26,10 +26,10 @@ theorem reduced_iff (hC : C[34]? = some arjun.Reduced.invariant.call) {v : Value
     obtain ⟨m, ds, rfl⟩ := cnf_ok.mp hG
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, proper_run] at h1
-    rw [eval_call c2 (vs := [cnfValue m ds]) rfl, proper_run] at h2
-    obtain ⟨n, rfl, hc⟩ := properB_iff.mp (Value.bool.inj (Option.some.inj h1))
-    obtain ⟨m, rfl, hd⟩ := properB_iff.mp (Value.bool.inj (Option.some.inj h2))
+    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
+    obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
+    obtain ⟨m, rfl, hd⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h2))
     obtain ⟨z, h4, h5⟩ := eq_true h3
     rw [eval_call c6 (vs := [cnfValue n cs]) rfl, count_run hc] at h4
     cases h4
@@ -37,15 +37,15 @@ theorem reduced_iff (hC : C[34]? = some arjun.Reduced.invariant.call) {v : Value
     exact ⟨n, cs, m, ds, k, hc, hd, (Value.int.inj (Option.some.inj h5)).symm, rfl⟩
   · rintro ⟨n, cs, m, ds, k, hc, hd, hk, rfl⟩
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
-    refine (eval_op2 (eval_op2 ((eval_call c2 (vs := [cnfValue n cs]) rfl).trans (proper_run _ _))
-      ((eval_call c2 (vs := [cnfValue m ds]) rfl).trans (proper_run _ _)))
+    refine (eval_op2 (eval_op2 ((eval_call c2 (vs := [cnfValue n cs]) rfl).trans (wellFormed_run _ _))
+      ((eval_call c2 (vs := [cnfValue m ds]) rfl).trans (wellFormed_run _ _)))
       (eval_op2 ((eval_call c6 (vs := [cnfValue n cs]) rfl).trans (count_run hc))
         ((eval_op2 (x := .int k) rfl ((eval_call c6 (vs := [cnfValue m ds]) rfl).trans (count_run hd))).trans (op_mul _ _)))).trans ?_
     unfold number at hk
-    rw [properB_iff.mpr ⟨n, rfl, hc⟩, properB_iff.mpr ⟨m, rfl, hd⟩, decide_eq_true (congrArg Value.int hk)]
+    rw [wellFormedB_iff.mpr ⟨n, rfl, hc⟩, wellFormedB_iff.mpr ⟨m, rfl, hd⟩, decide_eq_true (congrArg Value.int hk)]
     rfl
 
-variable (hR : C[34]? = some arjun.Reduced.invariant.call) (hN : C[18]? = some parts.Counted.invariant.call)
+variable (hR : C[34]? = some arjun.Reduced.invariant.call) (hN : C[18]? = some components.Counted.invariant.call)
 
 include hR in
 theorem reduce_ok : Keeps C arjun.reduce arjun.reduce.call := by
@@ -61,8 +61,8 @@ theorem reduce_ok : Keeps C arjun.reduce arjun.reduce.call := by
     obtain ⟨e1, h1, h⟩ := seq_some h
     obtain ⟨hq, rfl⟩ := require_some h1
     obtain ⟨hq, hm⟩ := and_true hq
-    rw [eval_call (run := parts.proper.call) rfl (vs := [cnfValue m cs]) rfl, proper_run] at hq
-    obtain ⟨m, rfl, hc⟩ := properB_iff.mp (Value.bool.inj (Option.some.inj hq))
+    rw [eval_call (run := cnf.wellFormed.call) rfl (vs := [cnfValue m cs]) rfl, wellFormed_run] at hq
+    obtain ⟨m, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj hq))
     have hm := not_lt_some hm rfl rfl
     refine start_some rfl rfl rfl hc hm rfl rfl (fun e2 h n _ hd p0 p2 p3 => ?_) h
     obtain ⟨e3, h1, h2⟩ := seq_some h
@@ -114,14 +114,14 @@ theorem admitted : arjun.lib.Admitted := by
   intro i f run hf hr hc
   match i with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 26 | 27 | 28 | 32 | 34 => cases hf; cases hc
-  | 19 => cases hf; cases hr; exact facts_ok rfl
+  | 19 => cases hf; cases hr; exact start_ok rfl
   | 20 => cases hf; cases hr; exact learn_ok rfl
   | 23 => cases hf; cases hr; exact index_ok rfl rfl
-  | 24 => cases hf; cases hr; exact nothing_ok rfl rfl
-  | 25 => cases hf; cases hr; exact both_ok rfl
+  | 24 => cases hf; cases hr; exact empty_ok rfl rfl
+  | 25 => cases hf; cases hr; exact product_ok rfl
   | 29 => cases hf; cases hr; exact imply_ok rfl rfl rfl
   | 30 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 31 => cases hf; cases hr; exact refuted_ok rfl rfl
+  | 31 => cases hf; cases hr; exact unsat_ok rfl rfl
   | 33 => cases hf; cases hr; exact whole_ok rfl rfl
   | 35 => cases hf; cases hr; exact reduce_ok rfl
   | 36 => cases hf; cases hr; exact chain_ok rfl

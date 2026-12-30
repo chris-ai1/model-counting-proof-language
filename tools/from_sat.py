@@ -97,7 +97,7 @@ def unsat(n, cs, name, f):
     def put(piece):
         nonlocal s, a
         f.write(f"{a} := literal int {size}\n{a + 1} := literal list(Lemma) [{','.join(piece)}]\n"
-                f"{a + 2} := refine {s} {a} {a + 1}\ndelete {s} {a} {a + 1}\n")
+                f"{a + 2} := derive {s} {a} {a + 1}\ndelete {s} {a} {a + 1}\n")
         s, a = a + 2, a + 3
     piece, long = [], 0
     if [] in cs:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns what `ganak --arjun 0 --compile C --uncompressed --certify P F.cnf` writes into a certificate for parts.lib.
+"""Turns what `ganak --arjun 0 --compile C --uncompressed --certify P F.cnf` writes into a certificate for components.lib.
 
 usage: from_ganak.py BDNNF F.cnf C P OUT    (BDNNF: Ganak's tool that prints C and P; writes OUT.cert and OUT.input)
 """
@@ -122,22 +122,22 @@ def main(tool, cnf, circuit, proof, out):
         with open(out + ".input", "w") as f:
             f.write(json.dumps([n, cs]) + "\n")
         with open(out + ".cert", "w") as f:
-            f.write(f"library parts\n0 := literal Formula {sh([n, cs])}\n1 := facts 0\n")
+            f.write(f"library components\n0 := literal Formula {sh([n, cs])}\n1 := start 0\n")
             D = 1
             for l in learn(used, index):
                 f.write(f"{D + 1} := literal list(Rup) {l}\n{D + 2} := learn {D} {D + 1}\ndelete {D} {D + 1}\n")
                 D += 2
-            f.write(f"{D + 1} := literal int {index[last] if last else cs.index([])}\n{D + 2} := refuted {D} {D + 1}\nfinish {D + 2}\n")
-        print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), parts=0, learnt=len(used))))
+            f.write(f"{D + 1} := literal int {index[last] if last else cs.index([])}\n{D + 2} := unsat {D} {D + 1}\nfinish {D + 2}\n")
+        print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), components=0, learnt=len(used))))
         return
 
     if root == 1:                                          # no constraint
         with open(out + ".input", "w") as f:
             f.write(json.dumps([n, cs]) + "\n")
         with open(out + ".cert", "w") as f:
-            f.write(f"library parts\n0 := literal Formula {sh([n, cs])}\n1 := facts 0\n2 := index 1\n3 := nothing 1\n4 := literal list(int) []\n"
+            f.write(f"library components\n0 := literal Formula {sh([n, cs])}\n1 := start 0\n2 := index 1\n3 := empty 1\n4 := literal list(int) []\n"
                     f"5 := literal Branch {sh([[], list(range(1, n + 1)), []])}\n6 := imply 1 2 3 4 5\n7 := whole 6\nfinish 7\n")
-        print(json.dumps(dict(vars=n, clauses=m, nodes=0, parts=1, learnt=0)))
+        print(json.dumps(dict(vars=n, clauses=m, nodes=0, components=1, learnt=0)))
         return
 
     # lemmas of nodes, in their order; clause steps
@@ -205,13 +205,13 @@ def main(tool, cnf, circuit, proof, out):
             left = rest
         return true, order, why, None
 
-    # parts, keyed by the lemma of the node
-    parts, order = {}, []
+    # components, keyed by the lemma of the node
+    components, order = {}, []
     stats = dict(two=0, one=0)
 
     def plan(node, step):
-        """How to make the part for this lemma: outer, arcs [(lits, free, hints, kids)], decision."""
-        if step is None:       # the root is an AND: only facts and components
+        """How to make the component for this lemma: outer, arcs [(lits, free, hints, kids)], decision."""
+        if step is None:       # the root is an AND: only clauses of F and components
             arcs, outer = [([], node)], []
             cl, kid = sources(lemmas[root][-1] if root in lemmas else last, root)
         else:
@@ -289,7 +289,7 @@ def main(tool, cnf, circuit, proof, out):
     with open(out + ".input", "w") as f:
         f.write(json.dumps([n, cs]) + "\n")
     with open(out + ".cert", "w") as f:
-        f.write("library parts\n")
+        f.write("library components\n")
         at = 0
 
         def put(s):
@@ -298,14 +298,14 @@ def main(tool, cnf, circuit, proof, out):
             at += 1
             return at - 1
         F = put("literal Formula " + sh([n, cs]))
-        D = put(f"facts {F}")
+        D = put(f"start {F}")
         for l in learn(used, index):
             x = put("literal list(Rup) " + l)
             y = put(f"learn {D} {x}")
             f.write(f"delete {D} {x}\n")
             D = y
         X = put(f"index {D}")
-        unit = put(f"nothing {D}")
+        unit = put(f"empty {D}")
         addr = {}
 
         def product(ks):
@@ -314,7 +314,7 @@ def main(tool, cnf, circuit, proof, out):
                 return unit, False
             a, own = addr[ks[0]], False
             for k in ks[1:]:
-                b = put(f"both {a} {addr[k]}")
+                b = put(f"product {a} {addr[k]}")
                 if own:
                     f.write(f"delete {a}\n")
                 a, own = b, True
@@ -348,7 +348,7 @@ def main(tool, cnf, circuit, proof, out):
             f.write("delete " + " ".join(map(str, dead)) + "\n")
         r = put(f"whole {addr[root_key]}")
         f.write(f"finish {r}\n")
-    print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), parts=len(order), **stats, learnt=len(used), learnt_all=sum(1 for i, s in steps.items() if s[0] == 0),
+    print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), components=len(order), **stats, learnt=len(used), learnt_all=sum(1 for i, s in steps.items() if s[0] == 0),
                           sum_vars=sum(len(vars_[k]) for k in order), sum_outer=sum(len(plans[k][0]) for k in order),
                           sum_hints=sum(len(a[2]) for k in order for a in plans[k][2]))))
 

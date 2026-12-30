@@ -1,9 +1,9 @@
 import Sat.Proof.Meaning
 /-
-What the functions of `sat.lib` find: `contains`, `resolvents`, and the steps of `refine`.
+What the functions of `sat.lib` find: `contains`, `resolvents`, and the steps of `derive`.
 -/
 namespace Cert.Sat
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf
 
 set_option linter.unusedSimpArgs false
 
@@ -25,7 +25,7 @@ def Resolvents (n : Nat) (ds : List (List Int)) (c : List Int) (p : Int) (gs : L
 
 theorem resolvents_some {cs : List (List Int)} {c : List Int} {p : Int} {v} (hs : InScope n cs) (hc : Scope n c)
     (h : sat.resolvents.call [cls cs, ints c, .int p] = some v) : ∃ gs, v = cls gs ∧ Resolvents n cs c p gs := by
-  have c40 : sat.resolvents.calls[40]? = some sat.contains.call := rfl
+  have c14 : sat.resolvents.calls[14]? = some sat.contains.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h2⟩ := seq_some h
   cases h1
@@ -82,15 +82,15 @@ theorem resolvents_some {cs : List (List Int)} {c : List Int} {p : Int} {v} (hs 
         · exact hall d h h1 h2
         · cases List.mem_singleton.mp h
           have e1 : (0 : Int) + -1 * p = -p := by omega
-          rw [eval_op2 (x := .bool true) (y := .bool true) ((eval_call c40 (vs := [ints cs[i], .int (-p)]) (by ev [])).trans (by
+          rw [eval_op2 (x := .bool true) (y := .bool true) ((eval_call c14 (vs := [ints cs[i], .int (-p)]) (by ev [])).trans (by
               rw [contains_run, decide_eq_true h1]))
-            ((eval_op1 ((eval_call c40 (vs := [ints cs[i], .int p]) (by ev [])).trans (contains_run _ _))).trans (by
+            ((eval_op1 ((eval_call c14 (vs := [ints cs[i], .int p]) (by ev [])).trans (contains_run _ _))).trans (by
               rw [op_not, decide_eq_false h2]; rfl))] at hq
           cases hq)
   rw [List.take_length] at hall
   exact ⟨gs, (Option.some.inj hr).symm, hg, hall⟩
 
-/-! `refine` -/
+/-! `derive` -/
 
 structure Lemma' where
   drop : List Int
@@ -111,10 +111,10 @@ theorem lemma_ok {C : Calls} (v : Value) : sat.Lemma.Ok C v ↔ ∃ s, v = lemma
   · rintro ⟨⟨a, b, p, c⟩, rfl⟩
     exact ⟨_, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (cls_ok _).mpr ⟨_, rfl⟩, rfl⟩
 
-def stepBody : Stmt := (sat.refine.body.drop 5).round
+def stepBody : Stmt := (sat.derive.body.drop 5).round
 def checkBody : Stmt := (stepBody.nth 6).round
 
-/-- The variables of `refine`: `S` are the steps, `L` the first ones of each step. -/
+/-- The variables of `derive`: `S` are the steps, `L` the first ones of each step. -/
 def E (K z S : Value) (n : Nat) (es : List (List Int)) (a : Array Value) (t : Int) (L M : List Value) : Env :=
   [K, z, S, .int n, cls es, .list a, .int t] ++ (L ++ M)
 
@@ -122,7 +122,7 @@ def E (K z S : Value) (n : Nat) (es : List (List Int)) (a : Array Value) (t : In
 theorem check_some {K z S : Value} {es gs : List (List Int)} {a : Array Value} {t : Int} {g : Nat} (hs : InScope n es) {i : Nat} {w c p : Value}
     {u1 u2 u3 u4 u5 u6 u7 : Value} {e' : Env} {s : Lemma'}
     (hS : Op2.eval .get S (.int i) = some (lemmaValue s)) (hb : Before (t + 1) a) (hg : g < gs.length) (hgs : InScope n gs)
-    (h : checkBody.exec sat.refine.calls (E K z S n es a t [.int i, w, c, p, cls gs, .int g] [u1, u2, u3, u4, u5, u6, u7]) = some e') :
+    (h : checkBody.exec sat.derive.calls (E K z S n es a t [.int i, w, c, p, cls gs, .int g] [u1, u2, u3, u4, u5, u6, u7]) = some e') :
     (∀ σ, cnf σ es = true → clause σ gs[g] = true) ∧
       ∃ a' v1 v2 v3 v4 v5 v6 v7, Before (t + 1 + 1) a' ∧
         e' = E K z S n es a' (t + 1) [.int i, w, c, p, cls gs, .int g] [v1, v2, v3, v4, v5, v6, v7] := by
@@ -248,7 +248,7 @@ def Fine (n : Nat) (ds es : List (List Int)) (a : Array Value) (t : Int) : Prop 
 theorem step_some {K z S : Value} {ds es : List (List Int)} {a : Array Value} {t : Int} {i : Nat} {s : Lemma'} (h0 : 0 < n)
     (hS : Op2.eval .get S (.int i) = some (lemmaValue s)) (hf : Fine n ds es a t)
     {w1 w2 w3 w4 w5 u1 u2 u3 u4 u5 u6 u7 : Value} {e' : Env}
-    (h : stepBody.exec sat.refine.calls (E K z S n es a t [.int i, w1, w2, w3, w4, w5] [u1, u2, u3, u4, u5, u6, u7]) = some e') :
+    (h : stepBody.exec sat.derive.calls (E K z S n es a t [.int i, w1, w2, w3, w4, w5] [u1, u2, u3, u4, u5, u6, u7]) = some e') :
     ∃ es' a' t' w1 w2 w3 w4 w5 w6 u1 u2 u3 u4 u5 u6 u7, Fine n ds es' a' t' ∧
       e' = E K z S n es' a' t' [w1, w2, w3, w4, w5, w6] [u1, u2, u3, u4, u5, u6, u7] := by
   obtain ⟨hb, hs, hm⟩ := hf
@@ -276,7 +276,7 @@ theorem step_some {K z S : Value} {ds es : List (List Int)} {a : Array Value} {t
   ev_at hx [E, hS, lemmaValue]
   subst hx
   obtain ⟨hq, rfl⟩ := require_some h4
-  rw [eval_call (run := parts.inScope.call) rfl (vs := [.int n, ints s.clause]) rfl, inScope_run] at hq
+  rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints s.clause]) rfl, inScope_run] at hq
   have hc := scopeB_iff.mp (Value.bool.inj (Option.some.inj hq))
   cases h5
   -- The clauses to check, and what they give
@@ -324,8 +324,8 @@ theorem step_some {K z S : Value} {ds es : List (List Int)} {a : Array Value} {t
 theorem scope_more {m : Nat} {cs : List (List Int)} (h : InScope m cs) (hn : m ≤ n) : InScope n cs :=
   fun c hc l hl => ⟨(h c hc l hl).1, Nat.le_trans (h c hc l hl).2 hn⟩
 
-theorem refine_some {x : Value} {m : Nat} {size : Int} {ds : List (List Int)} {steps : List Lemma'} {v} (hd : InScope m ds)
-    (h : sat.refine.call [.list #[x, cnfValue m ds], .int size, .list (steps.map lemmaValue).toArray] = some v) :
+theorem derive_some {x : Value} {m : Nat} {size : Int} {ds : List (List Int)} {steps : List Lemma'} {v} (hd : InScope m ds)
+    (h : sat.derive.call [.list #[x, cnfValue m ds], .int size, .list (steps.map lemmaValue).toArray] = some v) :
     ∃ (n : Nat) (es : List (List Int)), v = .list #[x, cnfValue n es] ∧ InScope n es ∧ (Model ds → Model es) := by
   let K : Value := .list #[x, cnfValue m ds]
   let S : Value := .list (steps.map lemmaValue).toArray
@@ -344,7 +344,7 @@ theorem refine_some {x : Value} {m : Nat} {size : Int} {ds : List (List Int)} {s
   cases h3
   obtain ⟨y, hy, rfl⟩ := set_some h4
   have hy : y = .list (Array.replicate (2 * n + 1) (.int 0)) := by
-    rw [eval_op2 (x := .int (2 * n + 1 : Nat)) (y := .int 0) (by ev [sat.refine]) rfl, op_fill] at hy
+    rw [eval_op2 (x := .int (2 * n + 1 : Nat)) (y := .int 0) (by ev [sat.derive]) rfl, op_fill] at hy
     exact (Option.some.inj hy).symm
   subst hy
   cases h5

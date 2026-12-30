@@ -1,0 +1,61 @@
+# What a CNF is, and what its models are. For other libraries: it has no function that a certificate could call.
+# A literal is v for variable v and -v for its negation, where the variables are 1, 2, ..
+
+record Formula(nvars: int, clauses: list(list(int)))     # over the variables 1 .. nvars
+
+# All ways to set n variables. Place 0 is not used.
+define assignments(n: int) -> list(list(bool)):
+  require 0 <= n
+  rows := [[false]]
+  for i < n:
+    longer := []
+    for j < len(rows):
+      longer := push(push(longer, push(rows[j], false)), push(rows[j], true))
+    rows := longer
+  return rows
+
+define inScope(n: int, c: list(int)) -> bool:
+  all := true
+  for k < len(c):
+    all := all and (not c[k] == 0 and 0 - n <= c[k] and c[k] <= n)
+  return all
+
+define wellFormed(F: Formula) -> bool:
+  all := 0 <= F.nvars
+  for k < len(F.clauses):
+    all := all and inScope(F.nvars, F.clauses[k])
+  return all
+
+define litHolds(l: int, a: list(bool)) -> bool:
+  if l < 0:
+    b := not a[0 - l]
+  else:
+    b := a[l]
+  return b
+
+define clauseHolds(c: list(int), a: list(bool)) -> bool:
+  some := false
+  for k < len(c):
+    some := some or litHolds(c[k], a)
+  return some
+
+define holds(clauses: list(list(int)), a: list(bool)) -> bool:
+  all := true
+  for k < len(clauses):
+    all := all and clauseHolds(clauses[k], a)
+  return all
+
+define count(F: Formula) -> int:
+  rows := assignments(F.nvars)
+  n := 0
+  for j < len(rows):
+    if holds(F.clauses, rows[j]):
+      n := n + 1
+  return n
+
+define entails(F: Formula, clauses: list(list(int))) -> bool:
+  rows := assignments(F.nvars)
+  all := true
+  for j < len(rows):
+    all := all and (not holds(F.clauses, rows[j]) or holds(clauses, rows[j]))
+  return all

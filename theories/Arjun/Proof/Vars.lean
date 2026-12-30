@@ -3,13 +3,13 @@ import Arjun.Proof.Steps
 The parts of `reduce` that define a new variable, and remove one that is in no clause.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 set_option linter.unusedSimpArgs false
 
 variable {C : Calls}
 
-def newBody : Stmt := (roundBody.nth 1).round
+def gateBody : Stmt := (roundBody.nth 1).round
 def freeBody : Stmt := (roundBody.nth 4).round
 
 /-! What variable `s` holds after `s := e` -/
@@ -29,11 +29,11 @@ theorem not_false {a : Expr} {env} (h : (Expr.op1 .not a).eval C env = some (.bo
 
 theorem cast_ite (p : Prop) [Decidable p] : ((if p then 1 else 0 : Nat) : Int) = if p then 1 else 0 := by split <;> rfl
 
-def newValue (on : Int) (ls : List Int) : Value := .list #[.int on, ints ls]
+def gateValue (on : Int) (ls : List Int) : Value := .list #[.int on, ints ls]
 
-theorem new_some {N n : Nat} {cs bs xs k} {e e' : Env} {on : Int} {ls : List Int} (h0 : State N n cs bs xs k e)
-    (hi : (Expr.op2 .get (.op2 .get (.var 16) (.const (.int 0))) (.var 8)).eval C e = some (newValue on ls))
-    (h : newBody.exec C e = some e') : Done N n e' := by
+theorem gate_some {N n : Nat} {cs bs xs k} {e e' : Env} {on : Int} {ls : List Int} (h0 : State N n cs bs xs k e)
+    (hi : (Expr.op2 .get (.op2 .get (.var 16) (.const (.int 0))) (.var 8)).eval C e = some (gateValue on ls))
+    (h : gateBody.exec C e = some e') : Done N n e' := by
   obtain ⟨r, w⟩ := h0
   have hlen := r.len
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -58,7 +58,7 @@ theorem new_some {N n : Nat} {cs bs xs k} {e e' : Env} {on : Int} {ls : List Int
   have l2 : e2[18]? = some (ints ls) := by
     have k := (exec_keeps h1).2
     refine set_get h2 ?_ (by rw [r1.len]; omega)
-    have hi' : (Expr.op2 .get (.op2 .get (.var 16) (.const (.int 0))) (.var 8)).eval C e1 = some (newValue on ls) := by
+    have hi' : (Expr.op2 .get (.op2 .get (.var 16) (.const (.int 0))) (.var 8)).eval C e1 = some (gateValue on ls) := by
       rw [← hi]; simp only [Expr.eval, k 16 rfl, k 8 rfl]
     rw [eval_op2 hi' (eval_const _ _)]; rfl
   have l4 : e4[18]? = some (ints ls) := ((exec_keeps h4).2 18 rfl).trans (((exec_keeps h3).2 18 rfl).trans l2)
@@ -177,7 +177,7 @@ theorem new_some {N n : Nat} {cs bs xs k} {e e' : Env} {on : Int} {ls : List Int
         · exact List.mem_cons_self
         · obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hl
           rw [Int.natAbs_neg]; exact List.mem_cons_of_mem _ (hin _ hm)
-  · rw [ha, models_new hon hnew w.scope fun l hl => ⟨hz l hl, hin l hl⟩]; exact w.count
+  · rw [ha, models_gate hon hnew w.scope fun l hl => ⟨hz l hl, hin l hl⟩]; exact w.count
 
 /-- No clause has `x`, by the numbers in `num`. -/
 theorem absent {L : List (List Int)} {x : Nat} (h1 : tally L x = 0) (h2 : tally L (-(x : Int)) = 0) : ∀ c ∈ L, ∀ l ∈ c, l.natAbs ≠ x := by

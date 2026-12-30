@@ -1,52 +1,11 @@
-import ProofKit.CountMath
+import Cnf.Proof.Math
 /-
-The parts of a search, as mathematics. A part has a set `V` of variables, and two bounds for its number `k`:
+The components of a search, as mathematics. A component has a set `V` of variables, and two bounds for its number `k`:
 `Upper`: `k` assignments are enough to cover, on `V`, all that satisfy `Q`. `Lower`: `k` assignments, different on `V`, make some
 clauses true with variables of `V` only. Nothing here is about the language or the library.
 -/
-namespace Cert.Parts
-open Cert
-
-/-! Literals are `v` and `-v` for the variables 1, 2, .. -/
-
-def lit (σ : Assignment) (l : Int) : Bool := if l < 0 then !σ l.natAbs else σ l.natAbs
-def clause (σ : Assignment) (c : List Int) : Bool := c.any (lit σ)
-def cnf (σ : Assignment) (cs : List (List Int)) : Bool := cs.all (clause σ)
-
-/-- The clause has only the variables 1 .. n. -/
-def Scope (n : Nat) (c : List Int) : Prop := ∀ l ∈ c, l ≠ 0 ∧ l.natAbs ≤ n
-
-theorem lit_neg {σ : Assignment} {l : Int} (h : l ≠ 0) : lit σ (-l) = !lit σ l := by
-  unfold lit
-  rw [Int.natAbs_neg]
-  by_cases h1 : l < 0
-  · rw [ite_eq_right (by omega), ite_eq_left h1]; simp
-  · rw [ite_eq_left (by omega), ite_eq_right h1]
-
-theorem lit_agree {σ τ : Assignment} {l : Int} (h : σ l.natAbs = τ l.natAbs) : lit σ l = lit τ l := by
-  unfold lit; rw [h]
-
-theorem clause_agree {n : Nat} {σ τ : Assignment} {c : List Int} (hc : Scope n c)
-    (h : ∀ v, 1 ≤ v → v ≤ n → σ v = τ v) : clause σ c = clause τ c := by
-  unfold clause
-  apply Bool.eq_iff_iff.mpr
-  simp only [List.any_eq_true]
-  have key (l) (hl : l ∈ c) : lit σ l = lit τ l := by
-    have := hc l hl
-    exact lit_agree (h _ (by omega) this.2)
-  exact ⟨fun ⟨l, hl, e⟩ => ⟨l, hl, key l hl ▸ e⟩, fun ⟨l, hl, e⟩ => ⟨l, hl, key l hl ▸ e⟩⟩
-
-theorem cnf_agree {n : Nat} {σ τ : Assignment} {cs : List (List Int)} (hc : ∀ c ∈ cs, Scope n c)
-    (h : ∀ v, 1 ≤ v → v ≤ n → σ v = τ v) : cnf σ cs = cnf τ cs := by
-  unfold cnf
-  apply Bool.eq_iff_iff.mpr
-  simp only [List.all_eq_true]
-  exact ⟨fun H c hm => clause_agree (hc c hm) h ▸ H c hm, fun H c hm => clause_agree (hc c hm) h ▸ H c hm⟩
-
-theorem not_clause {σ : Assignment} {c : List Int} (h : clause σ c = false) {l : Int} (hl : l ∈ c) : lit σ l = false := by
-  cases e : lit σ l
-  · rfl
-  · rw [clause, List.any_eq_true.mpr ⟨l, hl, e⟩] at h; cases h
+namespace Cert.Components
+open Cert Cert.Cnf
 
 /-! Sets of variables, as numbers -/
 
@@ -79,22 +38,6 @@ def mix (V : Nat) (σ τ : Assignment) : Assignment := fun v => if V.testBit v t
 
 theorem mix_in {n V v} {σ τ : Assignment} (h : In n V v) : mix V σ τ v = σ v := by simp [mix, h.2.2]
 theorem mix_out {V v : Nat} {σ τ : Assignment} (h : V.testBit v = false) : mix V σ τ v = τ v := by simp [mix, h]
-
-def fix (σ : Assignment) (l : Int) : Assignment := upd σ l.natAbs (decide (0 < l))
-
-theorem fix_same (σ : Assignment) {l : Int} (h : l ≠ 0) : lit (fix σ l) l = true := by
-  unfold lit fix upd
-  by_cases h1 : l < 0
-  · simp [h1]; omega
-  · simp [h1]; omega
-
-theorem fix_other {σ : Assignment} {l : Int} {v : Nat} (h : v ≠ l.natAbs) : fix σ l v = σ v := by simp [fix, upd, h]
-
-theorem fix_true {σ : Assignment} {l : Int} (h : l ≠ 0) (hl : lit σ l = true) : σ l.natAbs = decide (0 < l) := by
-  unfold lit at hl
-  by_cases h1 : l < 0
-  · simp [h1] at hl; simp [hl]; omega
-  · simp [h1] at hl; simp [hl]; omega
 
 /-! The bounds -/
 
@@ -242,7 +185,7 @@ theorem Lower.free {cs n V K A k} {v : Nat} (h : Lower cs n V K A k) (h1 : 1 ≤
     have := ha v (in_or.mpr (.inr hb))
     simp [upd] at this
   · have all (b : Bool) : ∀ τ ∈ L.map (upd · v b), Settled cs n (V ||| 2 ^ v) K τ ∧
-        ∀ l ∈ A, In n (V ||| 2 ^ v) l.natAbs ∧ Parts.lit τ l = true := by
+        ∀ l ∈ A, In n (V ||| 2 ^ v) l.natAbs ∧ Cnf.lit τ l = true := by
       intro τ' hτ'
       obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hτ'
       obtain ⟨hs, hA⟩ := h τ hτ
@@ -316,10 +259,10 @@ theorem Lower.both {cs n V W K K' a b} (h : Lower cs n V K [] a) (h' : Lower cs 
     obtain ⟨σ', hσ', rfl⟩ := List.mem_map.mp hτ
     exact ⟨((h σ hσ).1.keep (left σ σ')).or ((h' σ' hσ').1.keep (right σ σ')), by simp⟩
 
-/-! A part of `cs` -/
+/-! A component of `cs` -/
 
-structure PartOk (cs : List (List Int)) (n V : Nat) (outer : List Int) (K k : Nat) : Prop where
+structure ComponentOk (cs : List (List Int)) (n V : Nat) (outer : List Int) (K k : Nat) : Prop where
   upper : Upper n V (fun σ => cnf σ cs = true ∧ clause σ outer = false) k
   lower : Lower cs n V K [] k
 
-end Cert.Parts
+end Cert.Components

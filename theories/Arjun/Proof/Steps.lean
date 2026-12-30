@@ -3,7 +3,7 @@ import Arjun.Proof.State
 The part of `reduce` that adds and drops clauses.
 -/
 namespace Cert.Arjun
-open Cert Cert.Count Cert.Parts
+open Cert Cert.Count Cert.Cnf Cert.Components
 
 set_option linter.unusedSimpArgs false
 
