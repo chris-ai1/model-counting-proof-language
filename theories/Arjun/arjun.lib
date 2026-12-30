@@ -2,7 +2,7 @@
 #
 # A certificate makes a Reduced with reduce, then counts G with the functions of components, and gets the count of F with back:
 #
-#     r := reduce F maxVar rounds renaming      G := result r      ..      c := whole p      finish (back r c)
+#     r := reduce F maxVar rounds renaming      G := result r      ..      c := whole p      back r c
 #
 # Long reductions are cut into several calls of reduce, which chain puts together.
 #

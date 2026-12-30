@@ -20,4 +20,3 @@ delete 11
 delete 13 12 10
 15 := whole 14
 16 := back 4 15
-finish 16

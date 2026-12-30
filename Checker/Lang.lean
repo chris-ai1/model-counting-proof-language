@@ -95,12 +95,11 @@ deriving DecidableEq
 /-- The local variables of a function. The parser turns their names into numbers. -/
 abbrev Env := List Value
 
-/-- Replaces the element that a list of indices leads to. The index just after the last one appends. -/
+/-- Replaces the element that a list of indices leads to. -/
 def Value.put (new : Value) : List Value → Value → Option Value
   | [], _ => some new
   | .int i :: path, .list a =>
     if i < 0 then none
-    else if path = [] ∧ i.toNat = a.size then some (.list (a.push new))
     else match a[i.toNat]? with
       | some old => match Value.put new path old with
         | some v => some (.list (a.setIfInBounds i.toNat v))
@@ -142,7 +141,6 @@ def Value.putInPlace (new : Value) : List Value → Value → Option Value
   | [], _ => some new
   | .int i :: path, .list a =>
     if i < 0 then none
-    else if path = [] ∧ i.toNat = a.size then some (.list (a.push new))
     else match takeAt a i.toNat with
       | some (old, a) => match Value.putInPlace new path old with
         | some v => some (.list (a.setIfInBounds i.toNat v))

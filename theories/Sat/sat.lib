@@ -2,7 +2,7 @@
 #
 # With a model, one call of sat is all. Without one, the certificate has the steps of an LRAT proof, as SAT solvers write it:
 #
-#     s := start F      s := derive s nvars steps      ..      finish (unsat s i)
+#     s := start F      s := derive s nvars steps      ..      unsat s i
 #
 # derive keeps only that there is a model, if there was one, and not how many. So none of this helps with counting.
 extends cnf

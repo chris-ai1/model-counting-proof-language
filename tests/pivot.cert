@@ -7,4 +7,3 @@ library sat
 delete 1 2 3
 5 := literal int 10
 6 := unsat 4 5
-finish 6

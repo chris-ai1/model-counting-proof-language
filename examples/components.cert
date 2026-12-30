@@ -17,4 +17,3 @@ delete 8
 12 := split 1 2 9 10 11
 delete 10 11 9 7 5
 13 := whole 12
-finish 13

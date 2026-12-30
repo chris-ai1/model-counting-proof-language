@@ -42,4 +42,3 @@ delete 18 19 20 23 24
 26 := literal Formula [3, [[[1,true],[0,true]], [[2,true],[0,false]]]]
 27 := pick 26 10 14
 28 := drop 25 27 13
-finish 28

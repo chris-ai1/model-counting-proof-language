@@ -129,7 +129,6 @@ inductive Line where
   | empty
   | library (name : String)
   | cmds (l : List Cmd)
-  | finish (last : Nat)
 
 /-- `k`: the next address -/
 def line (n : Parse.Names) (k : Nat) : P Line := do
@@ -137,7 +136,6 @@ def line (n : Parse.Names) (k : Nat) : P Line := do
   let start ← get
   let l ← match ← word with
     | "library" => pure (.library (← word))
-    | "finish" => pure (.finish (← address))
     | "delete" => pure (.cmds ((← addresses).map .delete))
     | _ =>
       set start

@@ -4,7 +4,7 @@ import Meaning.Claim
 namespace Cert.Arjun
 
 theorem certified : CountsModels _root_.arjun.lib Formula.signed := by
-  intro cmds last input answer h
+  intro cmds input answer h
   obtain ⟨n, cs, hc, e⟩ := (Components.counted_iff rfl).mp (check_sound Arjun.admitted h)
   cases e
   exact ⟨_, Cnf.toFormula_scope hc, (Cnf.toFormula_signed hc).symm, by rw [Cnf.table_count hc]⟩

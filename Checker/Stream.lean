@@ -33,13 +33,13 @@ def Reached.step {lib : Library} (C : Ready lib) (t : Reached lib) (c : Cmd) : O
   | none => none
 
 /-- `check` accepts some certificate for this input, with this answer. -/
-def Accepted (lib : Library) (input answer : Value) : Prop := ∃ cs last, check lib cs last input = some answer
+def Accepted (lib : Library) (input answer : Value) : Prop := ∃ cs, check lib cs input = some answer
 
-def Reached.finish {lib : Library} (t : Reached lib) (last : Nat) (input : Value) : Option { a // Accepted lib input a } :=
-  match h : Cert.finish lib t.1 last input with
+def Reached.answer {lib : Library} (t : Reached lib) (input : Value) : Option { a // Accepted lib input a } :=
+  match h : Cert.answer lib t.1 input with
   | some a => some ⟨a, by
     obtain ⟨cs, hs⟩ := t.2
-    exact ⟨cs, last, by simp only [check, hs, h]⟩⟩
+    exact ⟨cs, by simp only [check, hs, h]⟩⟩
   | none => none
 
 end Cert

@@ -285,9 +285,6 @@ def head (n : Names) (result : Ty) (vars : Vars) : P (Head × Vars) := do
       match vars.findIdx? (·.1 = x) with
       | some s => pure (s, vars)
       | none => throw s!"unknown variable '{x}'"
-    -- `x := push(x, e)` appends in place, as `x[len(x)] := e`.
-    if let .op2 .push a b := e then
-      if a = path.foldl (.op2 .get) (.var s) then return (.plain (.set s (listOf (path ++ [.op1 .len a])) b), vars)
     return (.plain (.set s (listOf path) e), vars)
 
 /-- The statements that are indented by more than `above`. A `return` is given back on its own. -/
@@ -334,7 +331,7 @@ structure Draft where
 def Draft.lib (d : Draft) : Library := ⟨d.names.fns, d.answer.getD .int⟩
 
 def reserved : List String :=
-  ["int", "bool", "list", "len", "bit", "push", "array", "true", "false", "and", "or", "not", "literal", "delete", "finish"]
+  ["int", "bool", "list", "len", "bit", "push", "array", "true", "false", "and", "or", "not", "literal", "delete"]
 
 /-- `base`: reads the library that is extended. -/
 partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m Draft) (text : String) : m Draft := do

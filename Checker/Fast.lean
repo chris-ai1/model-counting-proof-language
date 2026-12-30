@@ -112,6 +112,24 @@ theorem updateFast_eq (env : Vars) (s path v) :
       simp only []
       cases Value.put v (p :: ps) old <;> simp
 
+/-- `x := push(x, v)`. The list is changed in place. -/
+def pushFast (env : Vars) (s : Nat) (v : Value) : Option Vars :=
+  match takeAt env s with
+  | some (.list a, env) => some (env.setIfInBounds s (.list (a.push v)))
+  | _ => none
+
+theorem pushFast_eq (env : Vars) (s v) : (pushFast env s v).map (·.toList) =
+    match env.toList[s]? with
+    | some x => match Op2.push.eval x v with
+      | some x => update env.toList s [] x
+      | none => none
+    | none => none := by
+  unfold pushFast takeAt update
+  simp only [Array.getElem?_toList]
+  cases h : env[s]? with
+  | none => rfl
+  | some x => cases x <;> cases v <;> simp [Op2.eval, Value.put]
+
 def roundsFast (f : Vars → Option Vars) (s : Nat) : (k i : Nat) → Vars → Option Vars
   | 0, _, env => some env
   | k + 1, i, env => match f (env.setIfInBounds s (.int i)) with
@@ -127,6 +145,9 @@ def roundsFast (f : Vars → Option Vars) (s : Nat) : (k i : Nat) → Vars → O
     | some (.list is) => updateFast env s is.toList v
     | _ => none
   | none => none⟩
+@[noinline] def StmtCode.push (s : Nat) (e : ExprCode) : StmtCode := ⟨fun env => match e.run env with
+  | some v => pushFast env s v
+  | none => none⟩
 @[noinline] def StmtCode.require (e : ExprCode) : StmtCode := ⟨fun env => match e.run env with
   | some (.bool true) => some env
   | _ => none⟩
@@ -139,10 +160,25 @@ def roundsFast (f : Vars → Option Vars) (s : Nat) : (k i : Nat) → Vars → O
     | some (.int n) => roundsFast body.run s n.toNat 0 env
     | _ => none⟩
 
+/-- The `e` of `x := push(x, e)` -/
+def pushes (s : Nat) : (path e : Expr) → Option Expr
+  | .const (.list ⟨[]⟩), .op2 .push (.var t) e => if s = t then some e else none
+  | _, _ => none
+
+theorem pushes_eq {s path e e'} (h : pushes s path e = some e') : path = .const (.list #[]) ∧ e = .op2 .push (.var s) e' := by
+  unfold pushes at h
+  split at h
+  · split at h
+    · rename_i t _ e; cases h; subst e; exact ⟨rfl, rfl⟩
+    · cases h
+  · cases h
+
 def Stmt.fast (C : Calls) : Stmt → StmtCode
   | .skip => .skip
   | .seq a b => .seq (a.fast C) (b.fast C)
-  | .set s path e => .set s (path.fast C) (e.fast C)
+  | .set s path e => match pushes s path e with
+    | some e => .push s (e.fast C)
+    | none => .set s (path.fast C) (e.fast C)
   | .require e => .require (e.fast C)
   | .ite c a b => .ite (c.fast C) (a.fast C) (b.fast C)
   | .loop s bound body => .loop s (bound.fast C) (body.fast C)
@@ -168,6 +204,18 @@ theorem Stmt.fast_eq (C : Calls) : ∀ (s : Stmt) (env : Vars), ((s.fast C).run 
     | none => rfl
     | some e => exact Stmt.fast_eq C b e
   | .set s path e, env => by
+    unfold Stmt.fast
+    split
+    · rename_i e' h
+      obtain ⟨rfl, rfl⟩ := pushes_eq h
+      simp only [StmtCode.push, Stmt.exec, Expr.eval, Expr.fast_eq]
+      cases e'.eval C env.toList with
+      | none => cases env.toList[s]? <;> rfl
+      | some v =>
+        refine (pushFast_eq env s v).trans ?_
+        cases env.toList[s]? with
+        | none => rfl
+        | some x => dsimp only; cases Op2.push.eval x v <;> rfl
     simp only [Stmt.fast, StmtCode.seq, StmtCode.set, StmtCode.require, StmtCode.ite, StmtCode.loop, Stmt.exec, Expr.fast_eq]
     cases e.eval C env.toList with
     | none => rfl

@@ -40,7 +40,7 @@ def sat(n, cs, name, f):
     model = [l for l in model if 0 < abs(l) <= n]
     if not model and any(cs) or [] in cs:
         die("no model in " + name)
-    f.write(f"1 := literal list(int) {sh(model)}\n2 := sat 0 1\nfinish 2\n")
+    f.write(f"1 := literal list(int) {sh(model)}\n2 := sat 0 1\n")
 
 
 def unsat(n, cs, name, f):
@@ -113,7 +113,7 @@ def unsat(n, cs, name, f):
             put(piece)
     if last is None:
         die("the proof has no empty clause")
-    f.write(f"{a} := literal int {last}\n{a + 1} := unsat {s} {a}\nfinish {a + 1}\n")
+    f.write(f"{a} := literal int {last}\n{a + 1} := unsat {s} {a}\n")
 
 
 if len(sys.argv) != 5 or sys.argv[1] not in ("sat", "unsat"):

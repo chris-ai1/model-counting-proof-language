@@ -117,7 +117,7 @@ theorem Regs.congr {T'} (r : Regs n cs bs T xs k e) (h : ∀ l, T l = T' l) : Re
 
 /-- `cs := push(cs, c)` -/
 theorem Regs.pushCs {x : Expr} {c : List Int} (r : Regs n cs bs T xs k e) (hx : x.eval C e = some (ints c))
-    (h : (Stmt.set 5 (.op2 .push (.const (.list #[])) (.op1 .len (.var 5))) x).exec C e = some e') : Regs n (cs ++ [c]) bs T xs k e' := by
+    (h : (Stmt.set 5 noPath (.op2 .push (.var 5) x)).exec C e = some e') : Regs n (cs ++ [c]) bs T xs k e' := by
   obtain ⟨v, hv, rfl⟩ := push_some h r.cs
   cases hx.symm.trans hv
   have := r.setCs (cs ++ [c])
@@ -125,7 +125,7 @@ theorem Regs.pushCs {x : Expr} {c : List Int} (r : Regs n cs bs T xs k e) (hx : 
 
 /-- `live := push(live, true)` -/
 theorem Regs.pushLive (r : Regs n cs bs T xs k e)
-    (h : (Stmt.set 6 (.op2 .push (.const (.list #[])) (.op1 .len (.var 6))) (.const (.bool true))).exec C e = some e') :
+    (h : (Stmt.set 6 noPath (.op2 .push (.var 6) (.const (.bool true)))).exec C e = some e') :
     Regs n cs (bs ++ [true]) T xs k e' := by
   obtain ⟨v, hv, rfl⟩ := push_some h r.live
   cases hv

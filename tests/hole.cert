@@ -13,4 +13,3 @@ library arjun
 11 := imply 6 7 8 10 9
 12 := whole 11
 13 := back 4 12
-finish 13

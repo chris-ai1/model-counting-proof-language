@@ -104,18 +104,15 @@ theorem count_loop {α} (xs : List α) (g : α → Bool) {s i bound c} {E : Valu
 theorem push_loop {α} (xs : List α) (g : α → Value) {s i bound e} {E : Value → Value → Env} (p : Places E s i) {w : Value}
     (hb : bound.eval C (E (.list #[]) w) = some (.int xs.length))
     (he : ∀ k (h : k < xs.length) a, e.eval C (E a (.int k)) = some (g xs[k])) :
-    ∃ w', (Stmt.loop i bound (.set s (.op2 .push (.const (.list #[])) (.op1 .len (.var s))) e)).exec C (E (.list #[]) w) =
+    ∃ w', (Stmt.loop i bound (.set s noPath (.op2 .push (.var s) e))).exec C (E (.list #[]) w) =
       some (E (.list (xs.map g).toArray) w') := by
   obtain ⟨env, h, w', rfl⟩ := loop_total (C := C) (n := xs.length) (s := i)
-    (body := .set s (.op2 .push (.const (.list #[])) (.op1 .len (.var s))) e)
+    (body := .set s noPath (.op2 .push (.var s) e))
     (fun k env => ∃ w, env = E (.list ((xs.take k).map g).toArray) w) hb ⟨w, rfl⟩ (by
       rintro k env hk ⟨w, rfl⟩
       refine ⟨_, ?_, .int k, rfl⟩
-      have hl : (Expr.op2 .push (.const (.list #[])) (.op1 .len (.var s))).eval C (E (.list ((xs.take k).map g).toArray) (.int k)) =
-          some (.list ⟨[.int ((xs.take k).map g).toArray.size]⟩) := by
-        rw [eval_op2 (eval_const _ _) (eval_op1 ((eval_var _ _).trans (p.result _ _)))]; rfl
-      rw [p.setLoop, put_run (he k hk _) hl, update, p.result]
-      simp only [put_end, p.setResult, List.take_succ_eq_append_getElem hk, List.map_append, List.map_cons, List.map_nil,
+      rw [p.setLoop, exec_set, eval_op2 ((eval_var _ _).trans (p.result _ _)) (he k hk _), op_push, p.result]
+      simp only [p.setResult, List.take_succ_eq_append_getElem hk, List.map_append, List.map_cons, List.map_nil,
         List.push_toArray])
   rw [List.take_length] at h
   exact ⟨w', h⟩
@@ -230,7 +227,7 @@ theorem any_some {s i bound e env'} {E : Value → Value → Env} (p : Places E 
     exact ih (Option.some.inj h)
   · exact .inr ⟨k, _, hk, h⟩
 
-/-- `b` is `a` with `v` at place `i`, which may be the place just after the last one. -/
+/-- `b` is `a` with `v` at place `i`. -/
 def Put (a : Array Value) (i : Int) (v : Value) (b : Array Value) : Prop :=
   0 ≤ i ∧ ∀ j, Value.get b j = if j = i then some v else Value.get a j
 
@@ -261,15 +258,6 @@ theorem put_some {p : Expr} {s e env env'} {a : Array Value}
     obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le h0
     rw [Int.toNat_natCast] at hn
     have neg {b : Array Value} {j : Int} (hj : j < 0) : Value.get b j = none := by simp [Value.get, hj]
-    split at hn
-    · rename_i hm
-      cases hn
-      refine ⟨_, _, hv, hi, ⟨h0, fun j => ?_⟩, rfl⟩
-      by_cases hj : j < 0
-      · rw [neg hj, neg hj, ite_eq_right (by omega)]
-      · obtain ⟨j, rfl⟩ := Int.eq_ofNat_of_zero_le (by omega : 0 ≤ j)
-        rw [get_nat, get_nat, Array.getElem?_push]
-        simp only [hm.2, Int.natCast_inj]
     · split at hn <;> try contradiction
       rename_i old ho
       have hl := (Array.getElem?_eq_some_iff.mp ho).1

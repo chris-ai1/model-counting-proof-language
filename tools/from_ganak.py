@@ -127,7 +127,7 @@ def main(tool, cnf, circuit, proof, out):
             for l in learn(used, index):
                 f.write(f"{D + 1} := literal list(Rup) {l}\n{D + 2} := learn {D} {D + 1}\ndelete {D} {D + 1}\n")
                 D += 2
-            f.write(f"{D + 1} := literal int {index[last] if last else cs.index([])}\n{D + 2} := unsat {D} {D + 1}\nfinish {D + 2}\n")
+            f.write(f"{D + 1} := literal int {index[last] if last else cs.index([])}\n{D + 2} := unsat {D} {D + 1}\n")
         print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), components=0, learnt=len(used))))
         return
 
@@ -136,7 +136,7 @@ def main(tool, cnf, circuit, proof, out):
             f.write(json.dumps([n, cs]) + "\n")
         with open(out + ".cert", "w") as f:
             f.write(f"library components\n0 := literal Formula {sh([n, cs])}\n1 := start 0\n2 := index 1\n3 := empty 1\n4 := literal list(int) []\n"
-                    f"5 := literal Branch {sh([[], list(range(1, n + 1)), []])}\n6 := imply 1 2 3 4 5\n7 := whole 6\nfinish 7\n")
+                    f"5 := literal Branch {sh([[], list(range(1, n + 1)), []])}\n6 := imply 1 2 3 4 5\n7 := whole 6\n")
         print(json.dumps(dict(vars=n, clauses=m, nodes=0, components=1, learnt=0)))
         return
 
@@ -346,8 +346,7 @@ def main(tool, cnf, circuit, proof, out):
                     if uses[k] == 0:
                         dead.append(addr[k])
             f.write("delete " + " ".join(map(str, dead)) + "\n")
-        r = put(f"whole {addr[root_key]}")
-        f.write(f"finish {r}\n")
+        put(f"whole {addr[root_key]}")
     print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), components=len(order), **stats, learnt=len(used), learnt_all=sum(1 for i, s in steps.items() if s[0] == 0),
                           sum_vars=sum(len(vars_[k]) for k in order), sum_outer=sum(len(plans[k][0]) for k in order),
                           sum_hints=sum(len(a[2]) for k in order for a in plans[k][2]))))

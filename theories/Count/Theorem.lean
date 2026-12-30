@@ -3,7 +3,7 @@ import Meaning.Claim
 namespace Cert.Count
 
 theorem certified : CountsModels _root_.count.lib Formula.value := by
-  intro cmds last input answer h
+  intro cmds input answer h
   obtain ⟨F, hF, e⟩ := (Count.counted_iff rfl).mp (check_sound Count.admitted h)
   cases e
   exact ⟨F, hF, rfl, rfl⟩

@@ -43,8 +43,7 @@ A record is the list of its fields.
 
     s ::= skip | s; s | x[e]...[e] := e | require e | if e then s else s | for i < e: s
 
-- An assignment replaces the element at that path. If the last index is the length of the list, it appends. Any other
-  index outside the list refuses.
+- An assignment replaces the element at that path. An index outside the list refuses.
 - `require` refuses unless the value is `true`.
 - `for` computes its bound once, and sets `i` to 0, 1, ... at the start of each round. A bound of 0 or less gives no rounds.
 
@@ -98,7 +97,6 @@ Only the parser knows these:
 
 - `a <= b` is `not (b < a)`, and `a - b` is `a + (-1) * b`.
 - `x.field` is an index.
-- `x := push(x, e)` appends in place, as `x[len(x)] := e`.
 - Expressions are checked for their types, and a variable keeps one type.
 
 ## 4. Certificate files
@@ -107,15 +105,14 @@ Only the parser knows these:
     ADDRESS := literal TYPE VALUE
     ADDRESS := FUNCTION ADDRESS ...
     delete ADDRESS ...
-    finish ADDRESS
 
 - Addresses are 0, 1, 2, ... in this order, and are never used again.
 - `literal`: the value must have the form of the type. A record with an invariant is refused.
 - Call: it must be an `fn`, and the type of each argument must be exactly that of the parameter.
 - `delete`: the entry must still exist.
 - Each command is one line. A checker reads one line at a time, so long data is best cut into several entries.
-- `finish` is the last line. The entry must have the type of the answer, and its first field must equal the input. Its second
-  field is the answer.
+- At the end of the file, the last entry must be there, and have the type of the answer. Its first field must equal the input. Its
+  second field is the answer.
 
 The input is a file with one value.
 
@@ -186,7 +183,6 @@ The claim is what a reader has to trust, not the definitions in the library.
     2 := forced 0 1        # x0 is true: 1 model
     3 := free 0            # x0 is free: 2 models
     4 := merge 2 3         # split on x1: 3 models
-    finish 4
 
 The input is `[2, [[[1, true], [0, true]]]]`.
 

@@ -5,7 +5,7 @@
 # product puts independent ones together, and whole turns the root into the count of F.
 #
 #     D := start F        D := learn D steps        X := index D
-#     p := empty D        p := split D X p q s      p := product p q      ..      finish (whole p)
+#     p := empty D        p := split D X p q s      p := product p q      ..      whole p
 #
 # Here with names instead of addresses, and with steps, q and s written down as literals.
 #

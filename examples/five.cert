@@ -19,4 +19,3 @@ delete 4 5 7
 9 := merge 6 8
 10 := literal list(int) [0, 2, 3, 4, 1]
 11 := permute 9 10
-finish 11

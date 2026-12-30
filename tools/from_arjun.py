@@ -546,14 +546,13 @@ def join(out, count):
         t = line.split(" ", 4)
         if t[0] == "delete":
             lines.append("delete " + " ".join(map(move, line.split()[1:])))
-        elif t[0] == "finish":
-            a = int(move(t[1])) + 1
-            lines += [f"{a} := back {R} {a - 1}", f"finish {a}"]
         elif t[2] == "literal":
             lines.append(move(t[0]) + line[len(t[0]):])
         else:
             t = line.split()
             lines.append(f"{move(t[0])} := {t[2]} " + " ".join(map(move, t[3:])))
+    a = int(lines[-1].split()[0]) + 1                      # the last entry is the count of the result
+    lines.append(f"{a} := back {R} {a - 1}")
     with open(out + ".full.cert", "w") as f:
         f.write("\n".join(lines) + "\n")
 

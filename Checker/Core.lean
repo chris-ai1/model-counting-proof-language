@@ -45,15 +45,15 @@ def run (lib : Library) (C : Calls) : List Cmd → Table → Option Table
     | some t => run lib C cs t
     | none => none
 
-/-- The answer for `input`, if entry `last` is the pair of `input` and an answer. -/
-def finish (lib : Library) (t : Table) (last : Nat) (input : Value) : Option Value :=
-  match fetch t last with
+/-- The answer for `input`, if the last entry is the pair of `input` and an answer. -/
+def answer (lib : Library) (t : Table) (input : Value) : Option Value :=
+  match fetch t (t.size - 1) with
   | some (k, .list ⟨[i, answer]⟩) => if k = lib.answer ∧ i = input then some answer else none
   | _ => none
 
-def check (lib : Library) (cs : List Cmd) (last : Nat) (input : Value) : Option Value :=
+def check (lib : Library) (cs : List Cmd) (input : Value) : Option Value :=
   match run lib lib.calls cs #[] with
-  | some t => finish lib t last input
+  | some t => answer lib t input
   | none => none
 
 /-! What a library has to prove -/
@@ -134,13 +134,13 @@ theorem run_ok {lib : Library} (hl : lib.Admitted) :
     · cases h
 
 /-- For an accepted answer, the invariant of the library's answer type holds. -/
-theorem check_sound {lib : Library} (hl : lib.Admitted) {cs last input answer}
-    (h : check lib cs last input = some answer) : lib.answer.Ok lib.calls (.list #[input, answer]) := by
+theorem check_sound {lib : Library} (hl : lib.Admitted) {cs input a}
+    (h : check lib cs input = some a) : lib.answer.Ok lib.calls (.list #[input, a]) := by
   unfold check at h
   split at h <;> try contradiction
   rename_i t ht
   have ok := run_ok hl (t := #[]) (by intro i k v h; simp [fetch] at h) ht
-  unfold finish at h
+  unfold answer at h
   split at h <;> try contradiction
   rename_i k i a hf
   split at h <;> try contradiction

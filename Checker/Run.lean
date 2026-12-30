@@ -75,14 +75,11 @@ partial def runAll {lib : Library} (o : Options) (n : Parse.Names) (C : Ready li
   | some (.cmds cs) =>
     let (k, t) ← runLine o C s cs k t
     runAll o n C s input k t
-  | some (.finish last) =>
-    match t.finish last input with
-    | some a =>
-      if (← s.next n k).isSome then throw s!"{s.name}, line {← s.number.get}: nothing can follow 'finish'"
-      return a
-    | none => throw "the last entry is not an answer for this input"
   | some _ => throw s!"{s.name}, line {← s.number.get}: 'library' has to come first"
-  | none => throw s!"{s.name}: the certificate has no 'finish'"
+  | none =>
+    match t.answer input with
+    | some a => return a
+    | none => throw "the last entry is not an answer for this input"
 
 /-- An accepted certificate, for the library as it was read -/
 structure Result where

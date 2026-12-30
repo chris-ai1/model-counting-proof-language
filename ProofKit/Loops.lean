@@ -184,28 +184,18 @@ theorem put_map {α} (f : α → Value) (xs : List α) {i : Nat} (h : i < xs.len
     (e : Value.put new path (f xs[i]) = some (f y)) :
     Value.put new (.int i :: path) (.list (xs.map f).toArray) = some (.list ((xs.set i y).map f).toArray) := by
   have h0 : ¬ (i : Int) < 0 := by omega
-  have h1 : ¬ (path = [] ∧ i = (xs.map f).toArray.size) := by simp; omega
-  simp only [Value.put, h0, h1, ite_false, Int.toNat_natCast, List.getElem?_toArray, List.getElem?_map,
+  simp only [Value.put, h0, ite_false, Int.toNat_natCast, List.getElem?_toArray, List.getElem?_map,
     List.getElem?_eq_getElem h, Option.map_some, e]
   simp [List.map_set]
 
-/-- An index just after the last one appends. -/
-theorem put_end (a : Array Value) (v : Value) : Value.put v [.int a.size] (.list a) = some (.list (a.push v)) := by
-  simp [Value.put, show ¬ (a.size : Int) < 0 by omega]
-
-/-- `x := push(x, e)`, which is `x[len(x)] := e`. -/
+/-- `x := push(x, e)` -/
 theorem push_some {s e env env'} {a : Array Value}
-    (h : (Stmt.set s (.op2 .push (.const (.list #[])) (.op1 .len (.var s))) e).exec C env = some env')
+    (h : (Stmt.set s noPath (.op2 .push (.var s) e)).exec C env = some env')
     (hs : env[s]? = some (.list a)) : ∃ v, e.eval C env = some v ∧ env' = env.set s (.list (a.push v)) := by
-  simp only [Stmt.exec, Expr.eval, hs, Op1.eval, Op2.eval, update] at h
-  split at h
-  · rename_i v is hv he
-    cases he
-    have := put_end a v
-    simp only [Array.toList_push, List.nil_append, this] at h
-    cases h
-    exact ⟨v, hv, rfl⟩
-  · cases h
+  obtain ⟨w, hw, rfl⟩ := set_some h
+  obtain ⟨x, v, hx, hv, e⟩ := op2_some hw
+  cases (eval_var _ _).symm.trans hx |>.symm.trans hs |> Option.some.inj
+  cases v <;> cases e <;> exact ⟨_, hv, rfl⟩
 
 /-- `a <= b` is written `not (b < a)`. -/
 theorem not_lt_some {a b : Expr} {env x y} (h : (Expr.op1 .not (.op2 .lt a b)).eval C env = some (.bool true))

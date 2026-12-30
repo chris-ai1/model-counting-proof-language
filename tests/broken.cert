@@ -8,4 +8,3 @@ library broken
 # both variables become x0
 5 := literal list(int) [0, 0]
 6 := rename 4 5
-finish 6

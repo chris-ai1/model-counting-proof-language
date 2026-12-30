@@ -59,11 +59,11 @@ has to do again. They know nothing about variables, clauses or counts.
 - Expressions: a constant, a variable, one of 13 operators, a call of an earlier function by its number.
 - Statements: `x[i].. := e`, `require`, `if`, `for i < n:` with a number of rounds that is fixed at its start, one after the other,
   and nothing.
-- Commands: write data down, call a function, delete an entry.
+- Commands: write data down, call a function, delete an entry. The last entry is the answer.
 
-An index outside a list, or data of the wrong form, makes a function refuse, except that `x[len(x)] := e` appends. There is no
-recursion, so everything ends. Field names, `<=`, `-`, and types of local variables exist only in the parser;
-`x := push(x, e)` is read as `x[len(x)] := e`. Both change the list in place.
+An index outside a list, or data of the wrong form, makes a function refuse. There is no
+recursion, so everything ends. Field names, `<=`, `-`, and types of local variables exist only in the parser.
+The fast evaluator does `x[i] := e` and `x := push(x, e)` in place, without a copy of the list.
 
 ## Checker and proofs
 

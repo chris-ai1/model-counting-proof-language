@@ -17,7 +17,7 @@ def IsDecided (write : Formula → Value) (input answer : Value) : Prop :=
 
 /-- What `check` accepts for `lib` is as `claim` says. -/
 def Certifies (lib : Library) (claim : (input answer : Value) → Prop) : Prop :=
-  ∀ {cmds last input answer}, check lib cmds last input = some answer → claim input answer
+  ∀ {cmds input answer}, check lib cmds input = some answer → claim input answer
 
 def CountsModels (lib : Library) (write : Formula → Value) : Prop := Certifies lib (IsCount write)
 def DecidesModels (lib : Library) (write : Formula → Value) : Prop := Certifies lib (IsDecided write)
@@ -29,7 +29,7 @@ structure Proven where
   correct : Certifies lib claim
 
 theorem Proven.sound (p : Proven) {input answer} (h : Accepted p.lib input answer) : p.claim input answer := by
-  obtain ⟨cs, last, h⟩ := h
+  obtain ⟨cs, h⟩ := h
   exact p.correct h
 
 end Cert

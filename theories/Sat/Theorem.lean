@@ -27,7 +27,7 @@ theorem cnf_up {n : Nat} {cs : List (List Int)} (hc : InScope n cs) (σ : Assign
   rw [lit_up (hc c hm l hl).1]
 
 theorem certified : DecidesModels _root_.sat.lib Formula.signed := by
-  intro cmds last input answer h
+  intro cmds input answer h
   obtain ⟨n, cs, b, m, hc, hr, e⟩ := (solved_iff rfl).mp (check_sound admitted h)
   cases e
   refine ⟨_, toFormula_scope hc, (toFormula_signed hc).symm, ?_⟩
