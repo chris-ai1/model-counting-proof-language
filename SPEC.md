@@ -1,6 +1,6 @@
 # Specification
 
-A certificate shows that a CNF has a given number of models. It is a list of commands that use the functions of a
+A certificate shows that a CNF has a given number of models, or whether it has one. It is a list of commands that use the functions of a
 library. Lean proves once that these functions are right; after that, a certificate only has to be run.
 
 The exact version of what follows is the code: `Checker/Lang.lean` (language), `Checker/Core.lean` (certificates),
@@ -127,19 +127,22 @@ For every `fn` of a library (`Library.Admitted`):
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
-`CountsModels` in `Meaning/Claim.lean` says it without the library. `count`, `clauses`, `parts` and `arjun` each have a proof of it
-(`certified` in `theories/*/Theorem.lean`):
+`Meaning/Claim.lean` says without the library what an answer means. Each library has a proof of one of the two claims
+(`certified` in `theories/*/Theorem.lean`). If a certificate is accepted, the input is a CNF whose variables are all in scope, and:
 
-> If a certificate is accepted, the input is a CNF whose variables are all in scope, and the answer is its number of models.
+| Claim | Libraries | The answer |
+|---|---|---|
+| `CountsModels` | `count`, `clauses`, `parts`, `arjun` | is its number of models |
+| `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
-This statement is what a reader has to trust, not the definitions in the library.
+The claim is what a reader has to trust, not the definitions in the library.
 
 ## 6. Results
 
 | Output | Meaning |
 |---|---|
-| `ACCEPTED n` | from `check`: accepted for this library. Whether it is proven is another question |
-| `PROVEN n` | from `check-LIBRARY`: accepted, and the library equals the one with the proof |
+| `ACCEPTED answer` | from `check`: accepted for this library. Whether it is proven is another question |
+| `PROVEN answer` | from `check-LIBRARY`: accepted, and the library equals the one with the proof |
 | `REJECTED ...` | anything else |
 
 ## 7. The library `count`
@@ -251,6 +254,37 @@ use a log of Arjun: it derives Arjun's clauses, with CaDiCaL where unit propagat
 
 It cuts a long reduction into several calls of `reduce`, joined by `chain`, so that lines stay near 1 MB, unless the formula or a single step is longer.
 
-## 12. Not specified yet
+## 12. The library `sat`
+
+It says whether there is a model, for the results of SAT solvers. It is proven.
+
+    extends parts
+    record Answer(sat, model)
+    record Solved(formula, answer)
+      invariant proper(formula) and right(formula, answer)
+    record Kept(F, G)
+      invariant proper(F) and proper(G) and (count(F) == 0 or 0 < count(G))
+    answer Solved
+
+| Function | Result |
+|---|---|
+| `sat(F, model)` | `F` has this model. Variables that do not matter can be left out |
+| `start(F)` | `F` and `F` |
+| `refine(s, size, steps)` | `s` with `G` after these steps, over the variables up to `size` |
+| `unsat(s, i)` | clause `i` of `G` is empty, so `F` has no model |
+
+A step is `[drop, clause, pivot, hints]`, as in LRAT. The clauses `drop` go, and `clause` comes, with the next number. Numbers start at 0
+and are never used again. Hints are clauses for unit propagation, in this order.
+
+| `pivot` | Condition |
+|---|---|
+| 0 (RUP) | `clause` follows, over `hints[0]` |
+| a literal of `clause` (RAT) | each resolvent of it on `pivot` follows, the `i`-th one over `hints[i]`. Clauses with both `pivot` and its negation do not count |
+
+RAT can define new variables. It keeps whether there is a model, not the number of models, so `sat` does not help with counting.
+
+`tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
+
+## 13. Not specified yet
 
 DIMACS input, other preprocessing, projection, weights, hashes of libraries, limits on time and memory.

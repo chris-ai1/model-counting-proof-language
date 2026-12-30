@@ -11,6 +11,6 @@ theorem certified : CountsModels _root_.clauses.lib Formula.value := by
 /-- info: 'Cert.Clauses.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms certified
 
-def proven : Proven := ⟨_, _, certified⟩
+def proven : Proven := ⟨_, IsCount Formula.value, certified⟩
 
 end Cert.Clauses

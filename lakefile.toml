@@ -89,3 +89,20 @@ name = "check-arjun"
 srcDir = "theories"
 root = "Arjun.Check"
 needs = ["arjun.lib", "parts.lib"]
+
+[[input_file]]
+name = "sat.lib"
+path = "theories/Sat/sat.lib"
+text = true
+
+[[lean_lib]]
+name = "Sat"
+srcDir = "theories"
+globs = ["Sat.Theorem", "Sat.Proof.+"]
+needs = ["sat.lib"]
+
+[[lean_exe]]
+name = "check-sat"
+srcDir = "theories"
+root = "Sat.Check"
+needs = ["sat.lib", "parts.lib"]

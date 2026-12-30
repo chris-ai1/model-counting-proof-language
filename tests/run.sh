@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-parts check-arjun || exit 1
+cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-parts check-arjun check-sat || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -19,6 +19,11 @@ both 21 parts examples/parts.cert examples/parts.input
 both 21 parts --invariants examples/parts.cert examples/parts.input
 both 22 arjun examples/arjun.cert examples/arjun.input
 both 22 arjun --invariants examples/arjun.cert examples/arjun.input
+both "[true, [1, 2, 3, 4]]" sat examples/sat.cert examples/sat.input
+both "[true, [1, 2, 3, 4]]" sat --invariants examples/sat.cert examples/sat.input
+both "[false, []]" sat examples/unsat.cert examples/unsat.input
+both "[false, []]" sat --invariants examples/unsat.cert examples/unsat.input
+t "REJECTED 4 := refine .. is refused" check-sat tests/pivot.cert examples/unsat.input
 t "REJECTED the last entry is not an answer for this input" check examples/five.cert examples/shared.input
 t "REJECTED 6 := permute .. is refused" check tests/refused.cert tests/broken.input
 t "REJECTED 4 := reduce .. is refused" check tests/hole.cert tests/hole.input

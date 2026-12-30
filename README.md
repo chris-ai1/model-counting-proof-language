@@ -18,7 +18,7 @@ Run `check` in this directory.
 | `theories/Foo/` | `foo.lib`, its proof (`Theorem.lean`, `Proof/`), the program `check-foo` (`Check.lean`) | all of these, and the theories that it extends |
 | `examples/` | certificates and their inputs | |
 | `tests/` | `run.sh`, a wrong library, certificates that are refused | |
-| `tools/` | make certificates from what Ganak and Arjun write | |
+| `tools/` | make certificates from what Ganak, Arjun and SAT solvers write | |
 
 | Part | Where | Who relies on it |
 |---|---|---|
@@ -36,6 +36,8 @@ Run `check` in this directory.
   certificates for it from the files that `ganak --compile --certify` writes.
 - `arjun.lib` is for Arjun's simplification before the search. It extends `parts.lib`, whose proofs are used again as they are.
   `tools/from_arjun.py` makes certificates for it. `tests/hole.cert` is an attack on an earlier version, found by the proof.
+- `sat.lib` has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
+  makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
 
 `define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean
@@ -66,7 +68,7 @@ Running a certificate and proving a library are independent:
 |---|---|---|
 | `lake build check` | no library, no proof | `ACCEPTED n`: the library's functions, as they are in `theories/`, lead to the answer `n` |
 | `lake build Arjun` | the proof of `arjun.lib` and of what it extends, no checker | whatever is accepted for this library is right (`theories/Arjun/Theorem.lean`) |
-| `lake build check-arjun` | both | `PROVEN n`: `n` is the count of the input |
+| `lake build check-arjun` | both | `PROVEN n`: `n` is the count of the input. For `check-sat`: whether it has a model |
 
 `check-arjun` has the library built in, reads no `.lib` file, and prints `PROVEN` only with a Lean proof for this input and answer.
 It compares the library that it runs with the proven one. With `check` and `lake build Arjun` alone, it is up to you that both used the same files.
@@ -74,15 +76,16 @@ It compares the library that it runs with the proven one. With `check` and `lake
 To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
-2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..`, and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` extends it.
+2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` extends it.
 3. For `check-foo`, write `Check.lean`, like that of `Arjun`.
 4. Add a block for it to `lakefile.toml`.
 
 ## What is trusted
 
 For `PROVEN`: Lean and its compiler, the reading of the input, and the printing of the answer. And one statement has to be
-read, `IsCount` in `Meaning/Claim.lean`: the input is a CNF, and the answer is its number of models. It uses the CNFs of `Meaning/Model.lean`,
-and says how they are written (`Formula.value` or `Formula.signed`, see `certified` of the library). The libraries, their invariants, their parser and
+read in `Meaning/Claim.lean`. `IsCount`: the input is a CNF, and the answer is its number of models. For `sat.lib` it is `IsDecided`: the answer is
+a model, or that there is none. They use the CNFs of `Meaning/Model.lean`,
+and say how they are written (`Formula.value` or `Formula.signed`, see `certified` of the library). The libraries, their invariants, their parser and
 `Admitted` are not trusted: they are steps of the proof.
 
 ## Not there yet

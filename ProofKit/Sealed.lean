@@ -5,7 +5,7 @@ namespace Cert
 open Cert.Run
 
 /-- Nothing else prints `PROVEN`, and it takes a proof. -/
-def sayProven (p : Proven) (input answer : Value) (_ : IsCount p.write input answer) : IO Unit :=
+def sayProven (p : Proven) (input answer : Value) (_ : p.claim input answer) : IO Unit :=
   IO.println s!"PROVEN {render answer}"
 
 partial def loadFrom (texts : List (String × String)) (name : String) : M Parse.Draft := do

@@ -1,0 +1,116 @@
+# Is there a model? The answer is yes with a model, or no. For the proofs of SAT solvers, as in LRAT.
+extends parts
+
+# model: literals that make F true, whatever the other variables are. It is [] if there is none.
+record Answer(sat: bool, model: list(int))
+
+# The formula that says that these literals are true
+define asFormula(n: int, model: list(int)) -> Formula:
+  units := []
+  for i < len(model):
+    units := push(units, [model[i]])
+  return Formula(n, units)
+
+define right(F: Formula, a: Answer) -> bool:
+  M := asFormula(F.size, a.model)
+  if a.sat:
+    b := proper(M) and 0 < count(M) and follow(M, F.clauses)
+  else:
+    b := len(a.model) == 0 and count(F) == 0
+  return b
+
+record Solved(formula: Formula, answer: Answer)
+  invariant proper(formula) and right(formula, answer)
+
+answer Solved
+
+fn sat(F: Formula, model: list(int)) -> Solved:
+  n := F.size
+  require proper(F) and inScope(n, model)
+  yes := array(2 * n + 1, false)                        # yes[n+l]: l is in the model
+  for i < len(model):
+    yes[n + model[i]] := true
+  for i < len(model):
+    require not yes[n - model[i]]
+  for i < len(F.clauses):
+    c := F.clauses[i]
+    some := false
+    for k < len(c):
+      some := some or yes[n + c[k]]
+    require some
+  return Solved(F, Answer(true, model))
+
+# If F has a model, so does G. G can have more variables.
+record Kept(F: Formula, G: Formula)
+  invariant proper(F) and proper(G) and (count(F) == 0 or 0 < count(G))
+
+fn start(F: Formula) -> Kept:
+  require proper(F)
+  return Kept(F, F)
+
+# The clauses with the numbers in drop go. Then comes a clause, with the next number.
+# pivot = 0 (RUP): the clause follows, by unit propagation over the clauses hints[0].
+# Otherwise (RAT): pivot is in the clause, and each of its resolvents on pivot follows in this way, the one for the
+# i-th clause with the negation of pivot over hints[i]. Clauses that also have pivot itself do not matter.
+record Lemma(drop: list(int), clause: list(int), pivot: int, hints: list(list(int)))
+
+define contains(c: list(int), l: int) -> bool:
+  some := false
+  for k < len(c):
+    some := some or c[k] == l
+  return some
+
+define resolvents(cs: list(list(int)), c: list(int), p: int) -> list(list(int)):
+  out := []
+  for i < len(cs):
+    d := cs[i]
+    if contains(d, 0 - p) and not contains(d, p):
+      r := c
+      for k < len(d):
+        if not d[k] == 0 - p:
+          r := push(r, d[k])
+      out := push(out, r)
+  return out
+
+fn refine(s: Kept, size: int, steps: list(Lemma)) -> Kept:
+  require 0 < size and s.G.size <= size
+  n := size
+  cs := s.G.clauses
+  no := array(2 * n + 1, 0)                             # no[n+l] is t: literal l is false, in check t
+  t := 0
+  for i < len(steps):
+    for j < len(steps[i].drop):
+      cs[steps[i].drop[j]] := [1, 0 - 1]                # always true, and the others keep their numbers
+    c := steps[i].clause
+    p := steps[i].pivot
+    require inScope(n, c)
+    goals := [c]
+    if not p == 0:
+      require contains(c, p)
+      goals := resolvents(cs, c, p)
+    for g < len(goals):
+      goal := goals[g]
+      hs := steps[i].hints[g]
+      t := t + 1
+      done := false
+      for k < len(goal):
+        done := done or no[n - goal[k]] == t
+        no[n + goal[k]] := t
+      for h < len(hs):
+        d := cs[hs[h]]
+        unit := 0
+        for k < len(d):
+          if not no[n + d[k]] == t:
+            require unit == 0
+            unit := d[k]
+        if unit == 0:
+          done := true
+        no[n - unit] := t
+      require done
+    cs := push(cs, c)
+  return Kept(s.F, Formula(n, cs))
+
+# Clause i of G has no literal, so neither G nor F has a model.
+fn unsat(s: Kept, i: int) -> Solved:
+  require len(s.G.clauses[i]) == 0
+  return Solved(s.F, Answer(false, []))
