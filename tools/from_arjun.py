@@ -318,6 +318,71 @@ class Work:
         return True
 
 
+LINE = 1000000                                            # about how long a line may get
+
+
+def pieces(n, cs, rounds, names):
+    """Cuts the rounds, for several calls of reduce: (rounds, top, names) for each. Every call starts with the clauses that are
+    there, numbered from 0, and the variables that are there, numbered from 1."""
+    limit = max(LINE, len(sh(cs)))                        # a call costs as much as reading the formula
+    size = lambda x: sum(map(size, x)) + 2 if isinstance(x, list) else len(str(x)) + 1
+    text, count = dict(enumerate(cs)), len(cs)            # the clauses that are there
+    var, at, top, made, res, long = {v: v for v in range(1, n + 1)}, {i: i for i in text}, n, len(cs), [], 0
+    lit = lambda l: var[l] if l > 0 else -var[-l]
+
+    def push(c):
+        nonlocal count, made
+        text[count], at[count] = c, made
+        count, made = count + 1, made + 1
+
+    def close(names):
+        nonlocal res, top, var, at, made, long
+        out = [0] * (top + 1)
+        for v, k in var.items():
+            out[k] = names[v]
+        yield res, top, out
+        var = {v: names[v] for v in var}
+        at = {i: k for k, i in enumerate(text)}
+        top, made, res, long = len(var), len(text), [], 0
+    last = 9
+    for r in rounds:
+        for stage in range(4):
+            for x in r[stage]:
+                if long > limit:
+                    yield from close({v: k + 1 for k, v in enumerate(sorted(var))})
+                    last = 9
+                if stage < last:
+                    res.append([[], [], [], []])
+                last = stage
+                if stage == 0:
+                    on, ls = x
+                    top += 1
+                    var[abs(on)] = top
+                    y = [lit(on), list(map(lit, ls))]
+                    for l in ls:
+                        push([-on, l])
+                    push([on] + [-l for l in ls])
+                elif stage == 1:
+                    d, c, hs = x
+                    y = [at[d] if d >= 0 else -1, list(map(lit, c)), [at[h] for h in hs]]
+                    if d >= 0:
+                        del text[d], at[d]
+                    else:
+                        push(c)
+                elif stage == 2:
+                    v, yes, no, into, proof = x
+                    y = [var[v], [at[i] for i in yes], [at[i] for i in no], [at.get(i, 0) for i in into],
+                         [[list(map(lit, c)), [at[h] if h < count else made + h - count for h in hs]] for c, hs in proof]]
+                    for i in yes + no:
+                        del text[i], at[i]
+                    del var[v]
+                else:
+                    y = var.pop(x)
+                res[-1][stage].append(y)
+                long += size(y) if isinstance(y, list) else 8
+    yield from close(names)
+
+
 def stages(name):
     res, cur, first = {}, None, set()
     for line in open(name):
@@ -454,8 +519,17 @@ def convert(cadical, cnf, stage, out):
     with open(out + ".input", "w") as f:
         f.write(sh([n, cs]) + "\n")
     with open(out + ".cert", "w") as f:
-        f.write(f"library arjun\n0 := literal Formula {sh([n, cs])}\n1 := literal int {w.top}\n"
-                f"2 := literal list(Round) {sh(w.rounds)}\n3 := literal list(int) {sh(names)}\n4 := reduce 0 1 2 3\ndelete 0 1 2 3\n5 := result 4\n")
+        f.write(f"library arjun\n0 := literal Formula {sh([n, cs])}\n")
+        F, R, a = 0, None, 1                              # the formula now, how it came from the first one, the next address
+        for rounds, top, to in pieces(n, cs, w.rounds, names):
+            f.write(f"{a} := literal int {top}\n{a + 1} := literal list(Round) {sh(rounds)}\n{a + 2} := literal list(int) {sh(to)}\n"
+                    f"{a + 3} := reduce {F} {a} {a + 1} {a + 2}\ndelete {F} {a} {a + 1} {a + 2}\n")
+            a += 4
+            if R is not None:
+                f.write(f"{a} := chain {R} {a - 1}\ndelete {R} {a - 1}\n")
+                a += 1
+            F, R, a = a, a - 1, a + 1
+            f.write(f"{F} := result {R}\n")
     steps = [s for r in w.rounds for s in r[1]]
     print(sh(dict(vars=n, clauses=len(cs), to_vars=two["n"], to_clauses=len(res), rounds=len(w.rounds), steps=len(steps),
                   hints=sum(len(s[2]) for s in steps), gone=sum(len(r[2]) for r in w.rounds), free=len(wait), new=two["n"] - one["n"], cadical=w.calls)))
@@ -466,14 +540,15 @@ def join(out, parts):
     p = open(parts).read().splitlines()
     if p[0] != "library parts" or not p[1].startswith("0 := literal Formula "):
         die("not a certificate of from_ganak.py")
-    move = lambda a: str(int(a) + 5)
-    for line in p[2:]:                                    # its address 0 is the result, 5
+    F, _, _, R = lines[-1].split()                        # F := result R
+    move = lambda a: str(int(a) + int(F))
+    for line in p[2:]:                                    # its address 0 is the result
         t = line.split(" ", 4)
         if t[0] == "delete":
             lines.append("delete " + " ".join(map(move, line.split()[1:])))
         elif t[0] == "finish":
-            a = int(t[1]) + 6
-            lines += [f"{a} := back 4 {a - 1}", f"finish {a}"]
+            a = int(move(t[1])) + 1
+            lines += [f"{a} := back {R} {a - 1}", f"finish {a}"]
         elif t[2] == "literal":
             lines.append(move(t[0]) + line[len(t[0]):])
         else:

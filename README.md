@@ -6,6 +6,8 @@
 
     .lake/build/bin/check examples/five.cert examples/five.input
 
+The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
+
 | Part | Where | Who relies on it |
 |---|---|---|
 | Library: definitions, records with invariants, functions, as text | `libraries/*.lib` | the evaluator |
@@ -54,5 +56,4 @@ compared as a whole with the proven one, so there are no hashes yet. Accepted li
 
 ## Not there yet
 
-Inputs in DIMACS, projection and weights. The whole certificate is read
-into memory.
+Inputs in DIMACS, projection and weights.

@@ -2,6 +2,7 @@ import Cert.Count.Proof
 import Cert.Clauses.Proof
 import Cert.Parts.Final
 import Cert.Arjun.Proof
+import Cert.Stream
 /-
 The libraries whose certificates `check` accepts as proven, and what that means.
 -/
@@ -42,5 +43,16 @@ structure Proven where
   correct : CountsModels lib write
 
 def proven : List Proven := [⟨_, _, count_correct⟩, ⟨_, _, clauses_correct⟩, ⟨_, _, parts_correct⟩, ⟨_, _, arjun_correct⟩]
+
+/-- The input is a CNF, as one of the libraries writes it, and the answer is its count. -/
+def IsCount (input answer : Value) : Prop :=
+  ∃ p ∈ proven, ∃ F : Formula, F.InScope ∧ input = p.write F ∧ answer = .int F.count
+
+theorem accepted_count {lib : Library} (h : proven.any (·.lib = lib) = true) {input answer} (ha : Accepted lib input answer) :
+    IsCount input answer := by
+  obtain ⟨p, hp, e⟩ := List.any_eq_true.mp h
+  cases of_decide_eq_true e
+  obtain ⟨cs, last, ha⟩ := ha
+  exact ⟨p, hp, p.correct ha⟩
 
 end Cert

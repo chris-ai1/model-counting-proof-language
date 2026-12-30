@@ -4,7 +4,7 @@ A certificate shows that a CNF has a given number of models. It is a list of com
 library. Lean proves once that these functions are right; after that, a certificate only has to be run.
 
 The exact version of what follows is the code: `Cert/Lang.lean` (language), `Cert/Core.lean` (certificates),
-`Cert/Parse.lean` (syntax).
+`Cert/Parse.lean` (syntax of libraries), `Cert/Read.lean` (syntax of certificates and data), `Cert/Stream.lean` (reading line by line).
 
 ## 1. Parts
 
@@ -113,6 +113,7 @@ Only the parser knows these:
 - `literal`: the value must have the form of the type. A record with an invariant is refused.
 - Call: it must be an `fn`, and the type of each argument must be exactly that of the parameter.
 - `delete`: the entry must still exist.
+- Each command is one line. A checker reads one line at a time, so long data is best cut into several entries.
 - `finish` is the last line. The entry must have the type of the answer, and its first field must equal the input. Its second
   field is the answer.
 
@@ -213,6 +214,8 @@ If `vars` are all variables, `outer` is empty and `clauses` are all clauses, bot
 `tools/from_ganak.py` makes such certificates from the circuit and the proof that `ganak --arjun 0 --compile C --uncompressed --certify P`
 writes. `check --invariants` also evaluates the invariant of each entry. That is only for tests on very small formulas.
 
+A long list of steps can be cut into several calls of `learn`; the clauses keep their numbers.
+
 Open: sets of clauses take one bit for each clause of `F`, which is slow above about 100,000 clauses.
 
 ## 11. The library `arjun`
@@ -244,6 +247,8 @@ of the formula, and no independent set: Arjun only removes variables that those 
 
 `tools/arjun_stages.cpp` runs Arjun as Ganak does and prints the result, `tools/from_arjun.py` makes the certificate from it. It does not
 use a log of Arjun: it derives Arjun's clauses, with CaDiCaL where unit propagation is not enough, then removes the variables.
+
+It cuts a long reduction into several calls of `reduce`, joined by `chain`, so that lines stay near 1 MB, unless the formula or a single step is longer.
 
 ## 12. Not specified yet
 

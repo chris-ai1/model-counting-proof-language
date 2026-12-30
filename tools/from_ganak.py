@@ -102,7 +102,18 @@ def main(tool, cnf, circuit, proof, out):
         return sorted(used), index
 
     sh = lambda x: json.dumps(x, separators=(",", ":"))
-    learn = lambda used, index: sh([[steps[i][1], [index[h] for h in steps[i][2]]] for i in used])
+
+    def learn(used, index, line=1000000):
+        """The learnt clauses, as lists of about this many characters."""
+        cur, long = [], 0
+        for i in used:
+            cur.append(sh([steps[i][1], [index[h] for h in steps[i][2]]]))
+            long += len(cur[-1]) + 1
+            if long > line:
+                yield "[" + ",".join(cur) + "]"
+                cur, long = [], 0
+        if cur:
+            yield "[" + ",".join(cur) + "]"
 
     if root == 0:
         if not last and [] not in cs:
@@ -111,8 +122,12 @@ def main(tool, cnf, circuit, proof, out):
         with open(out + ".input", "w") as f:
             f.write(json.dumps([n, cs]) + "\n")
         with open(out + ".cert", "w") as f:
-            f.write(f"library parts\n0 := literal Formula {sh([n, cs])}\n1 := facts 0\n2 := literal list(Rup) {learn(used, index)}\n"
-                    f"3 := learn 1 2\n4 := literal int {index[last] if last else cs.index([])}\n5 := refuted 3 4\nfinish 5\n")
+            f.write(f"library parts\n0 := literal Formula {sh([n, cs])}\n1 := facts 0\n")
+            D = 1
+            for l in learn(used, index):
+                f.write(f"{D + 1} := literal list(Rup) {l}\n{D + 2} := learn {D} {D + 1}\ndelete {D} {D + 1}\n")
+                D += 2
+            f.write(f"{D + 1} := literal int {index[last] if last else cs.index([])}\n{D + 2} := refuted {D} {D + 1}\nfinish {D + 2}\n")
         print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), parts=0, learnt=len(used))))
         return
 
@@ -284,10 +299,11 @@ def main(tool, cnf, circuit, proof, out):
             return at - 1
         F = put("literal Formula " + sh([n, cs]))
         D = put(f"facts {F}")
-        if used:
-            x = put("literal list(Rup) " + learn(used, index))
-            D = put(f"learn {D} {x}")
-            f.write(f"delete {x}\n")
+        for l in learn(used, index):
+            x = put("literal list(Rup) " + l)
+            y = put(f"learn {D} {x}")
+            f.write(f"delete {D} {x}\n")
+            D = y
         X = put(f"index {D}")
         unit = put(f"nothing {D}")
         addr = {}

@@ -1,6 +1,6 @@
 import Cert.Core
 /-
-Reads libraries, certificates and data. Blocks are given by indentation, as in Python.
+Reads libraries. Blocks are given by indentation, as in Python.
 -/
 namespace Cert.Parse
 
@@ -407,70 +407,5 @@ partial def libraryFile (dir : System.FilePath) (name : String) : ExceptT String
   match r with
   | .ok d => return d
   | .error e => throw s!"{name}.lib, {e}"
-
-/-! Data and certificates -/
-
-partial def value : P Value := do
-  match ← next with
-  | "[" => return .list (← commas "]" value).toArray
-  | "true" => return .bool true
-  | "false" => return .bool false
-  | "-" => return .int (-(← nat))
-  | t => match number? t with
-    | some k => return .int k
-    | none => throw s!"expected data, found '{t}'"
-where nat : P Int := do
-  let t ← next
-  match number? t with
-  | some k => return k
-  | none => throw s!"expected a number, found '{t}'"
-
-def data (text : String) : R Value := do
-  let ls ← lines text
-  onLine ⟨(ls.head?.map (·.number)).getD 1, 0, ls.flatMap (·.toks)⟩ value
-
-structure Certificate where
-  cmds : List Cmd
-  last : Nat
-
-def address : P Nat := do
-  let t ← next
-  match number? t with
-  | some k => return k
-  | none => throw s!"expected an address, found '{t}'"
-
-partial def addresses : P (List Nat) := do
-  if (← get).isEmpty then return []
-  let a ← address
-  return a :: (← addresses)
-
-/-- The name of the library, and the other lines. -/
-def openCertificate (text : String) : R (String × List Line) := do
-  let l :: ls ← lines text | throw "the certificate is empty"
-  return (← onLine l (do expect "library"; word), ls)
-
-def certificate (n : Names) (ls : List Line) : R Certificate := do
-  let mut cmds := #[]
-  let mut k := 0
-  let mut last? := none
-  for l in ls do
-    if last?.isSome then throw s!"line {l.number}: nothing can follow 'finish'"
-    match l.toks with
-    | "finish" :: _ => last? := some (← onLine l (do discard next; address))
-    | "delete" :: _ => cmds := cmds ++ (← onLine l (do discard next; addresses)).toArray.map .delete
-    | _ =>
-      let (a, c) ← onLine l (do
-        let a ← address
-        expect ":="
-        match ← word with
-        | "literal" => return (a, Cmd.literal (← type n) (← value))
-        | x =>
-          let some (f, _) := n.fn? x | throw s!"unknown function '{x}'"
-          return (a, Cmd.call f (← addresses)))
-      if a ≠ k then throw s!"line {l.number}: the next address is {k}"
-      cmds := cmds.push c
-      k := k + 1
-  let some last := last? | throw "the certificate has no 'finish'"
-  return ⟨cmds.toList, last⟩
 
 end Cert.Parse
