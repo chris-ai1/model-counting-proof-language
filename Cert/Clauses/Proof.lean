@@ -107,7 +107,11 @@ theorem and_some {a b : Expr} {env} (h : (Expr.op2 .and a b).eval C env = some (
     exact ⟨hx, hy⟩
   | .bool _, .int _ => cases h
   | .bool _, .list _ => cases h
-  | .int _, _ => cases h
+  | .int a, .int b =>
+    have h : (if a < 0 ∨ b < 0 then none else some (Value.int (a.toNat &&& b.toNat : Nat))) = some (.bool true) := h
+    split at h <;> cases h
+  | .int _, .bool _ => cases h
+  | .int _, .list _ => cases h
   | .list _, _ => cases h
 
 theorem pick_ok (hC : C[11]? = some clauses.Follows.invariant.call) : Keeps C clauses.pick clauses.pick.call := by

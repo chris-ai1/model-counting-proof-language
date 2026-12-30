@@ -29,9 +29,19 @@ def Value.decEqs : (a b : List Value) → Decidable (a = b)
   | [], _ :: _ | _ :: _, [] => isFalse (by simp)
 end
 
+/-- For the compiled program: the same object is equal without a look inside. -/
+def Value.decEqFast (a b : Value) : Decidable (a = b) :=
+  have h : withPtrEq a b (fun _ => @decide _ (Value.decEq a b)) (fun h => by simp [h]) = @decide _ (Value.decEq a b) := rfl
+  match e : withPtrEq a b (fun _ => @decide _ (Value.decEq a b)) (fun h => by simp [h]) with
+  | true => isTrue (by simpa [e] using h.symm)
+  | false => isFalse (by simpa [e] using h.symm)
+
+@[csimp] theorem Value.decEq_eq : @Value.decEq = @Value.decEqFast := by
+  funext a b; exact Subsingleton.elim _ _
+
 instance : DecidableEq Value := Value.decEq
 
-inductive Op1 where | not | len
+inductive Op1 where | not | len | bit
 deriving Repr, DecidableEq
 
 inductive Op2 where | add | mul | eq | lt | and | or | get | push | cat | fill
@@ -44,6 +54,7 @@ def Value.get (a : Array Value) (i : Int) : Option Value :=
 def Op1.eval : Op1 → Value → Option Value
   | .not, .bool b => some (.bool !b)
   | .len, .list a => some (.int a.size)
+  | .bit, .int i => if i < 0 then none else some (.int (1 <<< i.toNat : Nat))
   | _, _ => none
 
 def Op2.eval : Op2 → Value → Value → Option Value
@@ -53,6 +64,8 @@ def Op2.eval : Op2 → Value → Value → Option Value
   | .eq, a, b => some (.bool (decide (a = b)))
   | .and, .bool a, .bool b => some (.bool (a && b))
   | .or, .bool a, .bool b => some (.bool (a || b))
+  | .and, .int a, .int b => if a < 0 ∨ b < 0 then none else some (.int (a.toNat &&& b.toNat : Nat))
+  | .or, .int a, .int b => if a < 0 ∨ b < 0 then none else some (.int (a.toNat ||| b.toNat : Nat))
   | .get, .list a, .int i => Value.get a i
   | .push, .list a, v => some (.list (a.push v))
   | .cat, .list a, .list b => some (.list (a ++ b))

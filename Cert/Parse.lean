@@ -27,7 +27,7 @@ partial def tokens (cs : List Char) : R (List String) :=
       | [] => single c rest
 where
   single (c : Char) (rest : List Char) : R (List String) :=
-    if "()[],.:<+-*".contains c then return String.singleton c :: (← tokens rest)
+    if "()[],.:<+-*&|".contains c then return String.singleton c :: (← tokens rest)
     else throw s!"unexpected character '{c}'"
 
 structure Line where
@@ -171,7 +171,11 @@ partial def sum (n : Names) (vars : Vars) : P Typed := do
   return a
 partial def product (n : Names) (vars : Vars) : P Typed := do
   let mut a ← atom n vars
-  while ← accept "*" do a ← binary "*" .mul .int .int a (← atom n vars)
+  repeat
+    if ← accept "*" then a ← binary "*" .mul .int .int a (← atom n vars)
+    else if ← accept "&" then a ← binary "&" .and .int .int a (← atom n vars)
+    else if ← accept "|" then a ← binary "|" .or .int .int a (← atom n vars)
+    else break
   return a
 partial def atom (n : Names) (vars : Vars) : P Typed := do
   let t ← next
@@ -188,6 +192,7 @@ partial def atom (n : Names) (vars : Vars) : P Typed := do
         let args ← commas ")" (expr n vars)
         match t, args with
         | "len", [a] => discard <| elements "len" a.2; pure (.op1 .len a.1, .int)
+        | "bit", [a] => discard <| both "bit" .int a.2; pure (.op1 .bit a.1, .int)
         | "push", [a, b] => pure (.op2 .push a.1 b.1, .list (← both "push" (← elements "push" a.2) b.2))
         | "array", [a, b] => discard <| both "array" .int a.2; pure (.op2 .fill a.1 b.1, .list b.2)
         | _, _ =>
@@ -329,7 +334,7 @@ structure Draft where
 def Draft.lib (d : Draft) : Library := ⟨d.names.fns, d.answer.getD .int⟩
 
 def reserved : List String :=
-  ["int", "bool", "list", "len", "push", "array", "true", "false", "and", "or", "not", "literal", "delete", "finish"]
+  ["int", "bool", "list", "len", "bit", "push", "array", "true", "false", "and", "or", "not", "literal", "delete", "finish"]
 
 /-- `base`: reads the library that is extended. -/
 partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m Draft) (text : String) : m Draft := do

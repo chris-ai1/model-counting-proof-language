@@ -28,13 +28,15 @@ A record is the list of its fields.
 ### Expressions
 
     e   ::= constant | variable | op1 e | e op2 e | call f(e, ..., e)
-    op1 ::= not | len
+    op1 ::= not | len | bit
     op2 ::= add | mul | eq | lt | and | or | get | push | cat | fill
 
 - `eq` compares any two values. All other operators refuse operands of the wrong form.
 - `get` refuses an index outside the list.
 - `fill(n, v)` is a list of `n` copies of `v`. It refuses `n < 0`.
 - `and` and `or` always evaluate both sides, so a refusal on either side refuses.
+- `and` and `or` of two integers work on their binary digits, and `bit(i)` is 2^i. So an integer can be a set of numbers.
+  All three refuse negative integers.
 - `f` is the number of a function. A function can only call those before it.
 
 ### Statements
@@ -86,10 +88,10 @@ Operators, the loosest first:
     not
     ==  <  <=          (no chains)
     +  -  ++
-    *
+    *  &  |            (& and | are 'and' and 'or' of integers)
     x[e]  x.field
 
-Atoms are numbers, `true`, `false`, variables, `(e)`, `[e, ...]`, `len(e)`, `push(list, e)`, `array(n, e)`,
+Atoms are numbers, `true`, `false`, variables, `(e)`, `[e, ...]`, `len(e)`, `bit(e)`, `push(list, e)`, `array(n, e)`,
 `RECORD(e, ...)` and `function(e, ...)`.
 
 Only the parser knows these:
@@ -181,30 +183,35 @@ For `count` and `clauses`, `Cert/Proven.lean` also says it without the library:
 
 The input is `[2, [[[1, true], [0, true]]]]`.
 
-## 10. Open problem: whole formulas in every step
+## 10. The library `parts` (no proof yet)
 
-An entry contains its whole formula, and no function can change an entry. So the cost of a step depends on the size of the
-formula, not on the size of the change:
+`count` builds formulas, so each step costs as much as the whole formula. `parts` keeps the formula `F` fixed, and makes statements
+about components of the search:
 
-- `add` compares all clauses with the premises, and copies the list of clauses to append one.
-- `drop` builds the list with the clause, and compares all clauses.
-- `merge` and `permute` touch every clause. In a long chain of splits, a clause is copied again at each level.
-- The premises of a `Follows` are written into the certificate as a literal, once for each different formula. With `n`
-  clauses and `k` different formulas, that alone has size `n * k`.
+    record Facts(F, clauses)                      # clauses that are true in all models of F
+    record Part(F, vars, outer, clauses, n)
+      invariant extendable(F, vars, outer) <= n and n <= settling(F, vars, clauses)
 
-Measured with 1000 pairs of `add` and `drop` on formulas of unit clauses:
+- `extendable`: in how many ways `vars` can be set in models of `F` where all literals of `outer` are false.
+- `settling`: how many ways to set `vars` make these clauses true on their own.
 
-| Clauses | Time per step |
+If `vars` are all variables, `outer` is empty and `clauses` are all clauses, both are the count of `F`.
+
+| Function | Result |
 |---|---|
-| 1000 | 0.09 ms |
-| 2000 | 0.16 ms |
-| 4000 | 0.32 ms |
+| `facts(F)`, `learn(D, steps)` | clauses, each by unit propagation over the given earlier ones, as in LRAT |
+| `index(D)` | for each literal, the set of clauses with it |
+| `nothing(D)` | the part without variables, `n = 1` |
+| `both(x, y)` | two parts without a common variable: `x.n * y.n` |
+| `split(D, X, p, q, s)` | a decision: the sum of both sides. Given clauses lead to the literals of each side by unit propagation |
+| `imply(D, X, p, outer, b)` | the same with one side |
+| `whole(p)`, `refuted(D, i)` | the count of `F`; 0 if clause `i` is empty |
 
-Ideas, none decided:
+`tools/from_ganak.py` makes such certificates from the circuit and the proof that `ganak --arjun 0 --compile C --uncompressed --certify P`
+writes. `check --invariants` also evaluates the invariant of each entry. That is only for tests on very small formulas.
 
-- A function consumes its argument, and changes it in place. This removes the copies.
-- `Follows` refers to a formula instead of containing it. This removes the comparisons and the literals.
+Open: sets of clauses take one bit for each clause of `F`, which is slow above about 100,000 clauses.
 
 ## 11. Not specified yet
 
-DIMACS input, projection, weights, hashes of libraries, limits on time and memory.
+DIMACS input, preprocessing, projection, weights, hashes of libraries, limits on time and memory.

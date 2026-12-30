@@ -1,9 +1,10 @@
-import Cert.Lang
+import Cert.Fast
 /-
 Certificates: a table of entries that only literals and the functions of a library can fill.
 `check_sound`: if all functions keep the invariants, these hold for every entry.
 -/
 namespace Cert
+
 
 abbrev Entry := Ty × Value
 

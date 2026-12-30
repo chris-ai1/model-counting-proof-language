@@ -20,7 +20,7 @@ where
 def quoteList (t : Name) (es : List Lean.Expr) : Lean.Expr := Value.quote.listExpr (mkConst t) es
 
 def Op1.quote : Op1 → Lean.Expr
-  | .not => mkConst ``Op1.not | .len => mkConst ``Op1.len
+  | .not => mkConst ``Op1.not | .len => mkConst ``Op1.len | .bit => mkConst ``Op1.bit
 
 def Op2.quote : Op2 → Lean.Expr
   | .add => mkConst ``Op2.add | .mul => mkConst ``Op2.mul

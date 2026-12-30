@@ -18,6 +18,8 @@
   `invariant n == count(formula)`. `empty`, `free`, `forced`, `merge` and `permute` make new ones without counting.
 - `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
+- `parts.lib` counts components of the search over one fixed formula. It has no proof yet. `tools/from_ganak.py` makes
+  certificates for it from the files that `ganak --compile --certify` writes.
 - `broken.lib` has a mistake and no proof. With `--unproven` it gives 3 for a formula with 2 models; without, it is refused.
 
 `define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean
@@ -28,9 +30,10 @@ down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
 A library is read into a small language, `Cert/Lang.lean`. That, and `Cert/Core.lean`, is all that a second checker
 has to do again. They know nothing about variables, clauses or counts.
+`Cert/Fast.lean` is a faster evaluator, with a proof that it gives the same.
 
 - Data: integers, truth values, lists. A record is a list.
-- Expressions: a constant, a variable, one of 12 operators, a call of an earlier function by its number.
+- Expressions: a constant, a variable, one of 13 operators, a call of an earlier function by its number.
 - Statements: `x[i].. := e`, `require`, `if`, `for i < n:` with a number of rounds that is fixed at its start, one after the other,
   and nothing.
 - Commands: write data down, call a function, delete an entry.
@@ -47,6 +50,5 @@ compared as a whole with the proven one, so there are no hashes yet. Accepted li
 
 ## Not there yet
 
-Inputs in DIMACS, projection and weights. Formulas are stored in full at every address: each step
-that changes one copies its list of clauses, and comparing two takes time linear in their size. The whole certificate is read
+Inputs in DIMACS, projection and weights. The whole certificate is read
 into memory.
