@@ -1,4 +1,7 @@
-# Adds and removes clauses that follow from the others. The count stays the same.
+# Adds clauses to a counted formula, and removes them, if they follow from the others. The count stays the same.
+#
+# An example of a library that extends another one. The reason why a clause follows is a proof by resolution: pick a clause of the
+# formula, resolve two that follow already, and in the end add or drop it.
 extends count
 
 # Is the clause true in all models of the premises?
@@ -9,6 +12,7 @@ define follows(premises: Formula, clause: list(Lit)) -> bool:
     all := all and (not holds(premises.clauses, rows[j]) or clauseHolds(clause, rows[j]))
   return all
 
+# A clause that follows from a formula.
 record Follows(premises: Formula, clause: list(Lit))
   invariant follows(premises, clause)
 
@@ -19,7 +23,7 @@ define inScope(n: int, clause: list(Lit)) -> bool:
     all := all and 0 <= clause[k].var and clause[k].var < n
   return all
 
-# Clause i of F, or that clause with more literals.
+# The clause follows, as it has all literals of clause i of F. It can have more.
 fn pick(F: Formula, i: int, clause: list(Lit)) -> Follows:
   c := F.clauses[i]
   for j < len(c):
@@ -32,7 +36,8 @@ fn pick(F: Formula, i: int, clause: list(Lit)) -> Follows:
     require inScope(F.nvars, F.clauses[j])
   return Follows(F, clause)
 
-# One of a and b has v true, the other has it false: the rest of both, in one clause.
+# Resolution on variable v: a has the literal v, b its negation. The clause must have all other literals of both, and can have
+# more. One of the two is true in any model without the help of v, so the clause is.
 fn resolve(a: Follows, b: Follows, v: int, clause: list(Lit)) -> Follows:
   require a.premises == b.premises
   require 0 <= v
@@ -49,13 +54,14 @@ fn resolve(a: Follows, b: Follows, v: int, clause: list(Lit)) -> Follows:
   require inScope(a.premises.nvars, clause)
   return Follows(a.premises, clause)
 
-# Puts a clause at the end that follows from x.
+# Puts a clause at the end that follows from the formula of x.
 fn add(x: Counted, f: Follows) -> Counted:
   F := x.formula
   require f.premises == F
   return Counted(Formula(F.nvars, push(F.clauses, f.clause)), x.n)
 
-# Removes clause i of x, which follows from the others. The last clause takes its place.
+# Removes clause i of x. f says that it follows from the others: its premises are x without clause i, where the last clause has
+# taken the place of clause i. That formula is the result.
 fn drop(x: Counted, f: Follows, i: int) -> Counted:
   G := f.premises
   cs := push(G.clauses, f.clause)

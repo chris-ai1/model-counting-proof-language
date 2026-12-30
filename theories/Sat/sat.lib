@@ -1,16 +1,24 @@
-# Is there a model? The answer is yes with a model, or no. For the proofs of SAT solvers, as in LRAT.
+# Is there a model? The answer is [true, model] or [false, []]. For the results of SAT solvers.
+#
+# With a model, one call of sat is all. Without one, the certificate has the steps of an LRAT proof, as SAT solvers write it:
+#
+#     s := start F      s := derive s nvars steps      ..      finish (unsat s i)
+#
+# derive keeps only that there is a model, if there was one, and not how many. So none of this helps with counting.
 extends cnf
 
-# model: literals that make F true, whatever the other variables are. It is [] if there is none.
+# sat: is there a model?
+# model: literals that make F true together, whatever the other variables are, so it can leave out variables. [] if there is none.
 record Answer(sat: bool, model: list(int))
 
-# The formula that says that these literals are true
+# The formula over 1 .. n that says that these literals are true.
 define unitClauses(n: int, model: list(int)) -> Formula:
   units := []
   for i < len(model):
     units := push(units, [model[i]])
   return Formula(n, units)
 
+# Is this the right answer for F? If yes: the literals can all be true, and then all clauses of F are. If no: F has no model.
 define correct(F: Formula, a: Answer) -> bool:
   M := unitClauses(F.nvars, a.model)
   if a.sat:
@@ -19,11 +27,13 @@ define correct(F: Formula, a: Answer) -> bool:
     b := len(a.model) == 0 and count(F) == 0
   return b
 
+# F with the right answer.
 record Solved(formula: Formula, answer: Answer)
   invariant wellFormed(formula) and correct(formula, answer)
 
 answer Solved
 
+# Checks a model: no literal together with its negation, and each clause of F has one of the literals.
 fn sat(F: Formula, model: list(int)) -> Solved:
   n := F.nvars
   require wellFormed(F) and inScope(n, model)
@@ -40,26 +50,35 @@ fn sat(F: Formula, model: list(int)) -> Solved:
     require some
   return Solved(F, Answer(true, model))
 
-# If F has a model, so does G. G can have more variables.
+# If F has a model, so does G. G starts as F, and the steps of derive change it. It can have more variables than F.
+# If G gets the empty clause, neither of the two has a model.
 record Derivation(F: Formula, G: Formula)
   invariant wellFormed(F) and wellFormed(G) and (count(F) == 0 or 0 < count(G))
 
+# Nothing has changed yet.
 fn start(F: Formula) -> Derivation:
   require wellFormed(F)
   return Derivation(F, F)
 
-# The clauses with the numbers in drop go. Then comes a clause, with the next number.
-# pivot = 0 (RUP): the clause follows, by unit propagation over the clauses hints[0].
-# Otherwise (RAT): pivot is in the clause, and each of its resolvents on pivot follows in this way, the one for the
-# i-th clause with the negation of pivot over hints[i]. Clauses that also have pivot itself do not matter.
+# A step of the proof.
+#   drop    the numbers of clauses that go first. This needs no reason, as fewer clauses are easier to satisfy
+#   clause  the clause that comes. It gets the next number, where the clauses of F are 0, 1, ..
+#   pivot   0 for RUP, or a literal of the clause for RAT
+#   hints   clauses for unit propagation, by number: one list for each clause that has to be checked
+# RUP: the clause follows from the others, by unit propagation over hints[0].
+# RAT: the clause need not follow, but each resolvent of it on the pivot does, the i-th one over hints[i]. Then a model in which the
+# clause is false becomes one of all clauses if the pivot is made true. This is how a proof can define new variables.
 record Lemma(drop: list(int), clause: list(int), pivot: int, hints: list(list(int)))
 
+# Is l in c?
 define contains(c: list(int), l: int) -> bool:
   some := false
   for k < len(c):
     some := some or c[k] == l
   return some
 
+# The resolvents of c on its literal p, with the clauses of cs that contain -p, in their order. Clauses that contain p as well are
+# left out: they are always true. The literals of c come first, with p among them, as p is false when c is.
 define resolvents(cs: list(list(int)), c: list(int), p: int) -> list(list(int)):
   out := []
   for i < len(cs):
@@ -72,6 +91,8 @@ define resolvents(cs: list(list(int)), c: list(int), p: int) -> list(list(int)):
       out := push(out, r)
   return out
 
+# Does the steps, one after the other. nvars: the number of variables from now on, with the new ones.
+# Refuses if a clause does not follow as its step says. Several calls can follow each other; the clauses keep their numbers.
 fn derive(s: Derivation, nvars: int, steps: list(Lemma)) -> Derivation:
   require 0 < nvars and s.G.nvars <= nvars
   n := nvars

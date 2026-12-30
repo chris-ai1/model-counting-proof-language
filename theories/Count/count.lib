@@ -1,11 +1,19 @@
-# Model counts of CNFs.
+# Model counts of CNFs, built from the empty formula by adding one variable at a time. The smallest complete example of a library.
+#
+# Each function takes formulas with their counts, and makes a new formula with its count, without counting again. That these counts
+# are right is the invariant of Counted, and the proof shows that every function keeps it. As every step writes a whole
+# formula, this is too slow for large ones; components.lib does that.
+#
+# Here a literal is a record, and the variables are 0, 1, .. The other base, cnf.lib, has DIMACS literals.
 
+# The variable if positive, otherwise its negation. The variables are 0, 1, ..
 record Lit(var: int, positive: bool)                    # variables are 0, 1, ..
+
+# A CNF over the variables 0 .. nvars-1. Variables that are in no clause count, too.
 record Formula(nvars: int, clauses: list(list(Lit)))     # over the variables 0 .. nvars-1
 
-# What a count is. 'define' is for meaning only: certificates cannot call it, so it need not be fast.
-
-# All ways to set n variables.
+# All 2^n assignments to n variables, each once. Place v has the value of variable v.
+# This and the next three say what a count is. Certificates cannot call a 'define', so it need not be fast.
 define assignments(n: int) -> list(list(bool)):
   require 0 <= n
   rows := [[]]
@@ -23,12 +31,14 @@ define clauseHolds(c: list(Lit), a: list(bool)) -> bool:
     some := some or a[c[k].var] == c[k].positive
   return some
 
+# Are all clauses true under a?
 define holds(clauses: list(list(Lit)), a: list(bool)) -> bool:
   all := true
   for k < len(clauses):
     all := all and clauseHolds(clauses[k], a)
   return all
 
+# The number of models of F.
 define count(F: Formula) -> int:
   rows := assignments(F.nvars)
   n := 0
@@ -37,26 +47,28 @@ define count(F: Formula) -> int:
       n := n + 1
   return n
 
+# A formula and its number of models. The answer of a certificate.
 record Counted(formula: Formula, n: int)
   invariant n == count(formula)
 
 answer Counted
 
-# The formula without variables and clauses.
+# The formula without variables and clauses. It has one model, the empty one.
 fn empty() -> Counted:
   return Counted(Formula(0, []), 1)
 
-# One more variable, in no clause.
+# One more variable, in no clause: it can have both values, so the count doubles.
 fn free(x: Counted) -> Counted:
   F := x.formula
   return Counted(Formula(F.nvars + 1, F.clauses), 2 * x.n)
 
-# One more variable, with a clause that gives its value.
+# One more variable, with a clause that gives its value: the count stays the same.
 fn forced(x: Counted, value: bool) -> Counted:
   F := x.formula
   return Counted(Formula(F.nvars + 1, [[Lit(F.nvars, value)]] ++ F.clauses), x.n)
 
-# One more variable: the formula is x where it is false, y where it is true.
+# One more variable v, to decide on: the formula is x where v is false, and y where it is true. So the clauses of x get the literal
+# v, those of y get its negation, and the counts add up. x and y must have the same number of variables.
 fn merge(x: Counted, y: Counted) -> Counted:
   n := x.formula.nvars
   require n == y.formula.nvars
@@ -67,7 +79,7 @@ fn merge(x: Counted, y: Counted) -> Counted:
     out := push(out, [Lit(n, false)] ++ y.formula.clauses[i])
   return Counted(Formula(n + 1, out), x.n + y.n)
 
-# Variable v becomes p[v].
+# Variable v becomes p[v]. p must have each of 0 .. nvars-1 once, so this only renames, and the count stays the same.
 fn permute(x: Counted, p: list(int)) -> Counted:
   n := x.formula.nvars
   require len(p) == n
