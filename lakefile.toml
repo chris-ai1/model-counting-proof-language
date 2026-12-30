@@ -1,0 +1,16 @@
+name = "cert"
+defaultTargets = ["Cert", "check"]
+
+# The proofs are about these files, so a change in one builds them again.
+[[input_dir]]
+name = "libraries"
+path = "libraries"
+text = true
+
+[[lean_lib]]
+name = "Cert"
+needs = ["libraries"]
+
+[[lean_exe]]
+name = "check"
+root = "Main"

@@ -1,0 +1,9 @@
+# count.lib with a mistake: rename does not check that p is a permutation. There is no proof of it, and there cannot be one.
+extends count
+
+fn rename(x: Counted, p: list(int)) -> Counted:
+  out := x.formula.clauses
+  for c < len(out):
+    for k < len(out[c]):
+      out[c][k].var := p[out[c][k].var]
+  return Counted(Formula(x.formula.size, out), x.n)

@@ -1,0 +1,11 @@
+library count
+
+0 := empty
+1 := literal bool true
+2 := forced 0 1
+3 := free 0
+4 := merge 2 3
+# both variables become x0
+5 := literal list(int) [0, 0]
+6 := permute 4 5
+finish 6

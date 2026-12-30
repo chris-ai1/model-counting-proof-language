@@ -1,0 +1,151 @@
+import Cert.Lang
+/-
+Certificates: a table of entries that only literals and the functions of a library can fill.
+`check_sound`: if all functions keep the invariants, these hold for every entry.
+-/
+namespace Cert
+
+abbrev Entry := Ty × Value
+
+inductive Cmd where
+  | literal (t : Ty) (v : Value)
+  | call (fn : Nat) (args : List Nat)
+  | delete (addr : Nat)
+
+/-- `none`: deleted -/
+abbrev Table := Array (Option Entry)
+
+def fetch (t : Table) (i : Nat) : Option Entry := (t[i]?).join
+
+def fetchArgs (t : Table) : List Ty → List Nat → Option (List Value)
+  | [], [] => some []
+  | k :: ks, i :: is => match fetch t i, fetchArgs t ks is with
+    | some (k', v), some vs => if k = k' then some (v :: vs) else none
+    | _, _ => none
+  | _, _ => none
+
+/-- `C` is `lib.calls`, computed once. -/
+def step (lib : Library) (C : Calls) (t : Table) : Cmd → Option Table
+  | .literal ty v => if ty.check v then some (t.push (some (ty, v))) else none
+  | .call i is => match lib.fns[i]?, C[i]? with
+    | some f, some run => match fetchArgs t f.params is with
+      | some vs => match f.callable, run vs with
+        | true, some v => some (t.push (some (f.result, v)))
+        | _, _ => none
+      | none => none
+    | _, _ => none
+  | .delete i => match fetch t i with
+    | some _ => some (t.setIfInBounds i none)
+    | none => none
+
+def run (lib : Library) (C : Calls) : List Cmd → Table → Option Table
+  | [], t => some t
+  | c :: cs, t => match step lib C t c with
+    | some t => run lib C cs t
+    | none => none
+
+/-- The answer for `input`, if entry `last` is the pair of `input` and an answer. -/
+def finish (lib : Library) (t : Table) (last : Nat) (input : Value) : Option Value :=
+  match fetch t last with
+  | some (k, .list ⟨[i, answer]⟩) => if k = lib.answer ∧ i = input then some answer else none
+  | _ => none
+
+def check (lib : Library) (cs : List Cmd) (last : Nat) (input : Value) : Option Value :=
+  match run lib lib.calls cs #[] with
+  | some t => finish lib t last input
+  | none => none
+
+/-! What a library has to prove -/
+
+/-- The arguments have their types, and the invariants in them hold. -/
+def Promised (C : Calls) : List Ty → List Value → Prop
+  | [], [] => True
+  | t :: ts, v :: vs => t.Ok C v ∧ Promised C ts vs
+  | _, _ => False
+
+/-- If the invariants hold for the arguments, they hold for the result. -/
+def Keeps (C : Calls) (f : Fn) (run : List Value → Option Value) : Prop :=
+  ∀ args v, Promised C f.params args → run args = some v → f.result.Ok C v
+
+def Library.Admitted (lib : Library) : Prop :=
+  ∀ (i : Nat) f run, lib.fns[i]? = some f → lib.calls[i]? = some run → f.callable = true → Keeps lib.calls f run
+
+/-! Why that is enough -/
+
+def Table.Ok (C : Calls) (t : Table) : Prop := ∀ i (k : Ty) v, fetch t i = some (k, v) → k.Ok C v
+
+theorem fetchArgs_ok {C : Calls} {t : Table} (ht : t.Ok C) :
+    ∀ {ks is vs}, fetchArgs t ks is = some vs → Promised C ks vs
+  | [], [], _, h => by cases h; trivial
+  | [], _ :: _, _, h => by cases h
+  | _ :: _, [], _, h => by cases h
+  | k :: ks, i :: is, vs, h => by
+    unfold fetchArgs at h
+    split at h <;> try contradiction
+    rename_i k' v vs' h1 h2
+    split at h <;> try contradiction
+    rename_i e
+    cases h
+    subst e
+    exact ⟨ht _ _ _ h1, fetchArgs_ok ht h2⟩
+
+theorem push_ok {C : Calls} {t : Table} (ht : t.Ok C) {k : Ty} {v} (h : k.Ok C v) :
+    Table.Ok C (t.push (some (k, v))) := by
+  intro i k' v' hi
+  unfold fetch at hi
+  rw [Array.getElem?_push] at hi
+  split at hi
+  · cases hi; exact h
+  · exact ht i k' v' hi
+
+theorem step_ok {lib : Library} (hl : lib.Admitted) {t t' : Table} (ht : t.Ok lib.calls)
+    {c : Cmd} (h : step lib lib.calls t c = some t') : t'.Ok lib.calls := by
+  unfold step at h
+  split at h
+  · split at h <;> try contradiction
+    rename_i hc
+    cases h
+    exact push_ok ht (Ty.check_ok hc)
+  · split at h <;> try contradiction
+    rename_i f run hf hr
+    split at h <;> try contradiction
+    rename_i vs hv
+    split at h <;> try contradiction
+    rename_i v hp hc
+    cases h
+    exact push_ok ht (hl _ f run hf hr hp vs v (fetchArgs_ok ht hv) hc)
+  · split at h <;> try contradiction
+    cases h
+    intro i k v hi
+    unfold fetch at hi
+    rw [Array.getElem?_setIfInBounds] at hi
+    split at hi
+    · split at hi <;> simp at hi
+    · exact ht i k v hi
+
+theorem run_ok {lib : Library} (hl : lib.Admitted) :
+    ∀ {cs t t'}, Table.Ok lib.calls t → run lib lib.calls cs t = some t' → Table.Ok lib.calls t'
+  | [], _, _, ht, h => by cases h; exact ht
+  | c :: cs, t, _, ht, h => by
+    unfold run at h
+    split at h
+    · rename_i hs; exact run_ok hl (step_ok hl ht hs) h
+    · cases h
+
+/-- For an accepted answer, the invariant of the library's answer type holds. -/
+theorem check_sound {lib : Library} (hl : lib.Admitted) {cs last input answer}
+    (h : check lib cs last input = some answer) : lib.answer.Ok lib.calls (.list #[input, answer]) := by
+  unfold check at h
+  split at h <;> try contradiction
+  rename_i t ht
+  have ok := run_ok hl (t := #[]) (by intro i k v h; simp [fetch] at h) ht
+  unfold finish at h
+  split at h <;> try contradiction
+  rename_i k i a hf
+  split at h <;> try contradiction
+  rename_i e
+  cases h
+  have := ok _ _ _ hf
+  rwa [e.1, e.2] at this
+
+end Cert

@@ -1,0 +1,45 @@
+library clauses
+
+0 := empty
+1 := literal bool true
+2 := literal bool false
+
+# x false: a is false, so b is true
+3 := forced 0 2
+4 := forced 3 1
+# x true: b or a
+5 := forced 0 1
+6 := free 0
+7 := merge 5 6
+
+# (x or b) (x or not a) (not x or b or a)
+8 := merge 4 7
+
+# b or a follows
+9 := literal Formula [3, [[[2,true],[1,true]], [[2,true],[0,false]], [[2,false],[1,true],[0,true]]]]
+10 := literal int 0
+11 := literal list(Lit) [[2,true],[1,true]]
+12 := pick 9 10 11
+13 := literal int 2
+14 := literal list(Lit) [[2,false],[1,true],[0,true]]
+15 := pick 9 13 14
+16 := literal list(Lit) [[1,true],[0,true]]
+17 := resolve 12 15 13 16
+18 := add 8 17
+delete 8 9 12 15 17
+
+# then x or b follows from the others
+19 := literal Formula [3, [[[1,true],[0,true]], [[2,true],[0,false]], [[2,false],[1,true],[0,true]]]]
+20 := pick 19 10 16
+21 := literal int 1
+22 := literal list(Lit) [[2,true],[0,false]]
+23 := pick 19 21 22
+24 := resolve 20 23 10 11
+25 := drop 18 24 10
+delete 18 19 20 23 24
+
+# and so does (not x or b or a)
+26 := literal Formula [3, [[[1,true],[0,true]], [[2,true],[0,false]]]]
+27 := pick 26 10 14
+28 := drop 25 27 13
+finish 28

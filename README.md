@@ -1,0 +1,52 @@
+# Certificates with libraries: a prototype
+
+[SPEC.md](SPEC.md) is the specification of the language, the certificates and the two libraries.
+
+`./run.sh` builds everything, which checks the proofs, and runs the examples. It needs Lean 4.37.0 (`elan` gets it).
+
+    .lake/build/bin/check examples/five.cert examples/five.input
+
+| Part | Where | Who relies on it |
+|---|---|---|
+| Library: definitions, records with invariants, functions, as text | `libraries/*.lib` | the evaluator, and whoever reads a result: what `Counted` means is written there |
+| Proof: every function keeps the invariants | `Cert/*/*.lean` | nobody, Lean checks it; any other proof of `Admitted` will do |
+| Certificate: names a library, then commands | `examples/*.cert` | nobody, it can only be refused |
+
+## Libraries
+
+- `count.lib` defines what a count is (`define count`), and `Counted`: a formula and a number, with the
+  `invariant n == count(formula)`. `empty`, `free`, `forced`, `merge` and `permute` make new ones without counting.
+- `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
+  to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
+- `broken.lib` has a mistake and no proof. With `--unproven` it gives 3 for a formula with 2 models; without, it is refused.
+
+`define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean
+proof shows, for each `fn`: if the invariants hold for the arguments, they hold for the result. A certificate can write data
+down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
+
+## The core
+
+A library is read into a small language, `Cert/Lang.lean`. That, and `Cert/Core.lean`, is all that a second checker
+has to do again. They know nothing about variables, clauses or counts.
+
+- Data: integers, truth values, lists. A record is a list.
+- Expressions: a constant, a variable, one of 12 operators, a call of an earlier function by its number.
+- Statements: `x[i].. := e`, `require`, `if`, `for i < n:` with a number of rounds that is fixed at its start, one after the other,
+  and nothing.
+- Commands: write data down, call a function, delete an entry.
+
+An index outside a list, or data of the wrong form, makes a function refuse, except that `x[len(x)] := e` appends. There is no
+recursion, so everything ends. Field names, `<=`, `-`, and types of local variables exist only in the parser;
+`x := push(x, e)` is read as `x[len(x)] := e`. Both change the list in place.
+
+## What is trusted
+
+Lean and its compiler, the definitions in `count.lib` that `Counted` uses, the parser, and the printing of the answer. `Cert/Proven.lean` also
+says it without the library: the answer is the number of models of the input (`Cert/Count/Model.lean`). A library is
+compared as a whole with the proven one, so there are no hashes yet. Accepted libraries are built into the program.
+
+## Not there yet
+
+Inputs in DIMACS, projection and weights. Formulas are stored in full at every address: each step
+that changes one copies its list of clauses, and comparing two takes time linear in their size. The whole certificate is read
+into memory.

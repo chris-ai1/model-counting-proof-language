@@ -1,0 +1,82 @@
+# Model counts of CNFs.
+
+record Lit(var: int, positive: bool)                    # variables are 0, 1, ..
+record Formula(size: int, clauses: list(list(Lit)))     # over the variables 0 .. size-1
+
+# What a count is. 'define' is for meaning only: certificates cannot call it, so it need not be fast.
+
+# All ways to set n variables.
+define assignments(n: int) -> list(list(bool)):
+  require 0 <= n
+  rows := [[]]
+  for i < n:
+    longer := []
+    for j < len(rows):
+      longer := push(push(longer, push(rows[j], false)), push(rows[j], true))
+    rows := longer
+  return rows
+
+# Is one of the literals true? Refuses if one is on a variable that a does not have.
+define clauseHolds(c: list(Lit), a: list(bool)) -> bool:
+  some := false
+  for k < len(c):
+    some := some or a[c[k].var] == c[k].positive
+  return some
+
+define holds(clauses: list(list(Lit)), a: list(bool)) -> bool:
+  all := true
+  for k < len(clauses):
+    all := all and clauseHolds(clauses[k], a)
+  return all
+
+define count(F: Formula) -> int:
+  rows := assignments(F.size)
+  n := 0
+  for j < len(rows):
+    if holds(F.clauses, rows[j]):
+      n := n + 1
+  return n
+
+record Counted(formula: Formula, n: int)
+  invariant n == count(formula)
+
+answer Counted
+
+# The formula without variables and clauses.
+fn empty() -> Counted:
+  return Counted(Formula(0, []), 1)
+
+# One more variable, in no clause.
+fn free(x: Counted) -> Counted:
+  F := x.formula
+  return Counted(Formula(F.size + 1, F.clauses), 2 * x.n)
+
+# One more variable, with a clause that gives its value.
+fn forced(x: Counted, value: bool) -> Counted:
+  F := x.formula
+  return Counted(Formula(F.size + 1, [[Lit(F.size, value)]] ++ F.clauses), x.n)
+
+# One more variable: the formula is x where it is false, y where it is true.
+fn merge(x: Counted, y: Counted) -> Counted:
+  n := x.formula.size
+  require n == y.formula.size
+  out := []
+  for i < len(x.formula.clauses):
+    out := push(out, [Lit(n, true)] ++ x.formula.clauses[i])
+  for i < len(y.formula.clauses):
+    out := push(out, [Lit(n, false)] ++ y.formula.clauses[i])
+  return Counted(Formula(n + 1, out), x.n + y.n)
+
+# Variable v becomes p[v].
+fn permute(x: Counted, p: list(int)) -> Counted:
+  n := x.formula.size
+  require len(p) == n
+  seen := array(n, false)
+  for i < n:
+    require not seen[p[i]]
+    seen[p[i]] := true
+  out := x.formula.clauses
+  for c < len(out):
+    for k < len(out[c]):
+      out[c][k].var := p[out[c][k].var]
+  return Counted(Formula(n, out), x.n)
