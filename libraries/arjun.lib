@@ -1,0 +1,214 @@
+# Turns a CNF into another one, with a count that differs by a known factor. For what Arjun does before the search.
+extends parts
+
+record Reduced(F: Formula, G: Formula, factor: int)
+  invariant proper(F) and proper(G) and count(F) == factor * count(G)
+
+# Adds the clause if drop < 0, otherwise removes clause number 'drop'. The hints are clauses that give it by unit propagation.
+record Step(drop: int, clause: list(int), hints: list(int))
+
+# Removes a variable that the others define. yes and no: all clauses with it, and all with its negation.
+# into: for each of yes and each of no, a clause that is in their resolvent; any number if the resolvent is always true.
+# proof: ends with the empty clause, where the variable and its negation both count as false.
+record Gone(var: int, yes: list(int), no: list(int), into: list(int), proof: list(Rup))
+
+# A new variable: on, which is it or its negation, is true if all of these literals are.
+record New(on: int, lits: list(int))
+
+# First new, then steps, gone, and free: variables that are in no clause.
+record Round(new: list(New), steps: list(Step), gone: list(Gone), free: list(int))
+
+# Clauses are numbered in the order in which they come, and keep their number. top is the largest variable.
+# In the end, variable v becomes names[v], or names[v] is 0 if it is gone.
+fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduced:
+  require proper(F) and F.size <= top
+  n := top
+  cs := F.clauses
+  live := array(len(cs), true)
+  num := array(2 * n + 1, 0)                            # num[n+l]: how often l is in a clause that is still there
+  for i < len(cs):
+    for k < len(cs[i]):
+      num[n + cs[i][k]] := num[n + cs[i][k]] + 1
+  used := array(n + 1, false)                           # the variables that are there now
+  for v < F.size:
+    used[v + 1] := true
+  factor := 1
+  no := array(2 * n + 1, 0)                             # no[n+l] is t: literal l is false, in check t
+  t := 0
+  for r < len(rounds):
+    R := rounds[r]
+
+    for i < len(R.new):
+      x := R.new[i].on
+      ls := R.new[i].lits
+      w := x
+      if x < 0:
+        w := 0 - x
+      require 0 < w and not used[w]
+      long := [x]
+      for k < len(ls):
+        l := ls[k]
+        v := l
+        if l < 0:
+          v := 0 - l
+        require used[v]
+        cs := push(cs, [0 - x, l])
+        live := push(live, true)
+        num[n + l] := num[n + l] + 1
+        num[n - l] := num[n - l] + 1
+        long := push(long, 0 - l)
+      cs := push(cs, long)
+      live := push(live, true)
+      num[n + x] := num[n + x] + 1
+      num[n - x] := num[n - x] + len(ls)
+      used[w] := true
+
+    for i < len(R.steps):
+      s := R.steps[i]
+      c := s.clause
+      if 0 <= s.drop:
+        c := cs[s.drop]
+        require live[s.drop]
+        live[s.drop] := false
+      t := t + 1
+      done := false
+      for k < len(c):
+        done := done or no[n - c[k]] == t
+        no[n + c[k]] := t
+      for h < len(s.hints):
+        require live[s.hints[h]]
+        d := cs[s.hints[h]]
+        unit := 0
+        for k < len(d):
+          if not no[n + d[k]] == t:
+            require unit == 0
+            unit := d[k]
+        if unit == 0:
+          done := true
+        no[n - unit] := t
+      require done
+      if 0 <= s.drop:
+        for k < len(c):
+          num[n + c[k]] := num[n + c[k]] - 1
+      else:
+        for k < len(c):
+          v := c[k]
+          if v < 0:
+            v := 0 - v
+          require used[v]
+          num[n + c[k]] := num[n + c[k]] + 1
+        cs := push(cs, c)
+        live := push(live, true)
+
+    for i < len(R.gone):
+      g := R.gone[i]
+      x := g.var
+      require 0 < x and used[x]
+      # The others define x: it cannot be that both values are possible.
+      more := []
+      only := false
+      for j < len(g.proof):
+        c := g.proof[j].clause
+        hs := g.proof[j].hints
+        t := t + 1
+        no[n + x] := t
+        no[n - x] := t
+        for k < len(c):
+          no[n + c[k]] := t
+        done := false
+        for h < len(hs):
+          if hs[h] < len(cs):
+            require live[hs[h]]
+            d := cs[hs[h]]
+          else:
+            d := more[hs[h] - len(cs)]
+          unit := 0
+          for k < len(d):
+            if not no[n + d[k]] == t:
+              require unit == 0
+              unit := d[k]
+          if unit == 0:
+            done := true
+          no[n - unit] := t
+        require done
+        more := push(more, c)
+        only := only or len(c) == 0
+      require only
+      # All clauses with x go.
+      for a < len(g.yes):
+        require live[g.yes[a]]
+        live[g.yes[a]] := false
+        c := cs[g.yes[a]]
+        for k < len(c):
+          require not c[k] == 0 - x                     # always true, so it says nothing about x
+          num[n + c[k]] := num[n + c[k]] - 1
+      for b < len(g.no):
+        require live[g.no[b]]
+        live[g.no[b]] := false
+        c := cs[g.no[b]]
+        for k < len(c):
+          require not c[k] == x
+          num[n + c[k]] := num[n + c[k]] - 1
+      require num[n + x] == 0 and num[n - x] == 0
+      used[x] := false
+      # One value is possible: the clauses that are left give all resolvents.
+      for a < len(g.yes):
+        for b < len(g.no):
+          t := t + 1
+          c := cs[g.yes[a]]
+          for k < len(c):
+            if not c[k] == x:
+              no[n + c[k]] := t
+          c := cs[g.no[b]]
+          done := false
+          for k < len(c):
+            if not c[k] == 0 - x:
+              done := done or no[n - c[k]] == t
+              no[n + c[k]] := t
+          if not done:
+            e := g.into[a * len(g.no) + b]
+            require live[e]
+            for k < len(cs[e]):
+              require no[n + cs[e][k]] == t
+
+    for i < len(R.free):
+      x := R.free[i]
+      require 0 < x and used[x] and num[n + x] == 0 and num[n - x] == 0
+      used[x] := false
+      factor := 2 * factor
+
+  # The new names: 1 .. size, each once.
+  require len(names) == n + 1
+  size := 0
+  taken := array(n + 1, false)
+  for v < n + 1:
+    if used[v]:
+      size := size + 1
+      require 0 < names[v] and not taken[names[v]]
+      taken[names[v]] := true
+  out := []
+  for i < len(cs):
+    if live[i]:
+      c := cs[i]
+      for k < len(c):
+        if c[k] < 0:
+          c[k] := 0 - names[0 - c[k]]
+        else:
+          c[k] := names[c[k]]
+      out := push(out, c)
+  for v < n + 1:
+    require not taken[v] or v <= size
+  return Reduced(F, Formula(size, out), factor)
+
+# One after the other.
+fn chain(r: Reduced, s: Reduced) -> Reduced:
+  require r.G == s.F
+  return Reduced(r.F, s.G, r.factor * s.factor)
+
+fn result(r: Reduced) -> Formula:
+  return r.G
+
+# From the count of the result to that of the input.
+fn back(r: Reduced, c: Counted) -> Counted:
+  require r.G == c.formula
+  return Counted(r.F, r.factor * c.n)

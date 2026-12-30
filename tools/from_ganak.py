@@ -116,6 +116,15 @@ def main(tool, cnf, circuit, proof, out):
         print(json.dumps(dict(vars=n, clauses=m, nodes=len(nodes), parts=0, learnt=len(used))))
         return
 
+    if root == 1:                                          # no constraint
+        with open(out + ".input", "w") as f:
+            f.write(json.dumps([n, cs]) + "\n")
+        with open(out + ".cert", "w") as f:
+            f.write(f"library parts\n0 := literal Formula {sh([n, cs])}\n1 := facts 0\n2 := index 1\n3 := nothing 1\n4 := literal list(int) []\n"
+                    f"5 := literal Branch {sh([[], list(range(1, n + 1)), []])}\n6 := imply 1 2 3 4 5\n7 := whole 6\nfinish 7\n")
+        print(json.dumps(dict(vars=n, clauses=m, nodes=0, parts=1, learnt=0)))
+        return
+
     # lemmas of nodes, in their order; clause steps
     lemmas = {}   # node -> [step]
     for i, s in steps.items():

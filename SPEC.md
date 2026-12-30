@@ -215,6 +215,36 @@ writes. `check --invariants` also evaluates the invariant of each entry. That is
 
 Open: sets of clauses take one bit for each clause of `F`, which is slow above about 100,000 clauses.
 
-## 11. Not specified yet
+## 11. The library `arjun`
 
-DIMACS input, preprocessing, projection, weights, hashes of libraries, limits on time and memory.
+**It has no proof yet**, so its certificates only give `UNPROVEN n`. It is for what Arjun does before the search, for plain counting.
+
+    extends parts
+    record Reduced(F, G, factor)
+      invariant proper(F) and proper(G) and count(F) == factor * count(G)
+
+| Function | Result |
+|---|---|
+| `reduce(F, top, rounds, names)` | `F` after the steps below, with new names for the variables |
+| `chain(r, s)` | one after the other |
+| `result(r)` | `G`, to count it with the functions of `parts` |
+| `back(r, c)` | the count of `F`, from that of `G` |
+
+Each round of `reduce` has four kinds of steps, in this order:
+
+| Step | Condition | Count |
+|---|---|---|
+| new variable | it is the AND of given literals | same |
+| add or drop a clause | it follows from the others by unit propagation over the hints | same |
+| remove variable `x` | the others define `x`, and the clauses left contain all resolvents on `x` | same |
+| remove a free variable | it is in no clause | * 2 |
+
+The others define `x` if its clauses contradict each other once `x` and `not x` are both taken to be false. This needs no second copy
+of the formula, and no independent set: Arjun only removes variables that those still there define.
+
+`tools/arjun_stages.cpp` runs Arjun as Ganak does and prints the result, `tools/from_arjun.py` makes the certificate from it. It does not
+use a log of Arjun: it derives Arjun's clauses, with CaDiCaL where unit propagation is not enough, then removes the variables.
+
+## 12. Not specified yet
+
+DIMACS input, other preprocessing, projection, weights, hashes of libraries, limits on time and memory.
