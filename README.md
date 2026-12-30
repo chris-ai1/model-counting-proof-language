@@ -20,7 +20,8 @@
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
 - `parts.lib` counts components of the search over one fixed formula, without building new ones. `tools/from_ganak.py` makes
   certificates for it from the files that `ganak --compile --certify` writes.
-- `arjun.lib` is for Arjun's simplification before the search. **It has no proof yet.** `tools/from_arjun.py` makes certificates for it.
+- `arjun.lib` is for Arjun's simplification before the search. It extends `parts.lib`, whose proofs are used again as they are.
+  `tools/from_arjun.py` makes certificates for it. `examples/hole.cert` is an attack on an earlier version, found by the proof.
 - `broken.lib` has a mistake and no proof. With `--unproven` it gives 3 for a formula with 2 models; without, it is refused.
 
 `define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean

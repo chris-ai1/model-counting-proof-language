@@ -126,7 +126,7 @@ For every `fn` of a library (`Library.Admitted`):
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
-For `count`, `clauses` and `parts`, `Cert/Proven.lean` also says it without the library:
+For `count`, `clauses`, `parts` and `arjun`, `Cert/Proven.lean` also says it without the library:
 
 > If a certificate is accepted, the input is a CNF whose variables are all in scope, and the answer is its number of models.
 
@@ -217,7 +217,7 @@ Open: sets of clauses take one bit for each clause of `F`, which is slow above a
 
 ## 11. The library `arjun`
 
-**It has no proof yet**, so its certificates only give `UNPROVEN n`. It is for what Arjun does before the search, for plain counting.
+It is for what Arjun does before the search, for plain counting. It is proven.
 
     extends parts
     record Reduced(F, G, factor)
@@ -236,7 +236,7 @@ Each round of `reduce` has four kinds of steps, in this order:
 |---|---|---|
 | new variable | it is the AND of given literals | same |
 | add or drop a clause | it follows from the others by unit propagation over the hints | same |
-| remove variable `x` | the others define `x`, and the clauses left contain all resolvents on `x` | same |
+| remove variable `x` | the others define `x`, all clauses with it are given, and the clauses left contain all resolvents on `x` | same |
 | remove a free variable | it is in no clause | * 2 |
 
 The others define `x` if its clauses contradict each other once `x` and `not x` are both taken to be false. This needs no second copy

@@ -16,5 +16,7 @@ t "REJECTED library 'broken' has no proof" $e/broken.cert $e/broken.input
 t "UNPROVEN 3" --unproven $e/broken.cert $e/broken.input
 t "PROVEN 21" $e/parts.cert $e/parts.input
 t "PROVEN 21" --invariants $e/parts.cert $e/parts.input
-t "UNPROVEN 22" --unproven $e/arjun.cert $e/arjun.input
+t "PROVEN 22" $e/arjun.cert $e/arjun.input
+t "PROVEN 22" --invariants $e/arjun.cert $e/arjun.input
+t "REJECTED 4 := reduce .. is refused" $e/hole.cert $e/hole.input
 exit $bad

@@ -139,16 +139,20 @@ fn reduce(F: Formula, top: int, rounds: list(Round), names: list(int)) -> Reduce
         require live[g.yes[a]]
         live[g.yes[a]] := false
         c := cs[g.yes[a]]
+        before := num[n + x]
         for k < len(c):
           require not c[k] == 0 - x                     # always true, so it says nothing about x
           num[n + c[k]] := num[n + c[k]] - 1
+        require num[n + x] < before                     # x is in it
       for b < len(g.no):
         require live[g.no[b]]
         live[g.no[b]] := false
         c := cs[g.no[b]]
+        before := num[n - x]
         for k < len(c):
           require not c[k] == x
           num[n + c[k]] := num[n + c[k]] - 1
+        require num[n - x] < before
       require num[n + x] == 0 and num[n - x] == 0
       used[x] := false
       # One value is possible: the clauses that are left give all resolvents.
