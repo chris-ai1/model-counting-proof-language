@@ -10,7 +10,7 @@ The exact version of what follows is the code: `Cert/Lang.lean` (language), `Cer
 
 | Part | Contains | Trusted? |
 |---|---|---|
-| Library | records, invariants, definitions, functions | no, if `Cert/Proven.lean` says what the answer means (section 5) |
+| Library | records, invariants, definitions, functions | no, if it is proven what the answer means (section 5) |
 | Lean proof | every callable function keeps the invariants | no, Lean checks it |
 | Certificate | commands that use one library | no |
 | Input | the formula, as data | yes, it is the question |
@@ -127,7 +127,8 @@ For every `fn` of a library (`Library.Admitted`):
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
-For `count`, `clauses`, `parts` and `arjun`, `Cert/Proven.lean` also says it without the library:
+`CountsModels` in `Cert/Claim.lean` says it without the library. `count`, `clauses`, `parts` and `arjun` each have a proof of it
+(`certified` in `Count.lean`, ..):
 
 > If a certificate is accepted, the input is a CNF whose variables are all in scope, and the answer is its number of models.
 
@@ -137,8 +138,8 @@ This statement is what a reader has to trust, not the definitions in the library
 
 | Output | Meaning |
 |---|---|
-| `PROVEN n` | accepted, and the library equals one with a proof |
-| `UNPROVEN n` | accepted with `--unproven`, but the library has no proof |
+| `ACCEPTED n` | from `check`: accepted for this library. Whether it is proven is another question |
+| `PROVEN n` | from `check-LIBRARY`: accepted, and the library equals the one with the proof |
 | `REJECTED ...` | anything else |
 
 ## 7. The library `count`

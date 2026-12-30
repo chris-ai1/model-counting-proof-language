@@ -1,16 +1,69 @@
 name = "cert"
-defaultTargets = ["Cert", "check"]
+defaultTargets = ["check"]
 
-# The proofs are about these files, so a change in one builds them again.
-[[input_dir]]
-name = "libraries"
-path = "libraries"
-text = true
-
+# The checker, what an answer means, and what the proofs share. Knows no library.
 [[lean_lib]]
 name = "Cert"
-needs = ["libraries"]
+globs = ["Cert.+"]
 
 [[lean_exe]]
 name = "check"
 root = "Main"
+
+# One block for each library: its text, its proof, and a checker with both built in.
+
+[[input_file]]
+name = "count.lib"
+path = "libraries/count.lib"
+text = true
+
+[[lean_lib]]
+name = "Count"
+needs = ["count.lib"]
+
+[[lean_exe]]
+name = "check-count"
+root = "Count.Check"
+needs = ["count.lib"]
+
+[[input_file]]
+name = "clauses.lib"
+path = "libraries/clauses.lib"
+text = true
+
+[[lean_lib]]
+name = "Clauses"
+needs = ["clauses.lib"]
+
+[[lean_exe]]
+name = "check-clauses"
+root = "Clauses.Check"
+needs = ["clauses.lib", "count.lib"]
+
+[[input_file]]
+name = "parts.lib"
+path = "libraries/parts.lib"
+text = true
+
+[[lean_lib]]
+name = "Parts"
+needs = ["parts.lib"]
+
+[[lean_exe]]
+name = "check-parts"
+root = "Parts.Check"
+needs = ["parts.lib"]
+
+[[input_file]]
+name = "arjun.lib"
+path = "libraries/arjun.lib"
+text = true
+
+[[lean_lib]]
+name = "Arjun"
+needs = ["arjun.lib"]
+
+[[lean_exe]]
+name = "check-arjun"
+root = "Arjun.Check"
+needs = ["arjun.lib", "parts.lib"]

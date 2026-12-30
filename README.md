@@ -11,7 +11,7 @@ The certificate is read, checked and forgotten line by line. `-` reads it from t
 | Part | Where | Who relies on it |
 |---|---|---|
 | Library: definitions, records with invariants, functions, as text | `libraries/*.lib` | the evaluator |
-| Proof: every function keeps the invariants | `Cert/*/*.lean` | nobody, Lean checks it; any other proof of `Admitted` will do |
+| Proof: every function keeps the invariants | `Count`, `Clauses`, `Parts`, `Arjun`, one for each library | nobody, Lean checks it; any other proof of `Admitted` will do |
 | Certificate: names a library, then commands | `examples/*.cert` | nobody, it can only be refused |
 
 ## Libraries
@@ -24,7 +24,7 @@ The certificate is read, checked and forgotten line by line. `-` reads it from t
   certificates for it from the files that `ganak --compile --certify` writes.
 - `arjun.lib` is for Arjun's simplification before the search. It extends `parts.lib`, whose proofs are used again as they are.
   `tools/from_arjun.py` makes certificates for it. `examples/hole.cert` is an attack on an earlier version, found by the proof.
-- `broken.lib` has a mistake and no proof. With `--unproven` it gives 3 for a formula with 2 models; without, it is refused.
+- `broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
 
 `define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean
 proof shows, for each `fn`: if the invariants hold for the arguments, they hold for the result. A certificate can write data
@@ -46,13 +46,33 @@ An index outside a list, or data of the wrong form, makes a function refuse, exc
 recursion, so everything ends. Field names, `<=`, `-`, and types of local variables exist only in the parser;
 `x := push(x, e)` is read as `x[len(x)] := e`. Both change the list in place.
 
+## Checker and proofs
+
+Running a certificate and proving a library are independent:
+
+| Command | Needs | Says |
+|---|---|---|
+| `lake build check` | no library, no proof | `ACCEPTED n`: the library's functions, as they are in `libraries/`, lead to the answer `n` |
+| `lake build Arjun` | the proof of `arjun.lib` and of what it extends, no checker | whatever is accepted for this library is right (`Arjun.lean`) |
+| `lake build check-arjun` | both | `PROVEN n`: `n` is the count of the input |
+
+`check-arjun` has the library built in, reads no `libraries/`, and prints `PROVEN` only with a Lean proof for this input and answer.
+It compares the library that it runs with the proven one. With `check` and `lake build Arjun` alone, it is up to you that both used the same files.
+
+To add a library `foo`, without a change to the checker:
+
+1. Write `libraries/foo.lib`. `check` runs its certificates at once.
+2. Prove it: `Foo.lean` ends with `certified : CountsModels foo.lib ..`, like `Arjun.lean`, and lists the axioms. Its other files are in `Foo/`.
+   They import another library's proof only if `foo.lib` extends it.
+3. For `check-foo`, write `Foo/Check.lean` like `Arjun/Check.lean`.
+4. Add a block for it to `lakefile.toml`.
+
 ## What is trusted
 
-Lean and its compiler, the reading of the input, and the printing of the answer. And one statement has to be
-read, `CountsModels` in `Cert/Proven.lean`: if `check` accepts, the answer is the number of models of the input. It uses `check` and
-the CNFs of `Cert/Count/Model.lean`. The definitions in the libraries, the invariants, and `Admitted` are not trusted: they
-are steps of the proof. A library is
-compared as a whole with the proven one, so there are no hashes yet. Accepted libraries are built into the program.
+For `PROVEN`: Lean and its compiler, the reading of the input, and the printing of the answer. And one statement has to be
+read, `IsCount` in `Cert/Claim.lean`: the input is a CNF, and the answer is its number of models. It uses the CNFs of `Cert/Model.lean`,
+and says how they are written (`Formula.value` or `Formula.signed`, see `certified` of the library). The libraries, their invariants, their parser and
+`Admitted` are not trusted: they are steps of the proof.
 
 ## Not there yet
 
