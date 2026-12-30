@@ -1,69 +1,91 @@
 name = "cert"
 defaultTargets = ["check"]
 
-# The checker, what an answer means, and what the proofs share. Knows no library.
+# The checker. Knows no library.
 [[lean_lib]]
-name = "Cert"
-globs = ["Cert.+"]
+name = "Checker"
+globs = ["Checker.+"]
 
 [[lean_exe]]
 name = "check"
-root = "Main"
+root = "Checker.Main"
+
+# What an answer means
+[[lean_lib]]
+name = "Meaning"
+globs = ["Meaning.+"]
+
+# What the proofs, and the checkers with a proof, share
+[[lean_lib]]
+name = "ProofKit"
+globs = ["ProofKit.+"]
 
 # One block for each library: its text, its proof, and a checker with both built in.
 
 [[input_file]]
 name = "count.lib"
-path = "libraries/count.lib"
+path = "theories/Count/count.lib"
 text = true
 
 [[lean_lib]]
 name = "Count"
+srcDir = "theories"
+globs = ["Count.Theorem", "Count.Proof.+"]
 needs = ["count.lib"]
 
 [[lean_exe]]
 name = "check-count"
+srcDir = "theories"
 root = "Count.Check"
 needs = ["count.lib"]
 
 [[input_file]]
 name = "clauses.lib"
-path = "libraries/clauses.lib"
+path = "theories/Clauses/clauses.lib"
 text = true
 
 [[lean_lib]]
 name = "Clauses"
+srcDir = "theories"
+globs = ["Clauses.Theorem", "Clauses.Proof.+"]
 needs = ["clauses.lib"]
 
 [[lean_exe]]
 name = "check-clauses"
+srcDir = "theories"
 root = "Clauses.Check"
 needs = ["clauses.lib", "count.lib"]
 
 [[input_file]]
 name = "parts.lib"
-path = "libraries/parts.lib"
+path = "theories/Parts/parts.lib"
 text = true
 
 [[lean_lib]]
 name = "Parts"
+srcDir = "theories"
+globs = ["Parts.Theorem", "Parts.Proof.+"]
 needs = ["parts.lib"]
 
 [[lean_exe]]
 name = "check-parts"
+srcDir = "theories"
 root = "Parts.Check"
 needs = ["parts.lib"]
 
 [[input_file]]
 name = "arjun.lib"
-path = "libraries/arjun.lib"
+path = "theories/Arjun/arjun.lib"
 text = true
 
 [[lean_lib]]
 name = "Arjun"
+srcDir = "theories"
+globs = ["Arjun.Theorem", "Arjun.Proof.+"]
 needs = ["arjun.lib"]
 
 [[lean_exe]]
 name = "check-arjun"
+srcDir = "theories"
 root = "Arjun.Check"
 needs = ["arjun.lib", "parts.lib"]

@@ -3,8 +3,8 @@
 A certificate shows that a CNF has a given number of models. It is a list of commands that use the functions of a
 library. Lean proves once that these functions are right; after that, a certificate only has to be run.
 
-The exact version of what follows is the code: `Cert/Lang.lean` (language), `Cert/Core.lean` (certificates),
-`Cert/Parse.lean` (syntax of libraries), `Cert/Read.lean` (syntax of certificates and data), `Cert/Stream.lean` (reading line by line).
+The exact version of what follows is the code: `Checker/Lang.lean` (language), `Checker/Core.lean` (certificates),
+`Checker/Parse.lean` (syntax of libraries), `Checker/Read.lean` (syntax of certificates and data), `Checker/Stream.lean` (reading line by line).
 
 ## 1. Parts
 
@@ -127,8 +127,8 @@ For every `fn` of a library (`Library.Admitted`):
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
-`CountsModels` in `Cert/Claim.lean` says it without the library. `count`, `clauses`, `parts` and `arjun` each have a proof of it
-(`certified` in `Count.lean`, ..):
+`CountsModels` in `Meaning/Claim.lean` says it without the library. `count`, `clauses`, `parts` and `arjun` each have a proof of it
+(`certified` in `theories/*/Theorem.lean`):
 
 > If a certificate is accepted, the input is a CNF whose variables are all in scope, and the answer is its number of models.
 

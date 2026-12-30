@@ -1,0 +1,31 @@
+#!/bin/sh
+# Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
+cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-parts check-arjun || exit 1
+bad=0
+t() {
+  want=$1; bin=$2; shift 2
+  got=$(.lake/build/bin/$bin "$@")
+  if [ "$got" = "$want" ]; then echo "ok    $bin $*: $got"; else echo "WRONG $bin $*: $got"; bad=1; fi
+}
+# Both say the same, but only the second one has the proof.
+both() {
+  n=$1; lib=$2; shift 2
+  t "ACCEPTED $n" check "$@"
+  t "PROVEN $n" check-$lib "$@"
+}
+both 24 count examples/five.cert examples/five.input
+both 4 clauses examples/shared.cert examples/shared.input
+both 21 parts examples/parts.cert examples/parts.input
+both 21 parts --invariants examples/parts.cert examples/parts.input
+both 22 arjun examples/arjun.cert examples/arjun.input
+both 22 arjun --invariants examples/arjun.cert examples/arjun.input
+t "REJECTED the last entry is not an answer for this input" check examples/five.cert examples/shared.input
+t "REJECTED 6 := permute .. is refused" check tests/refused.cert tests/broken.input
+t "REJECTED 4 := reduce .. is refused" check tests/hole.cert tests/hole.input
+t "REJECTED 4 := reduce .. is refused" check-arjun tests/hole.cert tests/hole.input
+# A library with a mistake: no proof, so no PROVEN.
+t "ACCEPTED 3" check --libraries tests tests/broken.cert tests/broken.input
+t "REJECTED this checker is for another library, not 'broken'" check-count tests/broken.cert tests/broken.input
+t "REJECTED the library 'parts' is not the one that is proven" check-arjun examples/parts.cert examples/parts.input
+t "REJECTED there is no library 'broken'" check tests/broken.cert tests/broken.input
+exit $bad
