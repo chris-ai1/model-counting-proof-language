@@ -1,5 +1,5 @@
 import Checker.Stream
-import Checker.Read
+import Checker.Dimacs
 /- Reads a certificate line by line and runs it. Says nothing about what an accepted answer means. -/
 namespace Cert.Run
 open Cert
@@ -98,7 +98,8 @@ def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : Str
   if d.answer.isNone then throw s!"{name}.lib: the library has no 'answer'"
   let lib := d.lib
   let bytes ← IO.FS.readBinFile inputFile
-  let r : Except String Value ← timed s.read fun _ => Read.data bytes
+  let r : Except String Value ← timed s.read fun _ =>
+    if Dimacs.isDimacs bytes then Dimacs.read bytes else Read.data bytes
   let input ← match r with
     | .ok v => pure v
     | .error e => throw s!"{inputFile}: {e}"

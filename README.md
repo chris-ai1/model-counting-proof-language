@@ -7,6 +7,7 @@
     .lake/build/bin/check examples/five.cert examples/five.input
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
+The input is a file with data, or a CNF in DIMACS (`examples/projected.cnf`).
 Its first line, such as `library count`, names the library, and `check` finds that in `theories/Count/count.lib`. So a certificate can be anywhere.
 Run `check` in this directory.
 
@@ -18,7 +19,7 @@ Run `check` in this directory.
 | `theories/Foo/` | `foo.lib`, its proof (`Theorem.lean`, `Proof/`), the program `check-foo` (`Check.lean`) | all of these, and the theories that it extends |
 | `examples/` | certificates and their inputs | |
 | `tests/` | `run.sh`, a wrong library, certificates that are refused | |
-| `tools/` | make certificates from what Ganak, Arjun and SAT solvers write | |
+| `tools/` | makes certificates from what SAT solvers write | |
 
 | Part | Where | Who relies on it |
 |---|---|---|
@@ -35,10 +36,10 @@ Run `check` in this directory.
 - `cnf.lib` is the base of the next three: what a CNF in DIMACS literals, its models and its count are. It has no answer, so certificates cannot name it.
 - `components.lib` counts components of the search over one fixed formula, without building new ones, also with a projection.
 - `arjun.lib` is for what Arjun does before the search. It extends `components.lib`, whose proofs are used again as they are. So one
-  certificate has both. `tools/from_ganak.py` makes it from what `ganak --compile C --certify P` writes: the circuit C, the proof P, and
-  Arjun's proof P.arjun. That also has the steps of CryptoMiniSat, which runs inside of Arjun.
+  certificate has both. Ganak writes it: `ganak --unicert F.cert F.cnf`, then `check-arjun F.cert F.cnf`. That also has the steps of
+  CryptoMiniSat, which runs inside of Arjun.
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
-  own: `tools/from_arjun.py` makes certificates from `arjun --certify`.
+  own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
 - `sat.lib` extends only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.

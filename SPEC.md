@@ -114,7 +114,14 @@ Only the parser knows these:
 - At the end of the file, the last entry must be there, and have the type of the answer. Its first field must equal the input. Its
   second field is the answer.
 
-The input is a file with one value.
+The input is a file with one value. Or it is a CNF in DIMACS, which is read as the value `[[variables, clauses], shown]`:
+
+- The clauses and literals are as in the file, in its order, also tautologies, repeated literals and repeated clauses. Lines do not matter for them.
+- `shown` has the variables of the line `c p show .. 0`, ascending and each once. Without this line, all.
+- Strict: a missing header, a wrong number of clauses, a variable that is too large, a last clause without 0, two lines `c p show`, weights and `c ind` are errors.
+  Other lines that start with `c` are comments.
+
+This reader, `Checker/Dimacs.lean`, is trusted. It is not part of the core and knows no library. So `sat`, whose input has no list `shown`, does not take CNFs yet.
 
 ## 5. What has to be proven
 
@@ -255,8 +262,7 @@ So one certificate has Arjun's part, the search on what is left, and `back` as i
     record Simplified(problem, result(problem, k))
     answer Simplified
 
-`tools/from_ganak.py` makes certificates for `arjun`, or `components` if Arjun did not run, from the files of `ganak --compile C --certify P`.
-`tools/from_arjun.py` makes those for `simplify` from the file of `arjun --certify`.
+`ganak --unicert F.cert F.cnf` writes certificates for `arjun`, and `arjun --unicert F.cert F.cnf` those for `simplify`.
 
 ## 12. The library `sat`
 
@@ -291,4 +297,4 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 ## 13. Not specified yet
 
-DIMACS input, SBVA, weights, hashes of libraries, limits on time and memory.
+SBVA, weights, hashes of libraries, limits on time and memory.

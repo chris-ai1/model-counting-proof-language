@@ -20,13 +20,14 @@ starts from these, and the solvers need few new logs.
 | CryptoMiniSat | used by Arjun | why it deleted or added clauses. Arjun turns this into steps of its own proof |
 
 Each has its own checker, written for its format and proven in Lean, in Ganak's repository. Ours is one small checker for all, where a new kind of
-step is a library function with a proof, and no change to the checker. The upstream proofs are only input: a mistake there, or in a converter,
-cannot make a wrong count pass.
+step is a library function with a proof, and no change to the checker. The new option `--unicert` writes our format instead, from the same places in the
+solvers. A mistake there cannot make a wrong count pass.
 
 ## Shape
 
-    CryptoMiniSat ─ steps ─> Arjun ─ P.arjun ─┐
-                                    Ganak ─ C, P ─┴─> bdnnf to-cert ─ one certificate ─> check-arjun: PROVEN n
+    ganak --unicert F.cert F.cnf         check-arjun F.cert F.cnf: PROVEN n
+
+    CryptoMiniSat ─ log ─> Arjun ─ its lines ─> F.cert <─ the search ─ Ganak
 
     P := the input           Arjun's part:    r := P has 2^k times the count of Q
                              Ganak's part:    c := the count of Q
@@ -42,17 +43,21 @@ connect them.
 | Search with projection, also deciding variables that the shown ones determine | `components.lib`, proven |
 | Arjun's proof, all kinds of lines, with changes of the projection and free variables | `arjun.lib`, proven |
 | Arjun alone: the answer is the simpler problem | `simplify.lib`, proven |
-| Converters | `tools/from_ganak.py`, `tools/from_arjun.py` |
-| The same in the solvers' repositories | open pull requests: `bdnnf to-cert` in [Ganak](https://github.com/meelgroup/ganak/pull/205), `scripts/certify_to_generic.py` in [Arjun](https://github.com/meelgroup/arjun/pull/70) |
+| DIMACS as input | `Checker/Dimacs.lean`, trusted |
+| The solvers write certificates, without a converter | `--unicert`, for the open pull requests in [Ganak](https://github.com/meelgroup/ganak/pull/205) and [Arjun](https://github.com/meelgroup/arjun/pull/70) |
 
 CryptoMiniSat needs no change: all that Arjun takes from it is in Arjun's proof.
 
+Arjun's part is written before the search. The search logs its clauses and components in a compact form while it runs, and at the end those that the count
+needs are written. Writing all of them at once was tried: 41 % more components, check 144 s instead of 103 s, and 2.8 GB instead of 0.2 GB of memory for
+the checker, as nobody knows when an entry can be deleted.
+
 Random 3-CNFs, times in seconds on one core:
 
-| Variables, clauses | `ganak --compile --certify` | `bdnnf to-cert` | our `check` | upstream's `certify` | certificate |
+| Variables, clauses | `ganak`, only the count | `ganak --unicert` | our `check` | upstream's `certify` | certificate |
 |---|---|---|---|---|---|
-| 70, 210 | 1.1 | 0.6 | 2.1 | 0.8 | 12 MB |
-| 110, 374 | 18.8 | 28.3 | 104.7 | 53.0 | 609 MB |
+| 70, 210 | 1.2 | 1.2 | 2.3 | 0.8 | 12 MB |
+| 110, 374 | 3.5 | 17.9 | 102.5 | 53.0 | 604 MB |
 
 ## What is missing
 
@@ -62,7 +67,6 @@ Random 3-CNFs, times in seconds on one core:
 | SBVA, cover-drop: not covered by `--certify` | SBVA: new variables, `define` may already be enough. Cover-drop stays off |
 | Weights | upstream can already do it for circuits. For us: a weighted count in `cnf.lib`, and new proofs of the bounds |
 | Proofs of the direct counters (`spec-count-proof.md`) | a library for each family of rules, by the number of solves it brings |
-| DIMACS as input | a small parser in Lean, which is trusted |
 | Speed on big formulas: sets of clauses have one bit for each clause of the formula, for each node | `search` |
 
 ### `search`: for large runs
@@ -83,7 +87,7 @@ another count.
 | | Content | Done when |
 |---|---|---|
 | 1 | This page's "Done": compiled runs with Arjun, one certificate | pull requests are merged |
-| 2 | DIMACS as input; measure check time against upstream's checker on large circuits; `search` if it is needed for these | check time at most that of the solver on the median |
+| 2 | Measure check time against upstream's checker on large circuits; `search` if it is needed for these | check time at most that of the solver on the median |
 | 3 | Runs that only count: log cache hits, restarts and lemmas in Ganak | all solved runs without direct counters are `PROVEN` |
 | 4 | Weights, SBVA | default flags for all four kinds of counting |
 | 5 | Direct counters | all solved runs |
@@ -91,13 +95,11 @@ another count.
 
 ## Risks
 
-1. Large circuits. Measured on random 3-CNFs: checking takes about 2 to 5 times as long as solving, and at most 3 times as long as upstream's own checker (table
-   above). So compiled libraries (phase 6) may be needed for the target.
+1. Large runs. Measured on random 3-CNFs: checking takes 2 to 6 times as long as `ganak --unicert`, and 2 to 3 times as long as upstream's own checker
+   (table above). On the large one, only counting is another 5 times faster than `--unicert`, as it may use everything. So compiled libraries
+   (phase 6) are needed for the target.
 2. Logs of runs that only count can be 1 to 10 GB per hour (guess).
-3. Two formats have to be kept in step with the converter. The pull requests put the converters and their tests next to the code that writes the
-   proofs.
-
 ## To decide
 
-1. Does time for converting and checking count within the 1 h and 3 h?
+1. Does time for checking count within the 1 h and 3 h?
 2. Direct counters: off until phase 5, or allowed and marked `UNCERTIFIED`?

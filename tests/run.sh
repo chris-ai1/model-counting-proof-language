@@ -21,6 +21,11 @@ both 22 arjun examples/arjun.cert examples/arjun.input
 both 22 arjun --invariants examples/arjun.cert examples/arjun.input
 both 8 arjun examples/projected.cert examples/projected.input
 both "[[[6, [[1, -3], [4, 3]]], [1, 3, 4]], 1]" simplify --invariants examples/simplify.cert examples/simplify.input
+# The same inputs as DIMACS files
+both 21 components examples/components.cert examples/parts.cnf
+both 22 arjun examples/arjun.cert examples/arjun.cnf
+both 8 arjun examples/projected.cert examples/projected.cnf
+both "[[[6, [[1, -3], [4, 3]]], [1, 3, 4]], 1]" simplify examples/simplify.cert examples/simplify.cnf
 both "[true, [1, 2, 3, 4]]" sat examples/sat.cert examples/sat.input
 both "[true, [1, 2, 3, 4]]" sat --invariants examples/sat.cert examples/sat.input
 both "[false, []]" sat examples/unsat.cert examples/unsat.input
