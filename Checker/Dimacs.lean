@@ -2,6 +2,8 @@ import Checker.Read
 /-
 Reads a DIMACS CNF as data: `[[variables, clauses], shown]`. Clauses and literals are as in the file and in its order, also
 those that say nothing. `shown`: the variables of the line `c p show .. 0`, ascending and each once; all if there is none.
+With weights (`c p weight LITERAL WEIGHT 0`, or `c t wmc`), it is `[[variables, clauses], shown, weights]`: for each variable
+`[weight of v, weight of -v]`, and a weight is `[re, im, den]` for the number `(re + im·i) / den`, in lowest terms with `den > 0`.
 Strict, as this says what the question is: what could mean something else is an error.
 -/
 namespace Cert.Dimacs
@@ -28,17 +30,87 @@ partial def words (b : ByteArray) (i : Nat) (l : List String := []) : List Strin
 def nat (s : String) : R Nat :=
   if s.utf8ByteSize > 0 && s.toList.all Char.isDigit then .ok (number s.toUTF8 0 s.utf8ByteSize 0) else .error s!"'{s}' is no number"
 
+/-- The number `(re + im·i) / den`. `den` is not 0. -/
+structure Weight where
+  re : Int
+  im : Int
+  den : Nat
+
+/-- The number that the digits at the start are, how many digits these are, and what comes after them. There has to be one digit. -/
+def digits (cs : List Char) : Option (Nat × Nat × List Char) :=
+  let ds := cs.takeWhile Char.isDigit
+  if ds.isEmpty then none else some (ds.foldl (fun n c => n * 10 + (c.toNat - 48)) 0, ds.length, cs.dropWhile Char.isDigit)
+
+def sign : List Char → Int × List Char
+  | '-' :: cs => (-1, cs)
+  | '+' :: cs => (1, cs)
+  | cs => (1, cs)
+
+/-- A rational number at the start, as Ganak reads it: `-3`, `0.25`, `1/4`, `25e-2`, but not `1/4e2`.
+Gives its numerator, its denominator, and what comes after it. -/
+def rational (cs : List Char) : Option (Int × Nat × List Char) := do
+  let (s, cs) := sign cs
+  let (head, _, cs) ← digits cs
+  let (num, den, cs, fraction) ← match cs with
+    | '.' :: cs => do
+      let (tail, len, cs) ← digits cs
+      pure (head * 10 ^ len + tail, 10 ^ len, cs, false)
+    | '/' :: cs => do
+      let (tail, _, cs) ← digits cs
+      if tail = 0 then none else pure (head, tail, cs, true)
+    | cs => pure (head, 1, cs, false)
+  match cs with
+  | 'e' :: cs | 'E' :: cs =>
+    if fraction then none
+    else do
+      let (t, cs) := sign cs
+      let (e, _, cs) ← digits cs
+      if t < 0 then pure (s * num, den * 10 ^ e, cs) else pure (s * (num * 10 ^ e : Nat), den, cs)
+  | cs => pure (s * num, den, cs)
+
+/-- A weight: a rational number `a`, or `a+bi` or `a-bi` with two of them. -/
+def weight (cs : List Char) : Option Weight := do
+  let (a, d, cs) ← rational cs
+  match cs with
+  | [] => pure ⟨a, 0, d⟩
+  | c :: cs =>
+    if c != '+' && c != '-' then none
+    else do
+      let (b, e, cs) ← rational cs
+      if cs != ['i'] then none
+      else pure ⟨a * e, (if c == '-' then -b else b) * d, d * e⟩
+
 structure State where
   header : Option (Nat × Nat) := none
   shown : Option (List String) := none
+  /-- What a line `c t ..` says: with weights, or without. -/
+  weighted : Option Bool := none
+  /-- The lines `c p weight`: the literal and its weight. -/
+  weights : List (Int × Weight) := []
   clauses : Array Value := #[]
   clause : Array Value := #[]
+
+/-- The words of a line `c p weight`, after these three: a literal, its weight, and 0. A weight `a+bi` can also be three words. -/
+def weightLine (ws : List String) : R (Int × Weight) := do
+  let (l, w) ← match ws with
+    | [l, w, "0"] => pure (l, w)
+    | [l, a, "+", b, "0"] => pure (l, a ++ "+" ++ b)
+    | [l, a, "-", b, "0"] => pure (l, a ++ "-" ++ b)
+    | _ => .error "a weight has to be 'c p weight LITERAL WEIGHT 0'"
+  let v ← nat (if l.startsWith "-" then (l.drop 1).toString else l)
+  if v = 0 then .error "0 is no literal"
+  match weight w.toList with
+  | some x => .ok (if l.startsWith "-" then -(v : Int) else v, x)
+  | none => .error s!"'{w}' is no weight"
 
 /-- A line with a `c` as its first letter. What says something about the count is not skipped, unless we know it. -/
 def comment (s : State) : List String → R State
   | "c" :: "p" :: "show" :: vs => if s.shown.isSome then .error "two lines 'c p show'" else .ok { s with shown := some vs }
-  | "c" :: "p" :: "weight" :: _ | "c" :: "MUST" :: "MULTIPLY" :: _ => .error "weights are not supported"
-  | "c" :: "t" :: t :: _ => if ["wmc", "pwmc", "wpmc"].contains t then .error "weights are not supported" else .ok s
+  | "c" :: "p" :: "weight" :: ws => do .ok { s with weights := (← weightLine ws) :: s.weights }
+  | "c" :: "MUST" :: "MULTIPLY" :: _ => .error "'c MUST MULTIPLY BY' is not supported"
+  | "c" :: "t" :: t :: _ =>
+    let w := if ["wmc", "pwmc", "wpmc"].contains t then some true else if ["mc", "pmc"].contains t then some false else none
+    if w.isSome && s.weighted.isSome && w != s.weighted then .error "two lines 'c t' that say different things" else .ok { s with weighted := w <|> s.weighted }
   | "c" :: "ind" :: _ => .error "'c ind' is not supported, use 'c p show'"
   | _ => .ok s
 
@@ -64,11 +136,9 @@ partial def lines (b : ByteArray) (i : Nat) (n : Nat) (s : State) : R State :=
         let v := number b k j 0
         if v > n then .error s!"variable {v} is larger than the header says"
         else if v = 0 then
-          let ⟨h, w, cs, cl⟩ := s
-          lines b j n ⟨h, w, cs.push (.list cl), #[]⟩
+          lines b j n { s with clauses := s.clauses.push (.list s.clause), clause := #[] }
         else
-          let ⟨h, w, cs, cl⟩ := s
-          lines b j n ⟨h, w, cs, cl.push (.int (if c == 45 then -(v : Int) else v))⟩
+          lines b j n { s with clause := s.clause.push (.int (if c == 45 then -(v : Int) else v)) }
   else .ok s
 
 /-- Marks the variables of the line `c p show`. -/
@@ -80,16 +150,44 @@ def mark (n : Nat) (m : Array Bool) : List String → R (Array Bool)
     if v = 0 || v > n then .error s!"'c p show': there is no variable {w}"
     mark n (m.set! v true) ws
 
+/-- As data, in lowest terms: `[re, im, den]` with `den > 0` and no common divisor. So everyone writes a weight in the same way. -/
+def Weight.value (w : Weight) : Value :=
+  let g := (w.re.natAbs.gcd w.im.natAbs).gcd w.den
+  .list #[.int (w.re / g), .int (w.im / g), .int (w.den / g)]
+
+/-- The weights of `v` and `-v`. If the file has one of them, the other is 1 minus that one, as the competition and Ganak have it.
+If it has none, both are 1. -/
+def pair : Option Weight → Option Weight → Value
+  | some p, some q => .list #[p.value, q.value]
+  | some p, none => .list #[p.value, Weight.value ⟨p.den - p.re, -p.im, p.den⟩]
+  | none, some q => .list #[Weight.value ⟨q.den - q.re, -q.im, q.den⟩, q.value]
+  | none, none => .list #[Weight.value ⟨1, 0, 1⟩, Weight.value ⟨1, 0, 1⟩]
+
+/-- Puts the weights at their places: that of `v` at `2v`, that of `-v` at `2v + 1`. Each literal has at most one, and only shown
+variables have weights: those of hidden ones would not count. -/
+def place (n : Nat) (marks : Array Bool) (got : Array (Option Weight)) : List (Int × Weight) → R (Array (Option Weight))
+  | [] => .ok got
+  | (l, w) :: rest => do
+    let k := 2 * l.natAbs + (if l < 0 then 1 else 0)
+    if l.natAbs > n then .error s!"'c p weight': there is no variable {l.natAbs}"
+    if !marks[l.natAbs]! then .error s!"'c p weight': variable {l.natAbs} is not shown"
+    if got[k]!.isSome then .error s!"two weights for the literal {l}"
+    place n marks (got.set! k (some w)) rest
+
 def read (b : ByteArray) : R Value := do
   let s ← lines b 0 0 {}
   let some (n, m) := s.header | .error "no header"
   if s.clause.size ≠ 0 then .error "the last clause does not end in 0"
   if s.clauses.size ≠ m then .error s!"{s.clauses.size} clauses, but the header says {m}"
-  let shown ← match s.shown with
+  let marks ← match s.shown with
     | none => pure (Array.replicate (n + 1) true)
     | some ws => mark n (Array.replicate (n + 1) false) ws
-  let shown := (Array.range (n + 1)).filterMap fun v => if v ≠ 0 && shown[v]! then some (.int v) else none
-  return .list #[.list #[.int n, .list s.clauses], .list shown]
+  let shown := (Array.range (n + 1)).filterMap fun v => if v ≠ 0 && marks[v]! then some (.int v) else none
+  let problem := #[.list #[.int n, .list s.clauses], .list shown]
+  if s.weights.isEmpty && s.weighted != some true then return .list problem
+  if s.weighted == some false then .error "there are weights, but a line 'c t' says that there are none"
+  let got ← place n marks (Array.replicate (2 * n + 2) none) s.weights
+  return .list (problem.push (.list ((Array.range n).map fun v => pair got[2 * v + 2]! got[2 * v + 3]!)))
 
 /-! Tests -/
 
@@ -115,7 +213,27 @@ private def wrong (cnf : String) : Bool := match read cnf.toUTF8 with | .error _
 #guard wrong "p cnf 2 1\n1 0\nc p show 1\n"
 #guard wrong "p cnf 2 1\n1 0\nc p show 1 0 2 0\n"
 #guard wrong "p cnf 2 1\n1 0\nc p show 3 0\n"
-#guard wrong "p cnf 2 1\n1 0\nc p weight 1 0.5 0\n"
-#guard wrong "c t wmc\np cnf 2 1\n1 0\n"
+-- Weights: decimals, fractions, exponents, complex numbers. One weight of a variable: the other is 1 minus it. None: both are 1.
+#guard same "c t wmc\np cnf 3 1\n1 0\nc p weight 1 0.25 0\nc p weight -1 3/4 0\nc p weight -2 -5e-1 0\n"
+  "[[3,[[1]]],[1,2,3],[[[1,0,4],[3,0,4]],[[3,0,2],[-1,0,2]],[[1,0,1],[1,0,1]]]]"
+#guard same "p cnf 2 0\nc p weight 1 1/2+4i 0\nc p weight 2 3 - 2.5i 0\nc p weight -2 12E1 0\nc p show 2 1 0\n"
+  "[[2,[]],[1,2],[[[1,8,2],[1,-8,2]],[[6,-5,2],[120,0,1]]]]"
+#guard same "c t pwmc\np cnf 1 0\n" "[[1,[]],[1],[[[1,0,1],[1,0,1]]]]"
+#guard wrong "c t mc\np cnf 2 1\n1 0\nc p weight 1 0.5 0\n"
+#guard wrong "c t mc\nc t wmc\np cnf 2 1\n1 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 0.5 0\nc p weight 1 0.5 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 3 0.5 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 0 0.5 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 0.5\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 0.5 1\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 1/0 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 1/2e3 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 .5 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 4 3 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 4i 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 1+2 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 1 x 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc p weight 2 0.5 0\nc p show 1 0\n"
+#guard wrong "p cnf 2 1\n1 0\nc MUST MULTIPLY BY 2 0\n"
 
 end Cert.Dimacs
