@@ -43,7 +43,7 @@ connect them.
 | Arjun's proof, all kinds of lines, with changes of the projection and free variables | `arjun.lib`, proven |
 | Arjun alone: the answer is the simpler problem | `simplify.lib`, proven |
 | Converters | `tools/from_ganak.py`, `tools/from_arjun.py` |
-| The same in the solvers' repositories | pull requests: `bdnnf to-cert` in Ganak, `scripts/certify_to_generic.py` in Arjun |
+| The same in the solvers' repositories | open pull requests: `bdnnf to-cert` in [Ganak](https://github.com/meelgroup/ganak/pull/205), `scripts/certify_to_generic.py` in [Arjun](https://github.com/meelgroup/arjun/pull/70) |
 
 CryptoMiniSat needs no change: all that Arjun takes from it is in Arjun's proof.
 
