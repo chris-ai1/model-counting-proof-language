@@ -12,14 +12,14 @@ extends cnf
 record Answer(sat: bool, model: list(int))
 
 # The formula over 1 .. n that says that these literals are true.
-define unitClauses(n: int, model: list(int)) -> Formula:
+fn unitClauses(n: int, model: list(int)) -> Formula:
   units := []
   for i < len(model):
     units := push(units, [model[i]])
   return Formula(n, units)
 
 # Is this the right answer for F? If yes: the literals can all be true, and then all clauses of F are. If no: F has no model.
-define correct(F: Formula, a: Answer) -> bool:
+fn correct(F: Formula, a: Answer) -> bool:
   M := unitClauses(F.nvars, a.model)
   if a.sat:
     b := wellFormed(M) and 0 < count(M) and entails(M, F.clauses)
@@ -71,7 +71,7 @@ fn start(F: Formula) -> Derivation:
 record Lemma(drop: list(int), clause: list(int), pivot: int, hints: list(list(int)))
 
 # Is l in c?
-define contains(c: list(int), l: int) -> bool:
+fn contains(c: list(int), l: int) -> bool:
   some := false
   for k < len(c):
     some := some or c[k] == l
@@ -79,7 +79,7 @@ define contains(c: list(int), l: int) -> bool:
 
 # The resolvents of c on its literal p, with the clauses of cs that contain -p, in their order. Clauses that contain p as well are
 # left out: they are always true. The literals of c come first, with p among them, as p is false when c is.
-define resolvents(cs: list(list(int)), c: list(int), p: int) -> list(list(int)):
+fn resolvents(cs: list(list(int)), c: list(int), p: int) -> list(list(int)):
   out := []
   for i < len(cs):
     d := cs[i]

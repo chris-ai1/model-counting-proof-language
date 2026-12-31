@@ -23,18 +23,18 @@ record Implied(F: Formula, clauses: list(list(int)))
   invariant wellFormed(F) and wellFormed(Formula(F.nvars, clauses)) and entails(F, clauses)
 
 # Is i in the set?
-define has(set: int, i: int) -> bool:
+fn has(set: int, i: int) -> bool:
   return not set & bit(i) == 0
 
 # The values that a gives to vars, and false for all others. Two assignments agree on vars if these are equal.
-define restrict(a: list(bool), vars: int) -> list(bool):
+fn restrict(a: list(bool), vars: int) -> list(bool):
   b := []
   for v < len(a):
     b := push(b, a[v] and has(vars, v))
   return b
 
 # Is the literal true, with its variable in vars?
-define fixes(l: int, vars: int, a: list(bool)) -> bool:
+fn fixes(l: int, vars: int, a: list(bool)) -> bool:
   if l < 0:
     b := has(vars, 0 - l)
   else:
@@ -42,14 +42,14 @@ define fixes(l: int, vars: int, a: list(bool)) -> bool:
   return b and litHolds(l, a)
 
 # Is the clause true because of the variables in vars alone?
-define clauseSettled(c: list(int), vars: int, a: list(bool)) -> bool:
+fn clauseSettled(c: list(int), vars: int, a: list(bool)) -> bool:
   some := false
   for i < len(c):
     some := some or fixes(c[i], vars, a)
   return some
 
 # Is each clause of F whose number is in the set 'clauses' true because of the variables in vars alone?
-define settled(F: Formula, vars: int, clauses: int, a: list(bool)) -> bool:
+fn settled(F: Formula, vars: int, clauses: int, a: list(bool)) -> bool:
   all := true
   for k < len(F.clauses):
     all := all and (not has(clauses, k) or clauseSettled(F.clauses[k], vars, a))
@@ -57,7 +57,7 @@ define settled(F: Formula, vars: int, clauses: int, a: list(bool)) -> bool:
 
 # Is there a model of F, among the assignments 'rows', that gives the values b to vars, and in which all literals of
 # assumedFalse are false?
-define extendsToModel(F: Formula, vars: int, assumedFalse: list(int), rows: list(list(bool)), b: list(bool)) -> bool:
+fn extendsToModel(F: Formula, vars: int, assumedFalse: list(int), rows: list(list(bool)), b: list(bool)) -> bool:
   some := false
   for j < len(rows):
     some := some or (holds(F.clauses, rows[j]) and not clauseHolds(assumedFalse, rows[j]) and restrict(rows[j], vars) == b)
@@ -65,7 +65,7 @@ define extendsToModel(F: Formula, vars: int, assumedFalse: list(int), rows: list
 
 # In how many ways can vars be set so that there is such a model? The lower bound for the n of a component: all of these ways
 # have to be counted.
-define extendableCount(F: Formula, vars: int, assumedFalse: list(int)) -> int:
+fn extendableCount(F: Formula, vars: int, assumedFalse: list(int)) -> int:
   rows := assignments(F.nvars)
   n := 0
   for j < len(rows):
@@ -75,7 +75,7 @@ define extendableCount(F: Formula, vars: int, assumedFalse: list(int)) -> int:
 
 # In how many ways can vars be set so that these clauses of F are true, whatever the other variables are? The upper bound for the
 # n of a component: only such ways may be counted.
-define settledCount(F: Formula, vars: int, clauses: int) -> int:
+fn settledCount(F: Formula, vars: int, clauses: int) -> int:
   rows := assignments(F.nvars)
   n := 0
   for j < len(rows):
@@ -138,7 +138,7 @@ fn learn(D: Implied, steps: list(Rup)) -> Implied:
   return Implied(D.F, cs)
 
 # For each literal l, the set of the clauses of F with it, at place nvars + l.
-define occurrences(F: Formula) -> list(int):
+fn occurrences(F: Formula) -> list(int):
   occ := array(2 * F.nvars + 1, 0)
   for i < len(F.clauses):
     c := F.clauses[i]
@@ -168,7 +168,7 @@ fn product(x: Component, y: Component) -> Component:
 
 # Unit propagation over the clauses 'hints' of D. All literals of assumedFalse start as false, those of 'start' as true.
 # The result no says what is known then: no[n + l] is true only if l is false. It need not say everything that is.
-define propagate(D: Implied, assumedFalse: list(int), start: list(int), hints: list(int)) -> list(bool):
+fn propagate(D: Implied, assumedFalse: list(int), start: list(int), hints: list(int)) -> list(bool):
   n := D.F.nvars
   no := array(2 * n + 1, false)
   for k < len(assumedFalse):
@@ -193,7 +193,7 @@ record Branch(lits: list(int), free: list(int), hints: list(int))
 
 # Did the propagation find what the branch and its component p need: are the literals of b true, and are those that p assumes to
 # be false?
-define branchHolds(no: list(bool), n: int, b: Branch, p: Component) -> bool:
+fn branchHolds(no: list(bool), n: int, b: Branch, p: Component) -> bool:
   all := true
   for k < len(b.lits):
     all := all and no[n - b.lits[k]]
@@ -201,9 +201,12 @@ define branchHolds(no: list(bool), n: int, b: Branch, p: Component) -> bool:
     all := all and no[n + p.assumedFalse[k]]
   return all
 
-# p together with the literals and the free variables of b, under the given assumption. The new variables may not be in p yet.
+# The fields that a component gets. No Component yet, as nothing has been checked: anyone can make one of these.
+record Extended(vars: int, clauseSet: int, n: int)
+
+# p together with the literals and the free variables of b. The new variables may not be in p yet.
 # The clauses with a literal of b are true now. The count is that of p, times 2 for each free variable.
-define extendBy(X: Index, p: Component, b: Branch, assumedFalse: list(int)) -> Component:
+fn extendBy(X: Index, p: Component, b: Branch) -> Extended:
   n := X.F.nvars
   vars := p.vars
   clauses := p.clauseSet
@@ -217,13 +220,14 @@ define extendBy(X: Index, p: Component, b: Branch, assumedFalse: list(int)) -> C
   for k < len(b.free):
     require 0 < b.free[k] and b.free[k] <= n and vars & bit(b.free[k]) == 0
     vars := vars | bit(b.free[k])
-  return Component(X.F, vars, assumedFalse, clauses, p.n * bit(len(b.free)))
+  return Extended(vars, clauses, p.n * bit(len(b.free)))
 
 # No decision: under the assumption, the literals of b follow, and with them the component p is what is left.
 fn imply(D: Implied, X: Index, p: Component, assumedFalse: list(int), b: Branch) -> Component:
   require D.F == X.F and p.F == X.F and inScope(D.F.nvars, assumedFalse)
   require branchHolds(propagate(D, assumedFalse, [], b.hints), D.F.nvars, b, p)
-  return extendBy(X, p, b, assumedFalse)
+  x := extendBy(X, p, b)
+  return Component(X.F, x.vars, assumedFalse, x.clauseSet, x.n)
 
 # A decision.
 #   assumedFalse  the assumption of the result
@@ -246,8 +250,8 @@ fn split(D: Implied, X: Index, p: Component, q: Component, s: Split) -> Componen
   for k < len(s.no.lits):
     b := b or s.no.lits[k] == 0 - s.decision
   require a and b
-  x := extendBy(X, p, s.yes, s.assumedFalse)
-  y := extendBy(X, q, s.no, s.assumedFalse)
+  x := extendBy(X, p, s.yes)
+  y := extendBy(X, q, s.no)
   require x.vars == y.vars
   return Component(X.F, x.vars, s.assumedFalse, x.clauseSet & y.clauseSet, x.n + y.n)
 
@@ -257,7 +261,7 @@ fn unsat(D: Implied, i: int) -> Counted:
   return Counted(D.F, 0)
 
 # Is there a literal together with its negation? Such a clause is always true.
-define tautology(c: list(int)) -> bool:
+fn tautology(c: list(int)) -> bool:
   some := false
   for i < len(c):
     for k < i:

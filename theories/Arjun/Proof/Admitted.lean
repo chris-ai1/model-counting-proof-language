@@ -84,16 +84,6 @@ theorem chain_ok : Keeps C arjun.chain arjun.chain.call := by
     cases Int.ofNat.inj e
     exact ⟨n, cs, p, fs, k * j, hc, hf, by rw [hk, hj, Int.mul_assoc], (Option.some.inj hr).symm⟩
 
-include hR in
-theorem result_ok : Keeps C arjun.result arjun.result.call := by
-  intro args v ha h
-  match args, ha with
-  | [x], ha =>
-    obtain ⟨n, cs, m, ds, k, -, -, -, rfl⟩ := (reduced_iff hR).mp ha.1
-    obtain ⟨env, h, hr⟩ := call_some h
-    cases h
-    exact cnf_ok.mpr ⟨m, ds, (Option.some.inj hr).symm⟩
-
 include hR hN in
 theorem back_ok : Keeps C arjun.back arjun.back.call := by
   intro args v ha h
@@ -113,7 +103,7 @@ theorem back_ok : Keeps C arjun.back arjun.back.call := by
 theorem admitted : arjun.lib.Admitted := by
   intro i f run hf hr hc
   match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 26 | 27 | 28 | 32 | 34 => cases hf; cases hc
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 26 | 27 | 28 | 32 | 34 | 37 => cases hf; cases hc
   | 19 => cases hf; cases hr; exact start_ok rfl
   | 20 => cases hf; cases hr; exact learn_ok rfl
   | 23 => cases hf; cases hr; exact index_ok rfl rfl
@@ -125,7 +115,6 @@ theorem admitted : arjun.lib.Admitted := by
   | 33 => cases hf; cases hr; exact whole_ok rfl rfl
   | 35 => cases hf; cases hr; exact reduce_ok rfl
   | 36 => cases hf; cases hr; exact chain_ok rfl
-  | 37 => cases hf; cases hr; exact result_ok rfl
   | 38 => cases hf; cases hr; exact back_ok rfl rfl
   | _ + 39 => cases hf
 

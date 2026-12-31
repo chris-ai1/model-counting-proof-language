@@ -5,7 +5,7 @@
 extends count
 
 # Is the clause true in all models of the premises?
-define follows(premises: Formula, clause: list(Lit)) -> bool:
+fn follows(premises: Formula, clause: list(Lit)) -> bool:
   rows := assignments(premises.nvars)
   all := true
   for j < len(rows):
@@ -17,7 +17,7 @@ record Follows(premises: Formula, clause: list(Lit))
   invariant follows(premises, clause)
 
 # Has the clause only variables 0 .. n-1?
-define inScope(n: int, clause: list(Lit)) -> bool:
+fn inScope(n: int, clause: list(Lit)) -> bool:
   all := true
   for k < len(clause):
     all := all and 0 <= clause[k].var and clause[k].var < n

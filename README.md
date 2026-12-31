@@ -22,17 +22,17 @@ Run `check` in this directory.
 
 | Part | Where | Who relies on it |
 |---|---|---|
-| Library: definitions, records with invariants, functions, as text | `theories/*/*.lib` | the evaluator |
-| Proof: every function keeps the invariants | `theories/*/Theorem.lean` and `Proof/` | nobody, Lean checks it; any other proof of `Admitted` will do |
+| Library: records with invariants, functions, as text | `theories/*/*.lib` | the evaluator |
+| Proof: every function that returns a type with an invariant keeps it | `theories/*/Theorem.lean` and `Proof/` | nobody, Lean checks it; any other proof of `Admitted` will do |
 | Certificate: names a library, then commands | `examples/*.cert` | nobody, it can only be refused |
 
 ## Libraries
 
-- `count.lib` defines what a count is (`define count`), and `Counted`: a formula and a number, with the
+- `count.lib` defines what a count is (`fn count`), and `Counted`: a formula and a number, with the
   `invariant n == count(formula)`. `empty`, `free`, `forced`, `merge` and `permute` make new ones without counting.
 - `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
-- `cnf.lib` is the base of the next three: what a CNF in DIMACS literals, its models and its count are. It has no functions for certificates.
+- `cnf.lib` is the base of the next three: what a CNF in DIMACS literals, its models and its count are. It has no answer, so certificates cannot name it.
 - `components.lib` counts components of the search over one fixed formula, without building new ones. `tools/from_ganak.py` makes
   certificates for it from the files that `ganak --compile --certify` writes.
 - `arjun.lib` is for Arjun's simplification before the search. It extends `components.lib`, whose proofs are used again as they are.
@@ -41,8 +41,9 @@ Run `check` in this directory.
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
 
-`define` is for the meaning: certificates cannot call it. The evaluator never looks at an invariant. The Lean
-proof shows, for each `fn`: if the invariants hold for the arguments, they hold for the result. A certificate can write data
+A certificate can call any function. If the function returns a type with an invariant, such as `Counted`, the Lean proof shows: if the
+invariants hold for the arguments, they hold for the result. All others are helpers, or say what something means, such as `count`, and
+need no proof: the checker only looks if the result has the form of its type. It never looks at an invariant. A certificate can write data
 down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
     cnf ── components ── arjun

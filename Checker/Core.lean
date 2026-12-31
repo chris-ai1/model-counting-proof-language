@@ -30,9 +30,10 @@ def step (lib : Library) (C : Calls) (t : Table) : Cmd → Option Table
   | .literal ty v => if ty.check v then some (t.push (some (ty, v))) else none
   | .call i is => match lib.fns[i]?, C[i]? with
     | some f, some run => match fetchArgs t f.params is with
-      | some vs => match f.callable, run vs with
-        | true, some v => some (t.push (some (f.result, v)))
-        | _, _ => none
+      | some vs => match run vs with
+        -- A type with an invariant needs no check: the proof of the library is about that.
+        | some v => if f.result.plain → f.result.check v then some (t.push (some (f.result, v))) else none
+        | none => none
       | none => none
     | _, _ => none
   | .delete i => match fetch t i with
@@ -64,12 +65,13 @@ def Promised (C : Calls) : List Ty → List Value → Prop
   | t :: ts, v :: vs => t.Ok C v ∧ Promised C ts vs
   | _, _ => False
 
-/-- If the invariants hold for the arguments, they hold for the result. -/
+/-- If the invariants hold for the arguments, they hold for the result, which has the form of its type. -/
 def Keeps (C : Calls) (f : Fn) (run : List Value → Option Value) : Prop :=
   ∀ args v, Promised C f.params args → run args = some v → f.result.Ok C v
 
+/-- Only functions that return a type with an invariant need a proof. For the others, `step` checks the form of the result. -/
 def Library.Admitted (lib : Library) : Prop :=
-  ∀ (i : Nat) f run, lib.fns[i]? = some f → lib.calls[i]? = some run → f.callable = true → Keeps lib.calls f run
+  ∀ (i : Nat) f run, lib.fns[i]? = some f → lib.calls[i]? = some run → f.result.plain = false → Keeps lib.calls f run
 
 /-! Why that is enough -/
 
@@ -112,9 +114,13 @@ theorem step_ok {lib : Library} (hl : lib.Admitted) {t t' : Table} (ht : t.Ok li
     split at h <;> try contradiction
     rename_i vs hv
     split at h <;> try contradiction
-    rename_i v hp hc
+    rename_i v hc
+    split at h <;> try contradiction
+    rename_i hp
     cases h
-    exact push_ok ht (hl _ f run hf hr hp vs v (fetchArgs_ok ht hv) hc)
+    cases hq : f.result.plain with
+    | true => exact push_ok ht (Ty.check_ok (hp hq))
+    | false => exact push_ok ht (hl _ f run hf hr hq vs v (fetchArgs_ok ht hv) hc)
   · split at h <;> try contradiction
     cases h
     intro i k v hi

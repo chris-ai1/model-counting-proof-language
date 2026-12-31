@@ -249,6 +249,13 @@ def Ty.check : Ty → Value → Bool
   | .cons t rest, .list ⟨x :: xs⟩ => t.check x && rest.check (.list ⟨xs⟩)
   | _, _ => false
 
+/-- No invariant anywhere inside: `check` can tell if data has this type. -/
+def Ty.plain : Ty → Bool
+  | .list t => t.plain
+  | .record _ fields inv => inv.isNone && fields.plain
+  | .cons t rest => t.plain && rest.plain
+  | _ => true
+
 /-- What is promised about data of a type: it has that form, and all invariants in it hold. -/
 def Ty.Ok (C : Calls) : Ty → Value → Prop
   | .int, v => ∃ i, v = .int i
@@ -272,8 +279,6 @@ theorem Ty.check_ok {C : Calls} : ∀ {t : Ty} {v : Value}, t.check v = true →
 /-- It takes and gives data of certain types, and may refuse. -/
 structure Fn where
   name : String
-  /-- Can certificates call it? Otherwise it is a definition or an invariant, for the meaning only. -/
-  callable : Bool
   params : List Ty
   result : Ty
   /-- How many variables it has besides the parameters. -/

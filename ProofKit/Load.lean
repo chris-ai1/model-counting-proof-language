@@ -57,7 +57,7 @@ def Ty.quote (k : List (Ty × Name)) (t : Ty) : Lean.Expr :=
 
 def Fn.quote (k : List (Ty × Name)) (f : Fn) : Lean.Expr :=
   mkAppN (mkConst ``Fn.mk)
-    #[toExpr f.name, toExpr f.callable, quoteList ``Ty (f.params.map (Ty.quote k)), f.result.quote k, toExpr f.locals,
+    #[toExpr f.name, quoteList ``Ty (f.params.map (Ty.quote k)), f.result.quote k, toExpr f.locals,
       f.body.quote, f.ret.quote]
 
 open Elab Command in

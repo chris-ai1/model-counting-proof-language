@@ -366,12 +366,10 @@ partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m 
         if let l :: rest' := rest then
           if l.indent > 0 then
             let e ← lift (onLine l do expect "invariant"; condition d.names fs)
-            let f : Fn := ⟨name ++ ".invariant", false, fs.map (·.2), .bool, 0, .skip, e⟩
+            let f : Fn := ⟨name ++ ".invariant", fs.map (·.2), .bool, 0, .skip, e⟩
             return ← add (some d.names.fns.length) (d.names.fns ++ [f]) rest'
         add none d.names.fns rest
-      | kind :: _ =>
-        if kind ≠ "fn" && kind ≠ "define" then
-          throw s!"line {l.number}: expected 'extends', 'record', 'define', 'fn' or 'answer', found '{kind}'"
+      | "fn" :: _ =>
         let (name, ps, result) ← lift (onLine l do
           discard next
           let name ← word
@@ -385,8 +383,9 @@ partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m 
         new name
         let (body, ret, vars, rest) ← lift (block d.names result 0 ps rest)
         let some ret := ret | throw s!"line {l.number}: '{name}' has no 'return'"
-        let f : Fn := ⟨name, kind = "fn", ps.map (·.2), result, vars.length - ps.length, body, ret⟩
+        let f : Fn := ⟨name, ps.map (·.2), result, vars.length - ps.length, body, ret⟩
         go { d with names := { d.names with fns := d.names.fns ++ [f] } } rest
+      | x :: _ => throw s!"line {l.number}: expected 'extends', 'record', 'fn' or 'answer', found '{x}'"
       | [] => go d rest
   go {} (← lift (lines text))
 where

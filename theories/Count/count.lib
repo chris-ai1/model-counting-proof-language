@@ -13,8 +13,8 @@ record Lit(var: int, positive: bool)                    # variables are 0, 1, ..
 record Formula(nvars: int, clauses: list(list(Lit)))     # over the variables 0 .. nvars-1
 
 # All 2^n assignments to n variables, each once. Place v has the value of variable v.
-# This and the next three say what a count is. Certificates cannot call a 'define', so it need not be fast.
-define assignments(n: int) -> list(list(bool)):
+# This and the next three say what a count is. Only the invariant uses them, which a checker never evaluates, so they need not be fast.
+fn assignments(n: int) -> list(list(bool)):
   require 0 <= n
   rows := [[]]
   for i < n:
@@ -25,21 +25,21 @@ define assignments(n: int) -> list(list(bool)):
   return rows
 
 # Is one of the literals true? Refuses if one is on a variable that a does not have.
-define clauseHolds(c: list(Lit), a: list(bool)) -> bool:
+fn clauseHolds(c: list(Lit), a: list(bool)) -> bool:
   some := false
   for k < len(c):
     some := some or a[c[k].var] == c[k].positive
   return some
 
 # Are all clauses true under a?
-define holds(clauses: list(list(Lit)), a: list(bool)) -> bool:
+fn holds(clauses: list(list(Lit)), a: list(bool)) -> bool:
   all := true
   for k < len(clauses):
     all := all and clauseHolds(clauses[k], a)
   return all
 
 # The number of models of F.
-define count(F: Formula) -> int:
+fn count(F: Formula) -> int:
   rows := assignments(F.nvars)
   n := 0
   for j < len(rows):

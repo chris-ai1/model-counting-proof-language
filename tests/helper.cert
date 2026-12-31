@@ -1,0 +1,9 @@
+library components
+0 := literal Formula [2,[[1,2]]]
+1 := count 0
+2 := start 0
+3 := index 2
+4 := empty 2
+5 := literal Branch [[1],[2],[]]
+6 := extendBy 3 4 5
+7 := whole 6

@@ -1,8 +1,8 @@
 # What a CNF is, what its models are, and how many it has. The base of components, arjun and sat.
 #
-# There is no fn and no answer here, so no certificate can use this library directly. All of it is meaning: the invariants of the
-# other libraries are written with these definitions. They try all assignments, which takes 2^n steps. That does not matter, as a
-# checker never evaluates an invariant.
+# There is no answer here, so no certificate can name this library. All of it is meaning: the invariants of the other libraries are
+# written with these functions. They try all assignments, which takes 2^n steps. That does not matter, as a checker never evaluates
+# an invariant, and a certificate has no reason to call them.
 #
 # Literals are as in DIMACS: v for variable v, -v for its negation, and the variables are 1, 2, ..
 # An assignment is a list a of truth values, where a[v] is the value of variable v. a[0] is not used, and is false.
@@ -12,7 +12,7 @@
 record Formula(nvars: int, clauses: list(list(int)))     # over the variables 1 .. nvars
 
 # All 2^n assignments to the variables 1 .. n, each once.
-define assignments(n: int) -> list(list(bool)):
+fn assignments(n: int) -> list(list(bool)):
   require 0 <= n
   rows := [[false]]
   for i < n:
@@ -23,21 +23,21 @@ define assignments(n: int) -> list(list(bool)):
   return rows
 
 # Has c only literals of the variables 1 .. n? 0 is no literal.
-define inScope(n: int, c: list(int)) -> bool:
+fn inScope(n: int, c: list(int)) -> bool:
   all := true
   for k < len(c):
     all := all and (not c[k] == 0 and 0 - n <= c[k] and c[k] <= n)
   return all
 
 # Has F only literals of its own variables? The functions that take a formula from outside check this.
-define wellFormed(F: Formula) -> bool:
+fn wellFormed(F: Formula) -> bool:
   all := 0 <= F.nvars
   for k < len(F.clauses):
     all := all and inScope(F.nvars, F.clauses[k])
   return all
 
 # Is the literal l true under a? Refuses if a has no value for its variable.
-define litHolds(l: int, a: list(bool)) -> bool:
+fn litHolds(l: int, a: list(bool)) -> bool:
   if l < 0:
     b := not a[0 - l]
   else:
@@ -45,21 +45,21 @@ define litHolds(l: int, a: list(bool)) -> bool:
   return b
 
 # Is one of the literals of c true under a?
-define clauseHolds(c: list(int), a: list(bool)) -> bool:
+fn clauseHolds(c: list(int), a: list(bool)) -> bool:
   some := false
   for k < len(c):
     some := some or litHolds(c[k], a)
   return some
 
 # Are all clauses true under a? If so, a is a model of them.
-define holds(clauses: list(list(int)), a: list(bool)) -> bool:
+fn holds(clauses: list(list(int)), a: list(bool)) -> bool:
   all := true
   for k < len(clauses):
     all := all and clauseHolds(clauses[k], a)
   return all
 
 # The number of models of F, among the assignments to 1 .. nvars. This is what a count certificate is about.
-define count(F: Formula) -> int:
+fn count(F: Formula) -> int:
   rows := assignments(F.nvars)
   n := 0
   for j < len(rows):
@@ -68,7 +68,7 @@ define count(F: Formula) -> int:
   return n
 
 # Is each model of F also a model of these clauses? They are over the variables of F.
-define entails(F: Formula, clauses: list(list(int))) -> bool:
+fn entails(F: Formula, clauses: list(list(int))) -> bool:
   rows := assignments(F.nvars)
   all := true
   for j < len(rows):

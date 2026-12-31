@@ -28,6 +28,9 @@ t "REJECTED the last entry is not an answer for this input" check examples/five.
 t "REJECTED 6 := permute .. is refused" check tests/refused.cert tests/broken.input
 t "REJECTED 4 := reduce .. is refused" check tests/hole.cert tests/hole.input
 t "REJECTED 4 := reduce .. is refused" check-arjun tests/hole.cert tests/hole.input
+# Certificates can call all functions, but what a helper returns is no Component, whatever it says.
+both 3 components tests/meaning.cert tests/helper.input
+t "REJECTED 7 := whole .. is refused" check-components tests/helper.cert tests/helper.input
 # A library with a mistake: no proof, so no PROVEN.
 t "ACCEPTED 3" check --libraries tests tests/broken.cert tests/broken.input
 t "REJECTED this checker is for another library, not 'broken'" check-count tests/broken.cert tests/broken.input

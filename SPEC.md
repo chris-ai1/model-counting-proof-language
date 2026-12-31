@@ -10,8 +10,8 @@ The exact version of what follows is the code: `Checker/Lang.lean` (language), `
 
 | Part | Contains | Trusted? |
 |---|---|---|
-| Library | records, invariants, definitions, functions | no, if it is proven what the answer means (section 5) |
-| Lean proof | every callable function keeps the invariants | no, Lean checks it |
+| Library | records, invariants, functions | no, if it is proven what the answer means (section 5) |
+| Lean proof | every function that returns a type with an invariant keeps it | no, Lean checks it |
 | Certificate | commands that use one library | no |
 | Input | the formula, as data | yes, it is the question |
 
@@ -67,7 +67,6 @@ Indentation gives the blocks. `#` starts a comment. Names have to be defined bef
     library   ::= [extends NAME] item*
     item      ::= record NAME(field: type, ...)
                     [invariant expr]                  # indented, on the next line
-                | define NAME(x: type, ...) -> type: block
                 | fn NAME(x: type, ...) -> type: block
                 | answer NAME
     type      ::= int | bool | list(type) | RECORD
@@ -75,7 +74,7 @@ Indentation gives the blocks. `#` starts a comment. Names have to be defined bef
                 | if expr: block [else: block] | for i < expr: block
     path      ::= ([expr] | .field)*
 
-- Certificates can call an `fn`. They cannot call a `define`, which only gives meaning.
+- Certificates can call every function. Those that say what something means, such as `count`, are only there for invariants and may be slow.
 - An invariant is an expression over the fields. The evaluator never runs it.
 - `answer` names a record of two fields, the input and the answer. A library that extends another one takes it over. A base for others needs none.
 - `return` appears once, as the last line of a function.
@@ -108,7 +107,8 @@ Only the parser knows these:
 
 - Addresses are 0, 1, 2, ... in this order, and are never used again.
 - `literal`: the value must have the form of the type. A record with an invariant is refused.
-- Call: it must be an `fn`, and the type of each argument must be exactly that of the parameter.
+- Call: the type of each argument must be exactly that of the parameter. If the type of the result has no invariant inside, the result must
+  have the form of that type, as for `literal`.
 - `delete`: the entry must still exist.
 - Each command is one line. A checker reads one line at a time, so long data is best cut into several entries.
 - At the end of the file, the last entry must be there, and have the type of the answer. Its first field must equal the input. Its
@@ -118,7 +118,7 @@ The input is a file with one value.
 
 ## 5. What has to be proven
 
-For every `fn` of a library (`Library.Admitted`):
+For every function of a library that returns a type with an invariant, also inside a list or a field (`Library.Admitted`):
 
 > If all arguments are valid and the function returns a value, that value is valid.
 
@@ -189,7 +189,7 @@ The input is `[2, [[[1, true], [0, true]]]]`.
 ## 10. The libraries `cnf` and `components`
 
 `cnf` is the base of `components`, `arjun` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
-`entails(F, clauses)`, and has no `fn` and no `answer`. So no certificate can name it.
+`entails(F, clauses)`, and has no `answer`. So no certificate can name it.
 
 `count` builds formulas, so each step costs as much as the whole formula. `components` keeps the formula `F` fixed, and makes statements
 about components of the search. A literal is `v` or `-v` for the variables 1, 2, .., and sets of variables or clauses are integers
