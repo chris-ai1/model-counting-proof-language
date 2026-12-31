@@ -42,14 +42,18 @@ fn choose(c: bool, yes: Num, no: Num) -> Num:
 # of v and that of -v.
 record WProblem(formula: Formula, show: list(int), weights: list(list(Num)))
 
-# Is there a pair of weights for each of the n variables, with denominators above 0?
+# Is it a pair of numbers with denominators above 0?
+fn okPair(p: list(Num)) -> bool:
+  all := len(p) == 2
+  for k < len(p):
+    all := all and 0 < p[k].den
+  return all
+
+# Is there such a pair of weights for each of the n variables?
 fn okWeights(n: int, weights: list(list(Num))) -> bool:
   all := len(weights) == n
   for i < len(weights):
-    all := all and len(weights[i]) == 2
-  for i < len(weights):
-    for k < len(weights[i]):
-      all := all and 0 < weights[i][k].den
+    all := all and okPair(weights[i])
   return all
 
 # The weight that the assignment a gives to variable i + 1: that of the literal that is true. 1 if the variable is not in the set.
