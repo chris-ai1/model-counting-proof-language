@@ -7,6 +7,17 @@ namespace Cert
 def IsCount (write : Formula → Value) (input answer : Value) : Prop :=
   ∃ F : Formula, F.InScope ∧ input = write F ∧ answer = .int F.count
 
+/-- `input` is a CNF `F` with a list `S` of its variables, and `answer` is the number of ways to set those in `S` that are part of a
+model. -/
+def IsProjectedCount (input answer : Value) : Prop :=
+  ∃ (F : Formula) (S : List Nat), F.InScope ∧ (∀ v ∈ S, v < F.size) ∧ input = F.problem S ∧ answer = .int (F.projected S)
+
+/-- `input` is a CNF `F` with a list `S` of its variables, and `answer` is another one, `G` with `T`, and a number `k`. The first has
+`2 ^ k` times as many ways to set the variables in the list as the second. -/
+def IsReduction (input answer : Value) : Prop :=
+  ∃ (F : Formula) (S : List Nat) (G : Formula) (T : List Nat) (k : Nat), F.InScope ∧ (∀ v ∈ S, v < F.size) ∧ G.InScope ∧
+    (∀ v ∈ T, v < G.size) ∧ input = F.problem S ∧ answer = .list #[G.problem T, .int k] ∧ F.projected S = 2 ^ k * G.projected T
+
 /-- `[true, [..]]`: `F` has a model, and all assignments that make these literals true are models; there is one.
 `[false, []]`: `F` has no model. -/
 def IsDecided (write : Formula → Value) (input answer : Value) : Prop :=
@@ -20,6 +31,8 @@ def Certifies (lib : Library) (claim : (input answer : Value) → Prop) : Prop :
   ∀ {cmds input answer}, check lib cmds input = some answer → claim input answer
 
 def CountsModels (lib : Library) (write : Formula → Value) : Prop := Certifies lib (IsCount write)
+def CountsProjected (lib : Library) : Prop := Certifies lib IsProjectedCount
+def Simplifies (lib : Library) : Prop := Certifies lib IsReduction
 def DecidesModels (lib : Library) (write : Formula → Value) : Prop := Certifies lib (IsDecided write)
 
 /-- A library with its proof -/

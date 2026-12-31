@@ -1,0 +1,8 @@
+library arjun
+# x1 and x2 can be flipped together, but both are shown: that is no factor of 2 for each of them, and not two groups either.
+0 := literal Problem [[2,[[1,-2],[-1,2]]],[1,2]]
+1 := formula 0
+2 := start 1
+3 := literal list(int) [0,1,1]
+4 := literal list(int) [1,1,0,0]
+5 := flips 2 0 3 4

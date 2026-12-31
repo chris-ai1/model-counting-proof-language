@@ -1,125 +1,103 @@
 # Plan: every run of Arjun and Ganak is certified
 
-Status: a proposal. Nothing of this is implemented. Costs marked (guess) have not been measured.
+Corrected on 2026-12-31. The first version said that the solvers log nothing useful. That was wrong: upstream already writes proofs, see below. So the plan now
+starts from these, and the solvers need few new logs.
 
 ## Goal
 
-1. Every run writes a log. An untrusted program, the *elaborator*, turns it into a certificate. The checker says `PROVEN`.
-2. A step that cannot be certified is not used. There is no silent way around this: without `PROVEN` a run is an error, and its log is kept.
-3. Checking takes about as long as solving. Target: at most 3 times, for the median formula.
-4. No solves are lost. Logging costs at most 15 % of the time.
+1. One run gives **one certificate** in our language, for all components: CryptoMiniSat, Arjun and Ganak. A generic checker, which knows
+   nothing about counting, says `PROVEN` for the count of the CNF.
+2. A step that cannot be certified is not used, or the run is an error. There is no silent way around this.
+3. Checking takes about as long as solving, at most 3 times for the median formula. No solves are lost.
 
-ApproxMC and floating-point weights cannot be certified. ApproxMC is already off by default. Weights are computed as exact rationals, and only
-rounded for printing.
+## What upstream has
+
+| Component | Option | What it writes |
+|---|---|---|
+| Ganak | `--compile C --certify P` | a circuit C, and LRAT-like steps P that show that C has all models. With projection |
+| Ganak | `--arjun 0 --certify P` | a proof of the count, only from the direct counters (`spec-count-proof.md`) |
+| Arjun | `--certify P` (Ganak: `P.arjun`) | input ⇒ output, definitions, output ⇒ input, changes of the projection (`spec-certify.md`) |
+| CryptoMiniSat | used by Arjun | why it deleted or added clauses. Arjun turns this into steps of its own proof |
+
+Each has its own checker, written for its format and proven in Lean, in Ganak's repository. Ours is one small checker for all, where a new kind of
+step is a library function with a proof, and no change to the checker. The upstream proofs are only input: a mistake there, or in a converter,
+cannot make a wrong count pass.
 
 ## Shape
 
-    Ganak, Arjun, CryptoMiniSat  --raw log-->  elaborator  --certificate-->  check-LIBRARY
+    CryptoMiniSat ─ steps ─> Arjun ─ P.arjun ─┐
+                                    Ganak ─ C, P ─┴─> bdnnf to-cert ─ one certificate ─> check-arjun: PROVEN n
 
-- The solvers only log what they did: numbers, no reasoning. This is cheap, and a mistake there cannot make a wrong count pass.
-- The elaborator looks ahead and cleans up: it numbers the clauses, drops unused ones, restores the order of the stack, keeps only the
-  cache entries that are hit, and proves what has no hints with CaDiCaL. It replaces the Python converters.
+    P := the input           Arjun's part:    r := P has 2^k times the count of Q
+                             Ganak's part:    c := the count of Q
+                             last line:       back r c, the count of P
 
-## Final statement
+`arjun.lib` extends `components.lib`, so both parts are in one certificate, and use the same entry `Q`. No step is trusted to
+connect them.
 
-For the DIMACS file as it was read, with sampling set S and weights w: the answer is the sum, over all assignments of S that can be extended to
-a model, of the product of the weights. Counting without weights and without projection are special cases.
-The DIMACS parser becomes part of what is trusted, so it is small, written in Lean, and fuzzed against Ganak's.
+## Done
 
-## Theories
-
-### `problem`: only the meaning
-
-`Problem(F, S, T, weights)`: S is the sampling set, T adds the variables that S determines (Arjun's optional set).
-
-### `prep`: replaces `arjun`
-
-One function runs over a list of steps, on one clause array. Each step keeps the count, or changes it by a known factor.
-
-| step | what is checked | used for |
-|---|---|---|
-| derive, drop | the clause follows from the others by unit propagation, with hints | probing, vivification, sparsifying, subsumption, backbone, XOR |
-| eliminate x | x is not in T, all resolvents are there | BVE |
-| introduce x | the reverse | SBVA |
-| shrink, extend | x is determined by S: hints over F and a second, implicit copy | Arjun's minimisation and extension |
-| transfer x y | x = y or x = not y | equivalences, weights |
-| free x | x is in no clause | factor |
-| autarky | each clause that is touched becomes true; no variable of T | autarky |
-| rename | a permutation | renumbering |
-
-### `search`: replaces `components` for Ganak
-
-Today there is one command per node of the search tree, each with its own sets of variables and clauses. That is what makes it slow.
-Instead, the checker replays the search on **one state** of flat arrays: values of the literals, number of true literals for each clause, a
-stack. A certificate is a few big blocks of integers, and one function runs over each.
-
-| step | cost |
+| | Where |
 |---|---|
-| decide, propagate (the clause is named, nothing is searched) | occurrences of the literal |
-| lemma with hints, delete | length of the hints |
-| component: no open clause leaves these variables | occurrences of its variables |
-| free variable, witness for a part without sampling variables | occurrences |
-| end of a branch (add) or of a component (multiply) | number of literals undone |
-| save, hit | size of the component |
-| cube of a restart | length of the cube |
+| Search with projection, also deciding variables that the shown ones determine | `components.lib`, proven |
+| Arjun's proof, all kinds of lines, with changes of the projection and free variables | `arjun.lib`, proven |
+| Arjun alone: the answer is the simpler problem | `simplify.lib`, proven |
+| Converters | `tools/from_ganak.py`, `tools/from_arjun.py` |
+| The same in the solvers' repositories | pull requests: `bdnnf to-cert` in Ganak, `scripts/certify_to_generic.py` in Arjun |
 
-So no step costs more than the same step costs the solver. There are no big sets, no arrays per split, and no copying except once per block.
-The language needs no change for this.
+CryptoMiniSat needs no change: all that Arjun takes from it is in Arjun's proof.
 
-**The cache is the hard point.** Lemmas can remove solutions of a component that fail only because of the rest of the formula. Such a count
-must not be reused elsewhere. (Ganak knows this problem: `remove_cache_pollutions_of`.) Rule: to save a count, the certificate shows an
-assignment that makes the rest true. Then the count is exact, and may be used wherever the same open clauses appear. As the clauses are
-compared, not their hash, a hash collision is refused.
+Random 3-CNFs, times in seconds on one core:
 
-## Every feature
+| Variables, clauses | `ganak --compile --certify` | `bdnnf to-cert` | our `check` | upstream's `certify` | certificate |
+|---|---|---|---|---|---|
+| 70, 210 | 1.1 | 0.6 | 2.1 | 0.8 | 12 MB |
+| 110, 374 | 18.8 | 28.3 | 104.7 | 53.0 | 609 MB |
 
-| feature | how |
+## What is missing
+
+| | Needs |
 |---|---|
-| CryptoMiniSat simplification, SBVA, autarky, Arjun's minimisation and extension | `prep` |
-| oracle (vivify, sparsify), cadiback, Gauss-Jordan | proven again by the elaborator with CaDiCaL first; own hints later |
-| search, learnt clauses, vivification, cache, both kinds of restart | `search` |
-| SAT calls for variables outside of S; `count_using_cms` | witness, or lemmas down to the empty clause |
-| dynamic blocked clauses (BCE) | one more step in `search`; off until it is proven |
-| table counters (`try_sweep`), BuDDy | replayed as splits and cache hits. If that is too big: a library function that does the table count itself |
-| threads | a sum over the cubes, one certificate each, checked in parallel |
-| whole-formula counters: grouped, selectors, colouring, placement | off until each has its own library. On by default today, so this can lose solves |
-| cover-drop (off by default) | stays off |
+| Runs that only count, with cache, restarts, vivification, blocked clauses: `--certify` needs `--compile`, which switches these off | logs in Ganak's search, and the library `search` below |
+| SBVA, cover-drop: not covered by `--certify` | SBVA: new variables, `define` may already be enough. Cover-drop stays off |
+| Weights | upstream can already do it for circuits. For us: a weighted count in `cnf.lib`, and new proofs of the bounds |
+| Proofs of the direct counters (`spec-count-proof.md`) | a library for each family of rules, by the number of solves it brings |
+| DIMACS as input | a small parser in Lean, which is trusted |
+| Speed on big formulas: sets of clauses have one bit for each clause of the formula, for each node | `search` |
 
-## What to know about the code
+### `search`: for large runs
 
-- CryptoMiniSat already logs proofs with hints (`frat.h`), but switching this on **changes the run**: no renumbering, no backbone, no
-  occurrence-based literal removal, no redundant input clauses, and the oracle refuses to run. So we need a log that is separate from
-  `frat->enabled()`, and these places have to be done one by one.
-- That log is about satisfiability only. It does not say which variable was eliminated by which clauses, or why a clause may go.
-- Ganak has a good place for the events of the search: the hooks of `Compiler` (`compiler.hpp`). New: the reason of each propagation, the
-  antecedents in conflict analysis and vivification, and numbers for clauses, level-0 units and cache entries.
-- `--compile` is not a base: it switches off restarts, vivification, BCE and hashing.
+Today there is one command per node, each with its own sets. Instead, the checker replays the search on **one state** of flat arrays: values
+of literals, number of true literals for each clause, a stack. A certificate is a few big blocks of integers, and one function runs over
+each. No step costs more than the same step costs the solver. The language needs no change for this.
+
+The cache is the hard point. Lemmas can remove solutions of a component that fail only because of the rest of the formula, so its count must not be
+reused elsewhere. Either as in the compiled runs: a cached component has a lemma with exactly the literals it assumes. Or the
+certificate gives an assignment that makes the rest true, so that the count is exact.
 
 ## Phases
 
-Each has a result of its own. Always tested: random small formulas against brute force, and damaged certificates, which must be refused.
+Each has a result of its own. Always tested on random small formulas against brute force, and with damaged certificates, which must not give
+another count.
 
-| | content | done when |
+| | Content | Done when |
 |---|---|---|
-| 0 | Three experiments: speed of the `search` replay on a big trace; size of the assignments for the cache; cost of logging each propagation | the numbers support this plan, or it changes |
-| 1 | `search` without weights and projection, proven. Log and elaborator. Ganak with `--arjun 0`, no BCE, no table counters | all solved runs of this configuration are `PROVEN`; check time is known |
-| 2 | DIMACS as input, final statement, projection, weights (integers, rationals), restarts | the same, for all four kinds of counting |
-| 3 | `prep`, and the logs of Arjun and CryptoMiniSat | default pipeline, without the features of phase 4: at least 95 % `PROVEN`, and a reason for each other run |
-| 4 | BCE, table counters, BuDDy, threads, hints from the oracle and cadiback | default flags, except whole-formula counters |
-| 5 | Libraries compiled to Lean code (2 to 5 times faster in a prototype), binary format, log always on | check at most 3 times the solve time; no solves lost in 1 h and 3 h |
-| 6 | Libraries for the whole-formula counters, by number of solves they bring | 100 % of the solved runs |
+| 1 | This page's "Done": compiled runs with Arjun, one certificate | pull requests are merged |
+| 2 | DIMACS as input; measure check time against upstream's checker on large circuits; `search` if it is needed for these | check time at most that of the solver on the median |
+| 3 | Runs that only count: log cache hits, restarts and lemmas in Ganak | all solved runs without direct counters are `PROVEN` |
+| 4 | Weights, SBVA | default flags for all four kinds of counting |
+| 5 | Direct counters | all solved runs |
+| 6 | Libraries compiled to Lean code (2 to 5 times faster in a prototype), a binary format | check at most 3 times the solve time |
 
 ## Risks
 
-1. Checking the search may be too slow before phase 5. (Guess: 3 to 20 times the solve time interpreted, 1 to 5 times compiled.) If the experiment is worse,
-   compilation moves to phase 1.
-2. The assignments for the cache may be large. The alternative is to drop entries like Ganak does; nothing extra to log, but a much harder proof.
-3. Proving the oracle's steps again may take longer than the oracle. Then its hints move to phase 3.
-4. Logs may be 1 to 10 GB per hour (guess).
+1. Large circuits. Measured on random 3-CNFs: checking takes about 2 to 5 times as long as solving, and at most 3 times as long as upstream's own checker (table
+   above). So compiled libraries (phase 6) may be needed for the target.
+2. Logs of runs that only count can be 1 to 10 GB per hour (guess).
+3. Two formats have to be kept in step with the converter. The pull requests put the converters and their tests next to the code that writes the
+   proofs.
 
 ## To decide
 
-1. Does time for elaborating and checking count within the 1 h and 3 h?
-2. May we patch CryptoMiniSat and cadiback, or only Arjun and Ganak? The plan needs the first for phase 3.
-3. Whole-formula counters: off until phase 6 (as planned), or allowed and marked `UNCERTIFIED` until then?
-4. Which weights after integers and rationals: complex, polynomials, prime fields?
+1. Does time for converting and checking count within the 1 h and 3 h?
+2. Direct counters: off until phase 5, or allowed and marked `UNCERTIFIED`?

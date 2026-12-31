@@ -73,17 +73,17 @@ theorem propagate_some {n : Nat} {cs ds : List (List Int)} {outer start hints : 
 
 /-! `branchHolds` -/
 
-theorem branchHolds_some {a : Array Value} {n m : Int} {cs lits free hints V outer K k}
-    (h : components.branchHolds.call [.list a, .int n, branchValue lits free hints, componentValue m cs V outer K k] = some (.bool true)) :
+theorem branchHolds_some {a : Array Value} {n m : Int} {cs lits chosen free hints S O V outer K k}
+    (h : components.branchHolds.call [.list a, .int n, branchValue lits chosen free hints, componentValue m cs S O V outer K k] = some (.bool true)) :
     (∀ l ∈ lits, Value.get a (n - l) = some (.bool true)) ∧ ∀ l ∈ outer, Value.get a (n + l) = some (.bool true) := by
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨e2, h2, h3⟩ := seq_some h
   cases h1
   obtain ⟨v, w, rfl, hl⟩ := all_some (n := lits.length) (s := 4) (i := 5)
-    (E := fun v w => [.list a, .int n, branchValue lits free hints, componentValue m cs V outer K k, v, w]) places h2 (by ev [branchValue])
+    (E := fun v w => [.list a, .int n, branchValue lits chosen free hints, componentValue m cs S O V outer K k, v, w]) places h2 (by ev [branchValue])
   obtain ⟨v', w', rfl, ho⟩ := all_some (n := outer.length) (s := 4) (i := 5)
-    (E := fun v w => [.list a, .int n, branchValue lits free hints, componentValue m cs V outer K k, v, w]) places h3 (by ev [componentValue])
+    (E := fun v w => [.list a, .int n, branchValue lits chosen free hints, componentValue m cs S O V outer K k, v, w]) places h3 (by ev [componentValue])
   cases hr
   obtain ⟨rfl, ho'⟩ := ho rfl
   obtain ⟨-, hl'⟩ := hl rfl

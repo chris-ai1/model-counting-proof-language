@@ -28,9 +28,9 @@ theorem get_fill {n : Nat} {x v : Value} {j} (h : Value.get (Array.replicate n x
     · cases h; exact ⟨rfl, by omega, by omega⟩
     · cases h
 
-/-- The loop that looks for the one literal of `d` that is not known to be false. `t` tests one. -/
+/-- The loop that looks for the one literal of `d` that is not known to be false, which may be there more than once. `t` tests one. -/
 theorem unit_loop {u i : Nat} {bound t item env'} {E : Value → Value → Env} (p : Places E u i) {d : List Int} {P : Int → Prop} {w}
-    (h : (Stmt.loop i bound (.ite (.op1 .not t) (.seq (.require (.op2 .eq (.var u) (.const (.int 0)))) (.set u noPath item))
+    (h : (Stmt.loop i bound (.ite (.op1 .not t) (.seq (.require (.op2 .or (.op2 .eq (.var u) (.const (.int 0))) (.op2 .eq (.var u) item))) (.set u noPath item))
       .skip)).exec C (E (.int 0) w) = some env')
     (hb : bound.eval C (E (.int 0) w) = some (.int d.length))
     (hi : ∀ a k (h : k < d.length), item.eval C (E a (.int k)) = some (.int d[k]))
@@ -45,18 +45,27 @@ theorem unit_loop {u i : Nat} {bound t item env'} {E : Value → Value → Env} 
       rcases ite_some h with ⟨h1, h⟩ | ⟨h1, h⟩
       · obtain ⟨e, h2, h⟩ := seq_some h
         obtain ⟨h3, rfl⟩ := require_some h2
-        obtain ⟨x, hx, hy⟩ := eq_true h3
-        cases hy
-        rw [eval_var, p.result] at hx
-        cases hx
         obtain ⟨v, hv, rfl⟩ := set_some h
         rw [hi _ k hk] at hv
         cases hv
         rw [p.setResult]
+        have h3 : l = 0 ∨ l = d[k] := by
+          refine (or_true h3).imp (fun h => ?_) fun h => ?_
+          · obtain ⟨x, hx, hy⟩ := eq_true h
+            cases hy
+            rw [eval_var, p.result] at hx
+            exact Value.int.inj (Option.some.inj hx)
+          · obtain ⟨x, hx, hy⟩ := eq_true h
+            rw [hi _ k hk] at hy
+            cases hy
+            rw [eval_var, p.result] at hx
+            exact Value.int.inj (Option.some.inj hx)
         refine ⟨_, _, rfl, fun j hj hjk => ?_⟩
         by_cases e : j = k
         · subst e; exact .inl ⟨rfl, h0 _ (List.getElem_mem hj)⟩
-        · exact .inr ((ih j hj (by omega)).resolve_left fun h => h.2 rfl)
+        · rcases ih j hj (by omega) with h | h
+          · exact .inl ⟨h.1.trans (h3.resolve_left h.2), h0 _ (List.getElem_mem hk)⟩
+          · exact .inr h
       · cases h
         refine ⟨_, _, rfl, fun j hj hjk => ?_⟩
         by_cases e : j = k

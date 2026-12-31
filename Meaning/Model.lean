@@ -31,6 +31,16 @@ def count : (n : Nat) → (f : Assignment → Bool) → (σ : Assignment) → Na
 
 def Formula.count (F : Formula) : Nat := Cert.count F.size F.holds (fun _ => false)
 
+/-- Is the assignment, on the variables in `S`, part of a model? All other variables are false, so that each way to set those in `S`
+is one assignment. -/
+def Formula.Extends (F : Formula) (S : List Nat) (σ : Assignment) : Prop :=
+  (∀ v, v ∉ S → σ v = false) ∧ ∃ τ, (∀ v ∈ S, τ v = σ v) ∧ F.holds τ = true
+
+open Classical in
+/-- The projected count: the number of ways to set the variables in `S` that are part of a model. -/
+noncomputable def Formula.projected (F : Formula) (S : List Nat) : Nat :=
+  Cert.count F.size (fun σ => decide (F.Extends S σ)) (fun _ => false)
+
 /-! How they are written as data -/
 
 def Lit.value (l : Lit) : Value := .list #[.int l.var, .bool l.positive]
@@ -43,5 +53,8 @@ def Formula.value (F : Formula) : Value := .list #[.int F.size, clausesValue F.c
 def Lit.signed (l : Lit) : Int := if l.positive then l.var + 1 else -(l.var + 1)
 def signedClause (c : List Lit) : Value := .list (c.map fun l => .int l.signed).toArray
 def Formula.signed (F : Formula) : Value := .list #[.int F.size, .list (F.clauses.map signedClause).toArray]
+
+/-- A formula with the list of its shown variables -/
+def Formula.problem (F : Formula) (S : List Nat) : Value := .list #[F.signed, .list (S.map fun v : Nat => .int (v + 1)).toArray]
 
 end Cert

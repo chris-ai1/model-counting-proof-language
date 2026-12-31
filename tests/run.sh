@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-components check-arjun check-sat || exit 1
+cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-components check-arjun check-simplify check-sat || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -19,6 +19,8 @@ both 21 components examples/components.cert examples/components.input
 both 21 components --invariants examples/components.cert examples/components.input
 both 22 arjun examples/arjun.cert examples/arjun.input
 both 22 arjun --invariants examples/arjun.cert examples/arjun.input
+both 8 arjun examples/projected.cert examples/projected.input
+both "[[[6, [[1, -3], [4, 3]]], [1, 3, 4]], 1]" simplify --invariants examples/simplify.cert examples/simplify.input
 both "[true, [1, 2, 3, 4]]" sat examples/sat.cert examples/sat.input
 both "[true, [1, 2, 3, 4]]" sat --invariants examples/sat.cert examples/sat.input
 both "[false, []]" sat examples/unsat.cert examples/unsat.input
@@ -26,11 +28,13 @@ both "[false, []]" sat --invariants examples/unsat.cert examples/unsat.input
 t "REJECTED 4 := derive .. is refused" check-sat tests/pivot.cert examples/unsat.input
 t "REJECTED the last entry is not an answer for this input" check examples/five.cert examples/shared.input
 t "REJECTED 6 := permute .. is refused" check tests/refused.cert tests/broken.input
-t "REJECTED 4 := reduce .. is refused" check tests/hole.cert tests/hole.input
-t "REJECTED 4 := reduce .. is refused" check-arjun tests/hole.cert tests/hole.input
+t "REJECTED 3 := define .. is refused" check tests/hole.cert tests/hole.input
+t "REJECTED 3 := define .. is refused" check-arjun tests/hole.cert tests/hole.input
+t "REJECTED 5 := flips .. is refused" check-arjun tests/flip.cert tests/hole.input
+t "REJECTED 8 := imply .. is refused" check-components tests/chosen.cert tests/hole.input
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input
-t "REJECTED 7 := whole .. is refused" check-components tests/helper.cert tests/helper.input
+t "REJECTED 10 := whole .. is refused" check-components tests/helper.cert tests/helper.input
 # A library with a mistake: no proof, so no PROVEN.
 t "ACCEPTED 3" check --libraries tests tests/broken.cert tests/broken.input
 t "REJECTED this checker is for another library, not 'broken'" check-count tests/broken.cert tests/broken.input

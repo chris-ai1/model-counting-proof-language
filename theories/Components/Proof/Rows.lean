@@ -77,55 +77,80 @@ theorem of_upper {n V k : Nat} {Q : Assignment → Prop} {p : List Bool → Bool
 
 /-! The bound from below -/
 
-theorem lower_of {cs n V K k} {p : List Bool → Bool}
-    (hp : ∀ r ∈ table n, p r = true → cut n V (ofRow r) = r ∧ Settled cs n V K (ofRow r))
-    (h : k ≤ (table n).countP p) : Lower cs n V K [] k := by
+/-- `W`: the variables whose values count. -/
+theorem lower_of {cs n O V K k} {p : List Bool → Bool}
+    (hp : ∀ b ∈ table n, p b = true → ∃ r ∈ table n, Settled cs n V K (ofRow r) ∧ cut n (V &&& O) (ofRow r) = b)
+    (h : k ≤ (table n).countP p) : Lower cs n O V K [] k := by
+  classical
   rw [List.countP_eq_length_filter] at h
   have sub {r} (hr : r ∈ ((table n).filter p).take k) := List.mem_filter.mp (List.mem_of_mem_take hr)
-  refine ⟨(((table n).filter p).take k).map ofRow, by simp; omega, ?_, ?_⟩
+  let g (b : List Bool) : Assignment := if h : ∃ r ∈ table n, Settled cs n V K (ofRow r) ∧ cut n (V &&& O) (ofRow r) = b then ofRow h.choose else fun _ => false
+  have hg {b} (hb : b ∈ ((table n).filter p).take k) : Settled cs n V K (g b) ∧ cut n (V &&& O) (g b) = b := by
+    have := hp b (sub hb).1 (sub hb).2
+    simp only [g, dif_pos this]
+    exact this.choose_spec.2
+  refine ⟨(((table n).filter p).take k).map g, by simp; omega, ?_, ?_⟩
   · rw [List.pairwise_map]
     refine List.Pairwise.imp_of_mem ?_ (((table_nodup n).filter p).sublist (List.take_sublist _ _))
     intro r s hr hs hne ha
     have := cut_agree ha
-    rw [(hp r (sub hr).1 (sub hr).2).1, (hp s (sub hs).1 (sub hs).2).1] at this
+    rw [(hg hr).2, (hg hs).2] at this
     exact hne this
   · intro τ hτ
-    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hτ
-    exact ⟨(hp r (sub hr).1 (sub hr).2).2, by simp⟩
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hτ
+    exact ⟨(hg hb).1, by simp⟩
 
-theorem of_lower {cs n V K k} {p : List Bool → Bool}
-    (hp : ∀ r ∈ table n, cut n V (ofRow r) = r → Settled cs n V K (ofRow r) → p r = true)
-    (h : Lower cs n V K [] k) : k ≤ (table n).countP p := by
-  obtain ⟨L, rfl, hd, h⟩ := h
+/-- `k` assignments that differ on `W`: each gives another row. -/
+theorem distinct_rows {n W : Nat} {p : List Bool → Bool} {L : List Assignment} (hd : L.Pairwise (fun σ τ => ¬ Agree n W σ τ))
+    (hp : ∀ τ ∈ L, p (cut n W τ) = true) : L.length ≤ (table n).countP p := by
   rw [List.countP_eq_length_filter]
-  have := nodup_length (xs := L.map (cut n V)) (ys := (table n).filter p)
+  have := nodup_length (xs := L.map (cut n W)) (ys := (table n).filter p)
     (by
       unfold List.Nodup
       rw [List.pairwise_map]
       exact hd.imp fun hn e => hn (agree_of_cut e))
     (fun r hr => by
       obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hr
-      refine List.mem_filter.mpr ⟨cut_mem n V τ, hp _ (cut_mem n V τ) ?_ ?_⟩
-      · exact cut_agree fun v hv => cut_in hv
-      · exact (h τ hτ).1.keep fun v hv => ⟨hv, cut_in hv⟩)
+      exact List.mem_filter.mpr ⟨cut_mem n W τ, hp τ hτ⟩)
   simpa using this
+
+theorem of_lower {cs n O V K k} {p : List Bool → Bool}
+    (hp : ∀ r ∈ table n, Settled cs n V K (ofRow r) → p (cut n (V &&& O) (ofRow r)) = true)
+    (h : Lower cs n O V K [] k) : k ≤ (table n).countP p := by
+  obtain ⟨L, rfl, hd, h⟩ := h
+  refine distinct_rows hd fun τ hτ => ?_
+  obtain ⟨r, hr, e⟩ := table_all n τ
+  rw [show cut n (V &&& O) τ = cut n (V &&& O) (ofRow r) from cut_agree fun v hv => (e v hv.1 hv.2.1).symm]
+  exact hp r hr ((h τ hτ).1.keep fun v hv => ⟨hv, e v hv.1 hv.2.1⟩)
 
 /-! At the root -/
 
-/-- All variables, all clauses (up to those that are always true), and nothing outside: this is the count. -/
-theorem root_count {cs : List (List Int)} {n V K k : Nat} (hV : ∀ v, 1 ≤ v → v ≤ n → V.testBit v = true)
-    (hK : ∀ i c, cs[i]? = some c → K.testBit i = true ∨ ∀ σ, clause σ c = true) (h : ComponentOk cs n V [] K k) :
-    (table n).countP (fun r => cnf (ofRow r) cs) = k := by
-  have full {r} (hr : r ∈ table n) : cut n V (ofRow r) = r :=
-    table_ext (cut_mem _ _ _) hr fun v h1 h2 => cut_in ⟨h1, h2, hV v h1 h2⟩
+/-- All variables, all clauses (up to those that are always true), and nothing outside: this is the count. `p`: is this row the shown part
+of a model? -/
+theorem root_count {cs : List (List Int)} {n S O V K k : Nat} {p : List Bool → Bool} (hc : ∀ c ∈ cs, Scope n c)
+    (hp : ∀ b, p b = true ↔ ∃ r ∈ table n, cnf (ofRow r) cs = true ∧ cut n S (ofRow r) = b)
+    (hV : ∀ v, 1 ≤ v → v ≤ n → V.testBit v = true)
+    (hK : ∀ i c, cs[i]? = some c → K.testBit i = true ∨ ∀ σ, clause σ c = true) (hd : Determines cs n S O)
+    (h : ComponentOk cs n S O V [] K k) : (table n).countP p = k := by
+  have full {W v} (h : In n W v) : In n (V &&& W) v := in_and.mpr ⟨⟨h.1, h.2.1, hV v h.1 h.2.1⟩, h.2.2⟩
   apply Nat.le_antisymm
-  · exact of_upper (V := V) (fun r hr hp => ⟨r, hr, ⟨hp, rfl⟩, (full hr).symm⟩) h.upper
-  · refine of_lower (fun r _ _ hs => ?_) h.lower
-    refine List.all_eq_true.mpr fun c hm => ?_
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-    rcases hK i _ (List.getElem?_eq_getElem hi) with hk | hk
-    · obtain ⟨l, hl, -, e⟩ := hs i _ (List.getElem?_eq_getElem hi) hk
-      exact List.any_eq_true.mpr ⟨l, hl, e⟩
-    · exact hk _
+  · refine of_upper (V := S) (Q := fun σ => cnf σ cs = true ∧ clause σ [] = false) (fun r _ h => ?_) (h.upper.sub fun v => full)
+    obtain ⟨s, hs, h1, h2⟩ := (hp r).mp h
+    exact ⟨s, hs, ⟨h1, rfl⟩, h2.symm⟩
+  · obtain ⟨L, rfl, hL, h⟩ := h.lower
+    have model (τ) (hτ : τ ∈ L) : cnf τ cs = true := by
+      refine List.all_eq_true.mpr fun c hm => ?_
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+      rcases hK i _ (List.getElem?_eq_getElem hi) with hk | hk
+      · obtain ⟨l, hl, -, e⟩ := (h τ hτ).1 i _ (List.getElem?_eq_getElem hi) hk
+        exact List.any_eq_true.mpr ⟨l, hl, e⟩
+      · exact hk _
+    have hL : L.Pairwise fun σ τ => ¬ Agree n S σ τ := by
+      refine List.Pairwise.imp_of_mem ?_ hL
+      intro σ τ h1 h2 hn ha
+      exact hn fun v hv => hd σ τ (model σ h1) (model τ h2) ha v ⟨hv.1, hv.2.1, (in_and.mp hv).2⟩
+    refine distinct_rows hL fun τ hτ => ?_
+    obtain ⟨r, hr, e⟩ := table_all n τ
+    exact (hp _).mpr ⟨r, hr, by rw [cnf_agree hc e]; exact model τ hτ, cut_agree fun v hv => e v hv.1 hv.2.1⟩
 
 end Cert.Components

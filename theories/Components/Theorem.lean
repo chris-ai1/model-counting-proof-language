@@ -1,17 +1,17 @@
 import Components.Proof.Admitted
-import Cnf.Proof.Final
+import Components.Proof.Final
 import Meaning.Claim
 namespace Cert.Components
 
-theorem certified : CountsModels _root_.components.lib Formula.signed := by
+theorem certified : CountsProjected _root_.components.lib := by
   intro cmds input answer h
-  obtain ⟨n, cs, hc, e⟩ := (Components.counted_iff rfl).mp (check_sound Components.admitted h)
+  obtain ⟨n, cs, vs, hc, hv, e⟩ := (Components.counted_iff rfl).mp (check_sound Components.admitted h)
   cases e
-  exact ⟨_, Cnf.toFormula_scope hc, (Cnf.toFormula_signed hc).symm, by rw [Cnf.table_count hc]⟩
+  exact ⟨_, toShown vs, Cnf.toFormula_scope hc, toShown_scope hv, (toFormula_problem hc hv).symm, by rw [projected_count hc hv]⟩
 
 /-- info: 'Cert.Components.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms certified
 
-def proven : Proven := ⟨_, IsCount Formula.signed, certified⟩
+def proven : Proven := ⟨_, IsProjectedCount, certified⟩
 
 end Cert.Components

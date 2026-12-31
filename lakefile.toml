@@ -103,6 +103,23 @@ root = "Arjun.Check"
 needs = ["arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "simplify.lib"
+path = "theories/Simplify/simplify.lib"
+text = true
+
+[[lean_lib]]
+name = "Simplify"
+srcDir = "theories"
+globs = ["Simplify.Theorem", "Simplify.Proof.+"]
+needs = ["simplify.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-simplify"
+srcDir = "theories"
+root = "Simplify.Check"
+needs = ["simplify.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "sat.lib"
 path = "theories/Sat/sat.lib"
 text = true

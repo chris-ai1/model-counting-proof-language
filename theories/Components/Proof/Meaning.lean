@@ -134,18 +134,172 @@ theorem extendableCount_run {cs : List (List Int)} {V : Nat} {outer : List Int} 
     ev [get_rows h, show components.extendableCount.calls[14]? = some components.extendsToModel.call from rfl, extendsToModel_run hc ho]
   · rw [exec_put]; ev [components.extendableCount, List.replicate, show components.extendableCount.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
 
-theorem settledCount_run {cs : List (List Int)} {V K : Nat} (hc : InScope n cs) :
-    components.settledCount.call [cnfValue n cs, .int V, .int K] =
-      some (.int ((table n).countP fun r => decide (cut n V (ofRow r) = r) && settledB cs V K (ofRow r))) := by
-  refine (count_loop (table n) (fun r => decide (cut n V (ofRow r) = r) && settledB cs V K (ofRow r))
-    (E := fun a w => [cnfValue n cs, .int V, .int K, rowsValue (table n), a, w])
-    (w := .int 0) ?_ ?_ ?_).elim fun w h => call_run (seq_run (e := [cnfValue n cs, .int V, .int K, rowsValue (table n), .int 0, .int 0]) ?_ (seq_run rfl h)) rfl
+/-! `setOf` -/
+
+/-- The variables in the list, as a set. -/
+def setN (vs : List Int) : Nat := vs.foldl (fun s v => s ||| 2 ^ v.natAbs) 0
+
+theorem setN_bit {vs : List Int} {i : Nat} : (setN vs).testBit i = true ↔ ∃ v ∈ vs, v.natAbs = i := by
+  have : ∀ (vs : List Int) (s : Nat), (vs.foldl (fun s v => s ||| 2 ^ v.natAbs) s).testBit i = true ↔ s.testBit i = true ∨ ∃ v ∈ vs, v.natAbs = i := by
+    intro vs
+    induction vs with
+    | nil => simp
+    | cons v vs ih => intro s; simp [ih, Nat.testBit_or, Nat.testBit_two_pow, or_assoc]
+  simpa [setN] using this vs 0
+
+theorem setN_snoc (vs : List Int) (v : Int) : setN (vs ++ [v]) = setN vs ||| 2 ^ v.natAbs := by simp [setN]
+
+def Vars (n : Int) (vs : List Int) : Prop := ∀ v ∈ vs, 0 < v ∧ v ≤ n
+
+theorem setOf_run {n : Int} {vs : List Int} (h : Vars n vs) : components.setOf.call [.int n, ints vs] = some (.int (setN vs)) := by
+  obtain ⟨env, h1, w, rfl⟩ := loop_total (C := components.setOf.calls) (n := vs.length) (s := 3) (bound := .op1 .len (.var 1))
+    (body := .seq (.require (.op2 .and (.op2 .lt (.const (.int 0)) (.op2 .get (.var 1) (.var 3))) (.op1 .not (.op2 .lt (.var 0) (.op2 .get (.var 1) (.var 3))))))
+      (.set 2 noPath (.op2 .or (.var 2) (.op1 .bit (.op2 .get (.var 1) (.var 3))))))
+    (env := [.int n, ints vs, .int 0, .int 0])
+    (fun k e => ∃ w, e = [.int n, ints vs, .int (setN (vs.take k)), w]) (by ev []) ⟨_, rfl⟩ (by
+      rintro k e hk ⟨w, rfl⟩
+      obtain ⟨h1, h2⟩ := h _ (List.getElem_mem hk)
+      obtain ⟨m, hm⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ vs[k] by omega)
+      have item (a : Value) : Expr.eval components.setOf.calls [.int n, ints vs, a, .int k] (.op2 .get (.var 1) (.var 3)) = some (.int m) := by
+        ev [get_ints hk, hm]
+      refine ⟨_, seq_run (e := [.int n, ints vs, .int (setN (vs.take k)), .int k]) ?_ ?_, .int k, rfl⟩
+      · have : (Expr.op2 .and (.op2 .lt (.const (.int 0)) (.op2 .get (.var 1) (.var 3))) (.op1 .not (.op2 .lt (.var 0) (.op2 .get (.var 1) (.var 3))))).eval
+            components.setOf.calls [.int n, ints vs, .int (setN (vs.take k)), .int k] = some (.bool true) :=
+          (eval_op2 ((eval_op2 rfl (item _)).trans (op_lt _ _)) (le_eval rfl (item _) (by omega))).trans (by
+            rw [op_and, decide_eq_true (by omega)]; rfl)
+        exact (by simp only [Stmt.exec, List.set, this])
+      · have e : setN (vs.take (k + 1)) = setN (vs.take k) ||| 2 ^ m := by
+          rw [List.take_succ_eq_append_getElem hk, setN_snoc, hm]; rfl
+        rw [exec_set, eval_op2 rfl ((eval_op1 (item _)).trans (op_bit m)), op_join, e]
+        rfl)
+  rw [List.take_length] at h1
+  exact call_run (seq_run rfl h1) rfl
+
+theorem setOf_some {n : Int} {vs : List Int} {v : Value} (h : components.setOf.call [.int n, ints vs] = some v) :
+    Vars n vs ∧ v = .int (setN vs) := by
+  have hv : Vars n vs := by
+    obtain ⟨env, h, -⟩ := call_some h
+    obtain ⟨e1, h1, h⟩ := seq_some h
+    cases h1
+    have := loop_inv (n := vs.length) (fun k e => (∃ x w, e = [.int n, ints vs, x, w]) ∧ ∀ j (h : j < vs.length), j < k → 0 < vs[j] ∧ vs[j] ≤ n)
+      h (by ev []) ⟨⟨_, _, rfl⟩, fun j _ h => absurd h (Nat.not_lt_zero j)⟩ (by
+        rintro k e e' hk ⟨⟨x, w, rfl⟩, ih⟩ h
+        obtain ⟨e1, h1, h2⟩ := seq_some h
+        obtain ⟨hq, rfl⟩ := require_some h1
+        obtain ⟨y, -, rfl⟩ := set_some h2
+        obtain ⟨h1, h2⟩ := and_true hq
+        ev_at h1 [get_ints hk]
+        ev_at h2 [get_ints hk]
+        refine ⟨⟨_, _, rfl⟩, fun j hj hjk => ?_⟩
+        by_cases e : j = k
+        · subst e; exact ⟨h1, h2⟩
+        · exact ih j hj (by omega))
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    exact this.2 j hj hj
+  exact ⟨hv, Option.some.inj (h.symm.trans (setOf_run hv))⟩
+
+def problemValue (n : Int) (cs : List (List Int)) (show_ : List Int) : Value := .list #[cnfValue n cs, ints show_]
+
+/-- The number of ways to set the shown variables that are part of a model. -/
+def projected (n : Nat) (cs : List (List Int)) (S : Nat) : Nat := (table n).countP (extB cs n S [])
+
+theorem projectedCount_run {cs : List (List Int)} {vs : List Int} (hc : InScope n cs) (hv : Vars n vs) :
+    components.projectedCount.call [problemValue n cs vs] = some (.int (projected n cs (setN vs))) := by
+  refine call_run (e := [problemValue n cs vs, .int (setN vs)]) ?_
+    ((eval_call (run := components.extendableCount.call) rfl (vs := [cnfValue n cs, .int (setN vs), ints []]) rfl).trans
+      (extendableCount_run hc (by simp [Scope])))
+  refine (exec_put _ _ _).trans ?_
+  rw [eval_call (run := components.setOf.call) rfl (vs := [.int n, ints vs]) rfl, setOf_run hv]
+  rfl
+
+theorem projectedCount_some {cs : List (List Int)} {vs : List Int} {v} (hc : InScope n cs)
+    (h : components.projectedCount.call [problemValue n cs vs] = some v) : Vars n vs ∧ v = .int (projected n cs (setN vs)) := by
+  have hv : Vars n vs := by
+    obtain ⟨env, h1, -⟩ := call_some h
+    obtain ⟨x, hx, -⟩ := set_some h1
+    exact (setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints vs]) rfl).symm.trans hx)).1
+  exact ⟨hv, Option.some.inj (h.symm.trans (projectedCount_run hc hv))⟩
+
+/-! `settledCount` -/
+
+def wayB (cs : List (List Int)) (n V W K : Nat) (b : List Bool) : Bool :=
+  (table n).any fun r => settledB cs V K (ofRow r) && decide (cut n W (ofRow r) = b)
+
+theorem settledWay_run {b : List Bool} {cs : List (List Int)} {V W K : Nat} (hc : InScope n cs) :
+    components.settledWay.call [cnfValue n cs, .int V, .int W, .int K, rowsValue (table n), rowValue b] = some (.bool (wayB cs n V W K b)) := by
+  refine (any_loop (table n) (fun r => settledB cs V K (ofRow r) && decide (cut n W (ofRow r) = b))
+    (E := fun a w => [cnfValue n cs, .int V, .int W, .int K, rowsValue (table n), rowValue b, a, w])
+    (w := .int 0) ?_ ?_ ?_).elim fun w h => call_run (seq_run rfl h) rfl
   · exact places
   · ev []
   · intro k h a
     have hm := List.getElem_mem h
-    ev [get_rows h, show components.settledCount.calls[10]? = some components.restrict.call from rfl, restrict_run hm, row_inj,
-      show components.settledCount.calls[13]? = some components.settled.call from rfl, settled_run (table_length hm) hc]
+    ev [get_rows h, show components.settledWay.calls[13]? = some components.settled.call from rfl, settled_run (table_length hm) hc,
+      show components.settledWay.calls[10]? = some components.restrict.call from rfl, restrict_run hm, row_inj]
+
+theorem settledCount_run {cs : List (List Int)} {V W K : Nat} (hc : InScope n cs) :
+    components.settledCount.call [cnfValue n cs, .int V, .int W, .int K] = some (.int ((table n).countP (wayB cs n V W K))) := by
+  refine (count_loop (table n) (wayB cs n V W K)
+    (E := fun a w => [cnfValue n cs, .int V, .int W, .int K, rowsValue (table n), a, w])
+    (w := .int 0) ?_ ?_ ?_).elim fun w h => call_run (seq_run (e := [cnfValue n cs, .int V, .int W, .int K, rowsValue (table n), .int 0, .int 0]) ?_ (seq_run rfl h)) rfl
+  · exact places
+  · ev []
+  · intro k h a
+    ev [get_rows h, show components.settledCount.calls[18]? = some components.settledWay.call from rfl, settledWay_run hc]
   · rw [exec_put]; ev [components.settledCount, List.replicate, show components.settledCount.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+
+/-! `determines` -/
+
+def agreeB (cs : List (List Int)) (n S O : Nat) (a : List Bool) : Bool :=
+  (table n).all fun r => !cnf (ofRow r) cs || !decide (cut n S (ofRow r) = cut n S (ofRow a)) || decide (cut n O (ofRow r) = cut n O (ofRow a))
+
+theorem agreeWith_run {cs : List (List Int)} {S O : Nat} {a : List Bool} (hc : InScope n cs) (ha : a ∈ table n) :
+    components.agreeWith.call [cnfValue n cs, .int S, .int O, rowsValue (table n), rowValue a] = some (.bool (agreeB cs n S O a)) := by
+  refine (all_loop (table n) (fun r => !cnf (ofRow r) cs || !decide (cut n S (ofRow r) = cut n S (ofRow a)) || decide (cut n O (ofRow r) = cut n O (ofRow a)))
+    (E := fun x w => [cnfValue n cs, .int S, .int O, rowsValue (table n), rowValue a, x, w]) (b := true)
+    (w := .int 0) ?_ ?_ ?_).elim fun w h => call_run (seq_run rfl h) rfl
+  · exact places
+  · ev []
+  · intro k h b
+    have hm := List.getElem_mem h
+    ev [get_rows h, show components.agreeWith.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
+      show components.agreeWith.calls[10]? = some components.restrict.call from rfl, restrict_run hm, restrict_run ha, row_inj, Bool.or_assoc]
+
+theorem determines_run {cs : List (List Int)} {S O : Nat} (hc : InScope n cs) :
+    components.determines.call [cnfValue n cs, .int S, .int O] =
+      some (.bool ((table n).all fun r => !cnf (ofRow r) cs || agreeB cs n S O r)) := by
+  refine (all_loop (table n) (fun r => !cnf (ofRow r) cs || agreeB cs n S O r) (b := true)
+    (E := fun a w => [cnfValue n cs, .int S, .int O, rowsValue (table n), a, w])
+    (w := .int 0) ?_ ?_ ?_).elim fun w h => call_run (seq_run (e := [cnfValue n cs, .int S, .int O, rowsValue (table n), .int 0, .int 0]) ?_ (seq_run rfl h)) rfl
+  · exact places
+  · ev []
+  · intro k h b
+    have hm := List.getElem_mem h
+    ev [get_rows h, show components.determines.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
+      show components.determines.calls[21]? = some components.agreeWith.call from rfl, agreeWith_run hc hm]
+  · rw [exec_put]; ev [components.determines, List.replicate, show components.determines.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+
+theorem determines_iff {cs : List (List Int)} {S O : Nat} (hc : InScope n cs) :
+    ((table n).all fun r => !cnf (ofRow r) cs || agreeB cs n S O r) = true ↔ Determines cs n S O := by
+  simp only [agreeB, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Determines]
+  constructor
+  · intro h σ τ hσ hτ ha
+    obtain ⟨r, hr, er⟩ := table_all n σ
+    obtain ⟨s, hs, es⟩ := table_all n τ
+    have h1 := (h s hs).resolve_left (by rw [cnf_agree hc es, hτ]; simp) r hr
+    rw [cnf_agree hc er, hσ] at h1
+    have hS : cut n S (ofRow r) = cut n S (ofRow s) := cut_agree fun v hv => by rw [er v hv.1 hv.2.1, es v hv.1 hv.2.1]; exact ha v hv
+    have := agree_of_cut (h1.resolve_left fun h => h.elim (by simp) fun h => h hS)
+    exact fun v hv => by rw [← er v hv.1 hv.2.1, ← es v hv.1 hv.2.1]; exact this v hv
+  · intro h s hs
+    cases e : cnf (ofRow s) cs
+    · exact .inl rfl
+    refine .inr fun r hr => ?_
+    cases e' : cnf (ofRow r) cs
+    · exact .inl (.inl rfl)
+    by_cases hS : cut n S (ofRow r) = cut n S (ofRow s)
+    · exact .inr (cut_agree (h _ _ e' e (agree_of_cut hS)))
+    · exact .inl (.inr hS)
 
 end Cert.Components

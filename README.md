@@ -33,10 +33,12 @@ Run `check` in this directory.
 - `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
 - `cnf.lib` is the base of the next three: what a CNF in DIMACS literals, its models and its count are. It has no answer, so certificates cannot name it.
-- `components.lib` counts components of the search over one fixed formula, without building new ones. `tools/from_ganak.py` makes
-  certificates for it from the files that `ganak --compile --certify` writes.
-- `arjun.lib` is for Arjun's simplification before the search. It extends `components.lib`, whose proofs are used again as they are.
-  `tools/from_arjun.py` makes certificates for it. `tests/hole.cert` is an attack on an earlier version, found by the proof.
+- `components.lib` counts components of the search over one fixed formula, without building new ones, also with a projection.
+- `arjun.lib` is for what Arjun does before the search. It extends `components.lib`, whose proofs are used again as they are. So one
+  certificate has both. `tools/from_ganak.py` makes it from what `ganak --compile C --certify P` writes: the circuit C, the proof P, and
+  Arjun's proof P.arjun. That also has the steps of CryptoMiniSat, which runs inside of Arjun.
+- `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
+  own: `tools/from_arjun.py` makes certificates from `arjun --certify`.
 - `sat.lib` extends only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
@@ -46,7 +48,7 @@ invariants hold for the arguments, they hold for the result. All others are help
 need no proof: the checker only looks if the result has the form of its type. It never looks at an invariant. A certificate can write data
 down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
-    cnf ── components ── arjun
+    cnf ── components ── arjun ── simplify
      └──── sat
     count ── clauses                 small examples, with other literals
 
@@ -74,7 +76,7 @@ Running a certificate and proving a library are independent:
 |---|---|---|
 | `lake build check` | no library, no proof | `ACCEPTED n`: the library's functions, as they are in `theories/`, lead to the answer `n` |
 | `lake build Arjun` | the proof of `arjun.lib` and of what it extends, no checker | whatever is accepted for this library is right (`theories/Arjun/Theorem.lean`) |
-| `lake build check-arjun` | both | `PROVEN n`: `n` is the count of the input. For `check-sat`: whether it has a model |
+| `lake build check-arjun` | both | `PROVEN n`: `n` is the count of the input. For `check-sat`: whether it has a model. For `check-simplify`: a simpler problem |
 
 `check-arjun` has the library built in, reads no `.lib` file, and prints `PROVEN` only with a Lean proof for this input and answer.
 It compares the library that it runs with the proven one. With `check` and `lake build Arjun` alone, it is up to you that both used the same files.
@@ -82,18 +84,19 @@ It compares the library that it runs with the proven one. With `check` and `lake
 To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
-2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` extends it.
+2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` extends it.
 3. For `check-foo`, write `Check.lean`, like that of `Arjun`.
 4. Add a block for it to `lakefile.toml`.
 
 ## What is trusted
 
 For `PROVEN`: Lean and its compiler, the reading of the input, and the printing of the answer. And one statement has to be
-read in `Meaning/Claim.lean`. `IsCount`: the input is a CNF, and the answer is its number of models. For `sat.lib` it is `IsDecided`: the answer is
-a model, or that there is none. They use the CNFs of `Meaning/Model.lean`,
+read in `Meaning/Claim.lean`. `IsCount`: the input is a CNF, and the answer is its number of models. `IsProjectedCount`, for `components.lib` and
+`arjun.lib`: the input also has a list of variables, and the answer is the number of ways to set these that are part of a model. `IsReduction`, for `simplify.lib`: the
+answer is another problem and k, and the count is 2^k times as large. `IsDecided`, for `sat.lib`: the answer is a model, or that there is none. They use the CNFs of `Meaning/Model.lean`,
 and say how they are written (`Formula.value` or `Formula.signed`, see `certified` of the library). The libraries, their invariants, their parser and
 `Admitted` are not trusted: they are steps of the proof.
 
 ## Not there yet
 
-Inputs in DIMACS, projection and weights.
+Inputs in DIMACS, and weights. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

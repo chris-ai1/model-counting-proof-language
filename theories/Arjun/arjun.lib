@@ -1,246 +1,220 @@
-# Turns a CNF F into a simpler one, G, with count(F) == factor * count(G). For what Arjun does before the search.
+# Turns a problem into a simpler one with the same count, up to a power of 2. For what Arjun does before the search.
 #
-# A certificate makes a Reduced with reduce, then counts G with the functions of components, and gets the count of F with back:
+# A problem is a CNF with a list of shown variables. What Arjun gives, in the order in which it happens:
 #
-#     r := reduce F maxVar rounds renaming      G := result r      ..      c := whole p      back r c
+#   the CNF F it starts with, and clauses that follow from it. Some of them are the new CNF G
+#   definitions: variables that are not shown and not in G any more, each as an AND of others. H is G with these
+#   clauses that follow from H, which show that each clause of F does
 #
-# Long reductions are cut into several calls of reduce, which chain puts together.
+#     D := start F            D := learn D steps    Q := pick D ids show    a := follows P D Q ids      each model of F is one of G
+#     b := define Q n defs    R := big b            H := formula R                                  .. each of G extends to one of H
+#     E := start H            E := learn E steps    c := follows R E P by                           .. which is one of F
+#     r := reduce a b c                                                                         .. so P and Q have the same count
 #
-# Each step of reduce keeps the count, or halves it. Clauses may change as long as they mean the same. A new variable is fine if the
-# others define it, and so is removing one that the others define: then each model of the rest belongs to exactly one model
-# before. A variable that is in no clause can go for a factor of 2.
+# Then G is counted with the functions of components, and back gives the count of P. Here P, Q and R are the problems with the CNFs
+# F, G and H, which all show the same variables.
+#
+# Arjun may also change which variables are shown: if some determine others, then it does not matter if those are shown (determined,
+# reproject), and a variable that can be flipped in each model, together with hidden ones, is a factor of 2 (flips).
+# chain puts such steps together.
 extends components
 
-# F, what it became, and by what the counts differ. The two can have different variables.
-record Reduced(F: Formula, G: Formula, factor: int)
-  invariant wellFormed(F) and wellFormed(G) and count(F) == factor * count(G)
+# The count of 'small' is at most that of 'big'.
+record AtMost(small: Problem, big: Problem)
+  invariant wellFormed(small.formula) and wellFormed(big.formula) and projectedCount(small) <= projectedCount(big)
 
-# Adds the clause if drop < 0, otherwise removes clause number 'drop', and then the field 'clause' does not matter.
-# Either way, the clause has to follow from the others by unit propagation over the hints, or be a tautology.
-record ClauseStep(drop: int, clause: list(int), hints: list(int))
+# The count of 'from' is that of 'to', times 2 for each of k variables.
+record Reduced(from: Problem, to: Problem, k: int)
+  invariant wellFormed(from.formula) and wellFormed(to.formula) and projectedCount(from) == bit(k) * projectedCount(to)
 
-# Removes a variable that the others define, by resolution.
-#   var    the variable
-#   pos    all clauses with it
-#   neg    all clauses with its negation
-#   into   for each of pos and each of neg, at place a * len(neg) + b: a clause that is there and has only literals of
-#          their resolvent. Any number if the resolvent is a tautology
-#   proof  why the others define it: clauses by unit propagation, ending with the empty one, where the variable and its negation
-#          both count as false. If the others left both values open, all clauses would be true without the variable, and there
-#          would be no such proof. A hint of at least the number of clauses so far means an earlier clause of this proof
-record Eliminated(var: int, pos: list(int), neg: list(int), into: list(int), proof: list(Rup))
+# The variable of a literal.
+fn variable(l: int) -> int:
+  if l < 0:
+    l := 0 - l
+  return l
 
-# A new variable that is defined by others: out, which is it or its negation, is true exactly if all of the inputs are.
-# It gets the clauses [-out, i] for each input i, and then [out, -i, ..] with all of them, in this order.
-record AndGate(out: int, inputs: list(int))
+# The problem with these clauses of D. This says nothing about its count; follows does.
+fn pick(D: Implied, ids: list(int), show: list(int)) -> Problem:
+  cs := []
+  for i < len(ids):
+    cs := push(cs, D.clauses[ids[i]])
+  return Problem(Formula(D.F.nvars, cs), show)
 
-# Steps are done in this order: gates, steps, eliminated, free. free: variables that are in no clause any more.
-record Round(gates: list(AndGate), steps: list(ClauseStep), eliminated: list(Eliminated), free: list(int))
+# Each clause of Q follows from P: clause i has all literals of clause by[i] of D, or is always true if by[i] < 0. So each model of P
+# is one of Q. Q may have fewer variables than P.
+fn follows(P: Problem, D: Implied, Q: Problem, by: list(int)) -> AtMost:
+  n := P.formula.nvars
+  require D.F == P.formula and P.show == Q.show and wellFormed(Q.formula) and Q.formula.nvars <= n
+  require 0 <= setOf(Q.formula.nvars, Q.show)
+  in := array(2 * n + 1, 0 - 1)                         # in[n+l] is i: literal l is in clause i
+  for i < len(Q.formula.clauses):
+    c := Q.formula.clauses[i]
+    if by[i] < 0:
+      require tautology(c)
+    else:
+      for k < len(c):
+        in[n + c[k]] := i
+      d := D.clauses[by[i]]
+      for k < len(d):
+        require in[n + d[k]] == i
+  return AtMost(P, Q)
 
-# Does the rounds, one after the other, and then renames the variables.
-#   maxVar    the largest variable that is there at any time, with the new ones
-#   renaming  the new name of each variable v = 1 .. maxVar at place v, or 0 if it is gone; place 0 is not used. The new
-#             names have to be 1, 2, .. , each once
-# Clauses are numbered in the order in which they come, first those of F, and keep their numbers. Hints, drop, pos, neg and into
-# are such numbers, and refer to clauses that are still there.
-fn reduce(F: Formula, maxVar: int, rounds: list(Round), renaming: list(int)) -> Reduced:
-  require wellFormed(F) and F.nvars <= maxVar
-  n := maxVar
+# Definitions.
+
+# The variable is true exactly if all inputs are. Its clauses: [-var, l] for each input l, and then [var] with all negated inputs.
+record Def(var: int, inputs: list(int))
+
+# P with n variables, and with these definitions. A variable can be defined if nothing before has it: it is not shown, not in P,
+# and not in an earlier definition. So its value can be what the definition says, and each model of P extends to one of the result.
+fn define(P: Problem, n: int, defs: list(Def)) -> AtMost:
+  require wellFormed(P.formula) and P.formula.nvars <= n and 0 <= setOf(P.formula.nvars, P.show)
+  used := array(n + 1, false)
+  for k < len(P.show):
+    used[P.show[k]] := true
+  cs := P.formula.clauses
+  for i < len(cs):
+    c := cs[i]
+    for k < len(c):
+      used[variable(c[k])] := true
+  for i < len(defs):
+    v := defs[i].var
+    c := defs[i].inputs
+    require 0 < v and v <= n and inScope(n, c)
+    long := [v]
+    for k < len(c):
+      cs := push(cs, [0 - v, c[k]])
+      long := push(long, 0 - c[k])
+      used[variable(c[k])] := true
+    require not used[v]
+    used[v] := true
+    cs := push(cs, long)
+  return AtMost(P, Problem(Formula(n, cs), P.show))
+
+# The problem that define has made.
+fn big(a: AtMost) -> Problem:
+  return a.big
+
+# Three bounds in a circle: all three counts are the same.
+fn reduce(a: AtMost, b: AtMost, c: AtMost) -> Reduced:
+  require a.big == b.small and b.big == c.small and c.big == a.small
+  return Reduced(a.small, a.big, 0)
+
+# Other shown variables.
+
+# The literal in the copy: a variable that is not in the set gets a new one.
+fn copied(n: int, small: int, l: int) -> int:
+  if not has(small, variable(l)):
+    if l < 0:
+      l := l - (n + 1)
+    else:
+      l := l + (n + 1)
+  return l
+
+# F twice, where the copy has its own variables n+1+v instead of v, except for those in the set, which both share.
+fn twice(F: Formula, small: int) -> Formula:
+  n := F.nvars
   cs := F.clauses
-  live := array(len(cs), true)                          # live[i]: clause i is still there
-  num := array(2 * n + 1, 0)                            # num[n+l]: how often l is in a clause that is still there
-  for i < len(cs):
-    for k < len(cs[i]):
-      num[n + cs[i][k]] := num[n + cs[i][k]] + 1
-  used := array(n + 1, false)                           # the variables that are there now
-  for v < F.nvars:
-    used[v + 1] := true
-  factor := 1
-  no := array(2 * n + 1, 0)                             # no[n+l] is t: literal l is false, in check t
-  t := 0
-  for r < len(rounds):
-    R := rounds[r]
+  for i < len(F.clauses):
+    c := F.clauses[i]
+    d := []
+    for k < len(c):
+      d := push(d, copied(n, small, c[k]))
+    cs := push(cs, d)
+  return Formula(2 * n + 1, cs)
 
-    # New variables, each with the clauses that define it.
-    for i < len(R.gates):
-      x := R.gates[i].out
-      ls := R.gates[i].inputs
-      w := x
-      if x < 0:
-        w := 0 - x
-      require 0 < w and not used[w]
-      long := [x]
-      for k < len(ls):
-        l := ls[k]
-        v := l
-        if l < 0:
-          v := 0 - l
-        require used[v]
-        cs := push(cs, [0 - x, l])
-        live := push(live, true)
-        num[n + l] := num[n + l] + 1
-        num[n - l] := num[n - l] + 1
-        long := push(long, 0 - l)
-      cs := push(cs, long)
-      live := push(live, true)
-      num[n + x] := num[n + x] + 1
-      num[n - x] := num[n - x] + len(ls)
-      used[w] := true
+# Has the clause no other literals than these two?
+fn onlyThese(c: list(int), a: int, b: int) -> bool:
+  all := true
+  for k < len(c):
+    all := all and (c[k] == a or c[k] == b)
+  return all
 
-    # Clauses that come or go because they follow from the others.
-    for i < len(R.steps):
-      s := R.steps[i]
-      c := s.clause
-      if 0 <= s.drop:
-        c := cs[s.drop]
-        require live[s.drop]
-        live[s.drop] := false
-      t := t + 1
-      done := false
-      for k < len(c):
-        done := done or no[n - c[k]] == t
-        no[n + c[k]] := t
-      for h < len(s.hints):
-        require live[s.hints[h]]
-        d := cs[s.hints[h]]
-        unit := 0
-        for k < len(d):
-          if not no[n + d[k]] == t:
-            require unit == 0
-            unit := d[k]
-        if unit == 0:
-          done := true
-        no[n - unit] := t
-      require done
-      if 0 <= s.drop:
-        for k < len(c):
-          num[n + c[k]] := num[n + c[k]] - 1
-      else:
-        for k < len(c):
-          v := c[k]
-          if v < 0:
-            v := 0 - v
-          require used[v]
-          num[n + c[k]] := num[n + c[k]] + 1
-        cs := push(cs, c)
-        live := push(live, true)
-
-    # Variables that the others define: their clauses go, and the resolvents have to be there already.
-    for i < len(R.eliminated):
-      g := R.eliminated[i]
-      x := g.var
-      require 0 < x and used[x]
-      # The others define x: it cannot be that both values are possible.
-      more := []
-      contradiction := false
-      for j < len(g.proof):
-        c := g.proof[j].clause
-        hs := g.proof[j].hints
-        t := t + 1
-        no[n + x] := t
-        no[n - x] := t
-        for k < len(c):
-          no[n + c[k]] := t
-        done := false
-        for h < len(hs):
-          if hs[h] < len(cs):
-            require live[hs[h]]
-            d := cs[hs[h]]
-          else:
-            d := more[hs[h] - len(cs)]
-          unit := 0
-          for k < len(d):
-            if not no[n + d[k]] == t:
-              require unit == 0
-              unit := d[k]
-          if unit == 0:
-            done := true
-          no[n - unit] := t
-        require done
-        more := push(more, c)
-        contradiction := contradiction or len(c) == 0
-      require contradiction
-      # All clauses with x go.
-      for a < len(g.pos):
-        require live[g.pos[a]]
-        live[g.pos[a]] := false
-        c := cs[g.pos[a]]
-        before := num[n + x]
-        for k < len(c):
-          require not c[k] == 0 - x                     # always true, so it says nothing about x
-          num[n + c[k]] := num[n + c[k]] - 1
-        require num[n + x] < before                     # x is in it
-      for b < len(g.neg):
-        require live[g.neg[b]]
-        live[g.neg[b]] := false
-        c := cs[g.neg[b]]
-        before := num[n - x]
-        for k < len(c):
-          require not c[k] == x
-          num[n + c[k]] := num[n + c[k]] - 1
-        require num[n - x] < before
-      require num[n + x] == 0 and num[n - x] == 0
-      used[x] := false
-      # One value is possible: the clauses that are left give all resolvents.
-      for a < len(g.pos):
-        for b < len(g.neg):
-          t := t + 1
-          c := cs[g.pos[a]]
-          for k < len(c):
-            if not c[k] == x:
-              no[n + c[k]] := t
-          c := cs[g.neg[b]]
-          done := false
-          for k < len(c):
-            if not c[k] == 0 - x:
-              done := done or no[n - c[k]] == t
-              no[n + c[k]] := t
-          if not done:
-            e := g.into[a * len(g.neg) + b]
-            require live[e]
-            for k < len(cs[e]):
-              require no[n + cs[e][k]] == t
-
-    # Variables that are in no clause.
-    for i < len(R.free):
-      x := R.free[i]
-      require 0 < x and used[x] and num[n + x] == 0 and num[n - x] == 0
-      used[x] := false
-      factor := 2 * factor
-
-  # The new names: 1 .. size, each once.
-  require len(renaming) == n + 1
-  size := 0
-  taken := array(n + 1, false)
+# The variables in small determine those in big. D is about F twice: for each v that is only in big, two of its clauses say that v is the
+# same in both. Their numbers are in ids, first for [-v, copy of v], then for [v, -copy of v], for v in ascending order.
+fn determined(D: Implied, F: Formula, small: int, big: int, ids: list(int)) -> Determined:
+  require wellFormed(F) and 0 <= small and 0 <= big and small & big == small
+  require D.F == twice(F, small)
+  n := F.nvars
+  j := 0
   for v < n + 1:
-    if used[v]:
-      size := size + 1
-      require 0 < renaming[v] and not taken[renaming[v]]
-      taken[renaming[v]] := true
-  out := []
-  for i < len(cs):
-    if live[i]:
-      c := cs[i]
-      for k < len(c):
-        if c[k] < 0:
-          c[k] := 0 - renaming[0 - c[k]]
+    if 0 < v and has(big, v) and not has(small, v):
+      require onlyThese(D.clauses[ids[j]], 0 - v, n + 1 + v) and onlyThese(D.clauses[ids[j + 1]], v, 0 - (n + 1 + v))
+      j := j + 2
+  return Determined(F, small, big)
+
+# It does not matter if the variables that the others determine are shown: one of the two sets was shown, and the other one is now.
+fn reproject(d: Determined, P: Problem, show: list(int)) -> Reduced:
+  require P.formula == d.F
+  a := setOf(d.F.nvars, P.show)
+  b := setOf(d.F.nvars, show)
+  require a == d.small and b == d.big or a == d.big and b == d.small
+  return Reduced(P, Problem(P.formula, show), 0)
+
+# Variables that can be flipped.
+#
+# group[v] is the group of variable v, or 0. If all variables of a group can be flipped together, in each model, and just one of them is
+# shown, then that one has both values for each way to set the other shown variables: a factor of 2.
+
+# The literal, negated if its variable is in group w.
+fn flipped(group: list(int), w: int, l: int) -> int:
+  if group[variable(l)] == w:
+    l := 0 - l
+  return l
+
+# Does each model stay one if a group is flipped? For each clause of F, and each of its literals in a group: clause by[j] of D has
+# only literals of that clause with the group flipped, or by[j] < 0 and the clause is always true. j counts these literals.
+fn flippable(D: Implied, group: list(int), by: list(int)) -> bool:
+  n := D.F.nvars
+  in := array(2 * n + 1, 0 - 1)                         # in[n+l] is i: literal l is in clause i
+  j := 0
+  for i < len(D.F.clauses):
+    c := D.F.clauses[i]
+    for k < len(c):
+      in[n + c[k]] := i
+    for k < len(c):
+      w := group[variable(c[k])]
+      if not w == 0:
+        if by[j] < 0:
+          require tautology(c)
         else:
-          c[k] := renaming[c[k]]
-      out := push(out, c)
-  for v < n + 1:
-    require not taken[v] or v <= size
-  return Reduced(F, Formula(size, out), factor)
+          d := D.clauses[by[j]]
+          for m < len(d):
+            require in[n + flipped(group, w, d[m])] == i
+        j := j + 1
+  return true
 
-# One reduction after the other. The factors multiply.
-fn chain(r: Reduced, s: Reduced) -> Reduced:
-  require r.G == s.F
-  return Reduced(r.F, s.G, r.factor * s.factor)
+# The shown variables without a group. The others have to be in different groups.
+fn ungrouped(n: int, group: list(int), show: list(int)) -> list(int):
+  seen := array(n + 1, false)
+  left := []
+  for i < len(show):
+    w := group[show[i]]
+    if w == 0:
+      left := push(left, show[i])
+    else:
+      require not seen[w]
+      seen[w] := true
+  return left
 
-# The formula that is left, to be counted.
-fn result(r: Reduced) -> Formula:
-  return r.G
+# The shown variables in a group need not be shown.
+fn flips(D: Implied, P: Problem, group: list(int), by: list(int)) -> Reduced:
+  n := P.formula.nvars
+  require D.F == P.formula and 0 <= setOf(n, P.show) and flippable(D, group, by)
+  show := ungrouped(n, group, P.show)
+  return Reduced(P, Problem(P.formula, show), len(P.show) - len(show))
 
-# From the count of the result to that of F.
+# Together.
+
+# The problem that is left.
+fn left(r: Reduced) -> Problem:
+  return r.to
+
+# One reduction after the other.
+fn chain(a: Reduced, b: Reduced) -> Reduced:
+  require a.to == b.from
+  return Reduced(a.from, b.to, a.k + b.k)
+
+# The count of the problem at the start.
 fn back(r: Reduced, c: Counted) -> Counted:
-  require r.G == c.formula
-  return Counted(r.F, r.factor * c.n)
+  require c.problem == r.to
+  return Counted(r.from, bit(r.k) * c.n)

@@ -122,7 +122,7 @@ fn derive(s: Derivation, nvars: int, steps: list(Lemma)) -> Derivation:
         unit := 0
         for k < len(d):
           if not no[n + d[k]] == t:
-            require unit == 0
+            require unit == 0 or unit == d[k]
             unit := d[k]
         if unit == 0:
           done := true

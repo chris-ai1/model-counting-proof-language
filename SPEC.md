@@ -124,12 +124,14 @@ For every function of a library that returns a type with an invariant, also insi
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
-`Meaning/Claim.lean` says without the library what an answer means. Each library has a proof of one of the two claims
+`Meaning/Claim.lean` says without the library what an answer means. Each library has a proof of one of the claims
 (`certified` in `theories/*/Theorem.lean`). If a certificate is accepted, the input is a CNF whose variables are all in scope, and:
 
 | Claim | Libraries | The answer |
 |---|---|---|
-| `CountsModels` | `count`, `clauses`, `components`, `arjun` | is its number of models |
+| `CountsModels` | `count`, `clauses` | is its number of models |
+| `CountsProjected` | `components`, `arjun` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
 The claim is what a reader has to trust, not the definitions in the library.
@@ -188,70 +190,73 @@ The input is `[2, [[[1, true], [0, true]]]]`.
 
 ## 10. The libraries `cnf` and `components`
 
-`cnf` is the base of `components`, `arjun` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
+`cnf` is the base of `components`, `arjun`, `simplify` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
 `entails(F, clauses)`, and has no `answer`. So no certificate can name it.
 
 `count` builds formulas, so each step costs as much as the whole formula. `components` keeps the formula `F` fixed, and makes statements
 about components of the search. A literal is `v` or `-v` for the variables 1, 2, .., and sets of variables or clauses are integers
 with one bit for each element:
 
+    record Problem(formula, show)                 # what is counted: ways to set the variables in show that are part of a model
     record Implied(F, clauses)                    # clauses that are true in all models of F
-    record Component(F, vars, assumedFalse, clauseSet, n)
-      invariant extendableCount(F, vars, assumedFalse) <= n and n <= settledCount(F, vars, clauseSet)
+    record Component(F, show, opt, vars, assumedFalse, clauseSet, n)
+      invariant extendableCount(F, vars & show, assumedFalse) <= n and n <= settledCount(F, vars, vars & opt, clauseSet)
+    record Determined(F, small, big)              # in the models of F, the variables in small determine those in big
+    answer Counted(problem, n)
 
-- `extendableCount`: in how many ways `vars` can be set in models of `F` where all literals of `assumedFalse` are false.
-- `settledCount`: how many ways to set `vars` make the clauses in `clauseSet` true on their own.
+- `extendableCount`: in how many ways the shown variables in `vars` can be set in models of `F` where all literals of `assumedFalse` are false.
+- `settledCount`: in how many ways those in `opt` can be set, so that `vars` make the clauses in `clauseSet` true on their own.
+- `opt`: the shown variables, and some that they determine. The search may decide these, too.
 
-If `vars` are all variables, `assumedFalse` is empty and `clauseSet` has all clauses, both are the count of `F`.
+If `vars` are all variables, `assumedFalse` is empty and `clauseSet` has all clauses, both are the count, as `show` determines `opt`.
 
 | Function | Result |
 |---|---|
 | `start(F)`, `learn(D, steps)` | clauses, each by unit propagation over the given earlier ones, as in LRAT |
 | `index(D)` | for each literal, the set of clauses with it |
-| `empty(D)` | the component without variables, `n = 1` |
+| `empty(D, show, opt)` | the component without variables, `n = 1` |
 | `product(x, y)` | two components without a common variable: `x.n * y.n` |
 | `split(D, X, p, q, s)` | a decision: the sum of both sides. Given clauses lead to the literals of each side by unit propagation |
 | `imply(D, X, p, assumedFalse, b)` | the same with one side |
-| `whole(p)`, `unsat(D, i)` | the count of `F`; 0 if clause `i` is empty |
+| `same(F, set)` | a set determines itself, for `opt = show` |
+| `whole(p, d, P)`, `unsat(D, i, P)` | the count of `P`; 0 if clause `i` is empty |
 
-`tools/from_ganak.py` makes such certificates from the circuit and the proof that `ganak --arjun 0 --compile C --uncompressed --certify P`
-writes. `check --invariants` also evaluates the invariant of each entry. That is only for tests on very small formulas.
+A side can also set hidden variables that nothing forces (`chosen`): it is enough that there is one way.
 
+`check --invariants` also evaluates the invariant of each entry. That is only for tests on very small formulas.
 A long list of steps can be cut into several calls of `learn`; the clauses keep their numbers.
 
 Open: sets of clauses take one bit for each clause of `F`, which is slow above about 100,000 clauses.
 
-## 11. The library `arjun`
+## 11. The libraries `arjun` and `simplify`
 
-It is for what Arjun does before the search, for plain counting. It is proven.
+They are for what Arjun does before the search. They take the steps of `arjun --certify` as they are, and are proven.
 
     extends components
-    record Reduced(F, G, factor)
-      invariant wellFormed(F) and wellFormed(G) and count(F) == factor * count(G)
+    record AtMost(small, big)
+      invariant projectedCount(small) <= projectedCount(big)
+    record Reduced(from, to, k)
+      invariant projectedCount(from) == 2^k * projectedCount(to)
 
 | Function | Result |
 |---|---|
-| `reduce(F, maxVar, rounds, renaming)` | `F` after the steps below, with new names for the variables |
-| `chain(r, s)` | one after the other |
-| `result(r)` | `G`, to count it with the functions of `components` |
-| `back(r, c)` | the count of `F`, from that of `G` |
+| `pick(D, ids, show)` | the problem with these clauses. Says nothing about its count |
+| `follows(P, D, Q, by)` | `AtMost(P, Q)`: each clause of `Q` contains one of `D`, which follow from `P` |
+| `define(P, n, defs)` | `AtMost(P, big)`: `big` has new variables, or some that `P` does not use, each as an AND of others |
+| `reduce(a, b, c)` | `Reduced(P, Q, 0)`: three `AtMost` in a circle, from `P` to `Q`, to `Q` with definitions, and back |
+| `twice(F, small)`, `determined(D, F, small, big, ids)` | variables that others determine: in two copies of `F` that share `small`, they are the same |
+| `reproject(d, P, show)` | `Reduced`: it does not matter if such variables are shown |
+| `flips(D, P, group, by)` | `Reduced`: a shown variable that can be flipped in each model, together with hidden ones, is a factor of 2 |
+| `left(r)`, `chain(r, s)` | what is left; one after the other |
+| `back(r, c)` | the count of `r.from`, from that of `r.to` |
 
-Each round of `reduce` has four kinds of steps, in this order:
+So one certificate has Arjun's part, the search on what is left, and `back` as its last line. `simplify` extends `arjun` with an answer for Arjun alone:
 
-| Step | Condition | Count |
-|---|---|---|
-| new variable | it is the AND of given literals | same |
-| add or drop a clause | it follows from the others by unit propagation over the hints | same |
-| remove variable `x` | the others define `x`, all clauses with it are given, and the clauses left contain all resolvents on `x` | same |
-| remove a free variable | it is in no clause | * 2 |
+    record Simplified(problem, result(problem, k))
+    answer Simplified
 
-The others define `x` if its clauses contradict each other once `x` and `not x` are both taken to be false. This needs no second copy
-of the formula, and no independent set: Arjun only removes variables that those still there define.
-
-`tools/arjun_stages.cpp` runs Arjun as Ganak does and prints the result, `tools/from_arjun.py` makes the certificate from it. It does not
-use a log of Arjun: it derives Arjun's clauses, with CaDiCaL where unit propagation is not enough, then removes the variables.
-
-It cuts a long reduction into several calls of `reduce`, joined by `chain`, so that lines stay near 1 MB, unless the formula or a single step is longer.
+`tools/from_ganak.py` makes certificates for `arjun`, or `components` if Arjun did not run, from the files of `ganak --compile C --certify P`.
+`tools/from_arjun.py` makes those for `simplify` from the file of `arjun --certify`.
 
 ## 12. The library `sat`
 
@@ -286,4 +291,4 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 ## 13. Not specified yet
 
-DIMACS input, other preprocessing, projection, weights, hashes of libraries, limits on time and memory.
+DIMACS input, SBVA, weights, hashes of libraries, limits on time and memory.

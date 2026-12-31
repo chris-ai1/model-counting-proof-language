@@ -45,26 +45,27 @@ theorem toFormula_scope {n : Nat} {cs : List (List Int)} (hc : InScope n cs) : (
   simp only [toFormula, toLit]
   omega
 
-theorem lit_holds (r : List Bool) {l : Int} (h : l ≠ 0) : lit (ofRow (false :: r)) l = (toLit l).holds (ofRow r) := by
+theorem lit_holds (σ : Assignment) {l : Int} (h : l ≠ 0) : lit σ l = (toLit l).holds (fun v => σ (v + 1)) := by
   obtain ⟨v, hv⟩ : ∃ v, l.natAbs = v + 1 := ⟨l.natAbs - 1, by omega⟩
-  have e : ofRow (false :: r) (v + 1) = ofRow r v := by simp [ofRow]
   unfold lit toLit Lit.holds
-  rw [hv, e, Nat.add_sub_cancel]
+  rw [hv, Nat.add_sub_cancel]
   by_cases h1 : l < 0
-  · rw [ite_eq_left h1, decide_eq_false (by omega)]; cases ofRow r v <;> rfl
-  · rw [ite_eq_right h1, decide_eq_true (by omega)]; cases ofRow r v <;> rfl
+  · rw [ite_eq_left h1, decide_eq_false (by omega)]; show _ = (σ (v + 1) == false); cases σ (v + 1) <;> rfl
+  · rw [ite_eq_right h1, decide_eq_true (by omega)]; show _ = (σ (v + 1) == true); cases σ (v + 1) <;> rfl
 
-theorem cnf_holds {n : Nat} (r : List Bool) {cs : List (List Int)} (hc : InScope n cs) :
-    cnf (ofRow (false :: r)) cs = (toFormula n cs).holds (ofRow r) := by
+theorem cnf_holds {n : Nat} (σ : Assignment) {cs : List (List Int)} (hc : InScope n cs) :
+    cnf σ cs = (toFormula n cs).holds (fun v => σ (v + 1)) := by
   apply Bool.eq_iff_iff.mpr
   simp only [cnf, clause, Formula.holds, toFormula, Cert.clauseHolds, List.all_map, List.all_eq_true, Function.comp, List.any_map,
     List.any_eq_true]
   refine forall_congr' fun c => forall_congr' fun hm => exists_congr fun l => and_congr_right fun hl => ?_
-  rw [lit_holds r (hc c hm l hl).1]
+  rw [lit_holds σ (hc c hm l hl).1]
+
+theorem row_shift (r : List Bool) : (fun v => ofRow (false :: r) (v + 1)) = ofRow r := funext fun v => by simp [ofRow]
 
 theorem table_count {n : Nat} {cs : List (List Int)} (hc : InScope n cs) :
     ((table n).countP fun r => cnf (ofRow r) cs) = (toFormula n cs).count := by
   rw [table, List.countP_map, Formula.count, ← count_rows]
-  exact congrArg (List.countP · (rows n)) (funext fun r => cnf_holds r hc)
+  exact congrArg (List.countP · (rows n)) (funext fun r => (cnf_holds _ hc).trans (by rw [row_shift]))
 
 end Cert.Cnf
