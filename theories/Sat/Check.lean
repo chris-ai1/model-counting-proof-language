@@ -1,6 +1,9 @@
 import Sat.Theorem
 import ProofKit.Sealed
+import ProofKit.Compile
 
-def main : List String → IO UInt32 := Cert.sealedMain Cert.Sat.proven [
+compile_library sat
+
+def main : List String → IO UInt32 := Cert.sealedMain Cert.Sat.proven sat.ready [
   ("sat", include_str "../Sat/sat.lib"),
   ("cnf", include_str "../Cnf/cnf.lib")]

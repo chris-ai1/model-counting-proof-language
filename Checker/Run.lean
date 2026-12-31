@@ -37,19 +37,36 @@ def timed {α} (r : IO.Ref Nat) (f : Unit → α) : M α := do
 structure Source where
   handle : IO.FS.Stream
   name : String
+  /-- What was read last, and the place in it up to which it is used -/
+  block : IO.Ref (ByteArray × Nat)
   number : IO.Ref Nat
   read : IO.Ref Nat
   check : IO.Ref Nat
 
+/-- The next line, without its end. `none`: there is no more. `start`: the part of it from the blocks before -/
+partial def Source.line (s : Source) (start : ByteArray := .empty) : IO (Option ByteArray) := do
+  let (b, i) ← s.block.get
+  if i < b.size then
+    let j := Read.after (· != 10) b i
+    s.block.set (b, j + 1)
+    let part := b.extract i j
+    let l := if start.isEmpty then part else start ++ part
+    if j < b.size then return some l else s.line l
+  else
+    let b ← s.handle.read 65536
+    if b.isEmpty then return if start.isEmpty then none else some start
+    s.block.set (b, 0)
+    s.line start
+
 /-- The next line that is not empty, if there is one -/
 partial def Source.next (s : Source) (n : Parse.Names) (k : Nat) : M (Option Read.Line) := do
   let start ← IO.monoNanosNow
-  let l ← s.handle.getLine
+  let l ← s.line
   let stop ← IO.monoNanosNow
   s.read.modify (· + (stop - start))
-  if l.isEmpty then return none
+  let some l := l | return none
   s.number.modify (· + 1)
-  let r : Except String (Read.Line × Nat) ← timed s.read fun _ => (Read.line n k).run l.toUTF8 |>.run 0
+  let r : Except String (Read.Line × Nat) ← timed s.read fun _ => (Read.line n k).run l |>.run 0
   match r with
   | .ok (.empty, _) => s.next n k
   | .ok (l, _) => return some l
@@ -89,10 +106,11 @@ structure Result where
   answer : Value
   accepted : Accepted lib input answer
 
-/-- `load`: the library of this name, with those that it extends. -/
-def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : String) : M Result := do
+/-- `load`: the library of this name, with those that it extends. `ready`: how to run its functions; the type says that they do the same. -/
+def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : String) (ready : (lib : Library) → Ready lib := Library.ready) :
+    M Result := do
   let handle : IO.FS.Stream ← if certFile = "-" then IO.getStdin else IO.FS.Stream.ofHandle <$> IO.FS.Handle.mk certFile .read
-  let s : Source := ⟨handle, certFile, ← IO.mkRef 0, ← IO.mkRef 0, ← IO.mkRef 0⟩
+  let s : Source := ⟨handle, certFile, ← IO.mkRef (.empty, 0), ← IO.mkRef 0, ← IO.mkRef 0, ← IO.mkRef 0⟩
   let some (.library name) ← s.next {} 0 | throw s!"{certFile}: the first line has to be 'library' and a name"
   let d ← load name
   if d.answer.isNone then throw s!"{name}.lib: the library has no 'answer'"
@@ -103,7 +121,7 @@ def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : Str
   let input ← match r with
     | .ok v => pure v
     | .error e => throw s!"{inputFile}: {e}"
-  let r : Except String { a // Accepted lib input a } ← ExceptT.lift (runAll o d.names lib.ready s input 0 (.start lib)).run
+  let r : Except String { a // Accepted lib input a } ← ExceptT.lift (runAll o d.names (ready lib) s input 0 (.start lib)).run
   if o.time then IO.eprintln s!"read {(← s.read.get) / 1000000} ms, check {(← s.check.get) / 1000000} ms"
   let ⟨a, ha⟩ ← ExceptT.mk (pure r)
   return ⟨name, lib, input, a, ha⟩

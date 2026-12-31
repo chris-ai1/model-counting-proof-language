@@ -15,11 +15,12 @@ partial def loadFrom (texts : List (String × String)) (name : String) : M Parse
   | .ok d => return d
   | .error e => throw s!"{name}.lib, {e}"
 
-/-- An accepted certificate counts only if the library that was run is the one that is proven. -/
-def sealedMain (p : Proven) (texts : List (String × String)) (args : List String) : IO UInt32 := do
+/-- An accepted certificate counts only if the library that was run is the one that is proven.
+`compiled`: its functions as Lean code, from `compile_library`. -/
+def sealedMain (p : Proven) (compiled : Ready p.lib) (texts : List (String × String)) (args : List String) : IO UInt32 := do
   match options args with
   | (o, [c, i]) =>
-    let r ← (go o (loadFrom texts) c i).run
+    let r ← (go o (loadFrom texts) c i fun lib => if h : p.lib = lib then h ▸ compiled else lib.ready).run
     match r with
     | .ok r =>
       if h : p.lib = r.lib then sayProven p r.input r.answer (p.sound (h ▸ r.accepted)); return 0

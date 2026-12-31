@@ -239,6 +239,16 @@ inductive Ty where
   | cons (t rest : Ty)
 deriving DecidableEq
 
+/-- For the compiled program: the same object is equal without a look inside. -/
+def Ty.decEqFast (a b : Ty) : Decidable (a = b) :=
+  have h : withPtrEq a b (fun _ => @decide _ (instDecidableEqTy.decEq a b)) (fun h => by simp [h]) = @decide _ (instDecidableEqTy.decEq a b) := rfl
+  match e : withPtrEq a b (fun _ => @decide _ (instDecidableEqTy.decEq a b)) (fun h => by simp [h]) with
+  | true => isTrue (by simpa [e] using h.symm)
+  | false => isFalse (by simpa [e] using h.symm)
+
+@[csimp] theorem Ty.decEq_eq : @instDecidableEqTy = @Ty.decEqFast := by
+  funext a b; exact Subsingleton.elim _ _
+
 /-- Checks data that a certificate writes down. Types with invariants are refused: only functions can give those. -/
 def Ty.check : Ty → Value → Bool
   | .int, .int _ => true

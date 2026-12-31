@@ -54,10 +54,10 @@ the checker, as nobody knows when an entry can be deleted.
 
 Random 3-CNFs, times in seconds on one core:
 
-| Variables, clauses | `ganak`, only the count | `ganak --unicert` | our `check` | upstream's `certify` | certificate |
+| Variables, clauses | `ganak`, only the count | `ganak --unicert` | our `check-arjun` | upstream's `certify` | certificate |
 |---|---|---|---|---|---|
-| 70, 210 | 1.2 | 1.2 | 2.3 | 0.8 | 12 MB |
-| 110, 374 | 3.5 | 17.9 | 102.5 | 53.0 | 604 MB |
+| 70, 210 | 1.2 | 1.2 | 0.6 | 0.8 | 12 MB |
+| 110, 374 | 3.5 | 17.9 | 30.0 | 53.0 | 604 MB |
 
 ## What is missing
 
@@ -91,13 +91,12 @@ another count.
 | 3 | Runs that only count: log cache hits, restarts and lemmas in Ganak | all solved runs without direct counters are `PROVEN` |
 | 4 | Weights, SBVA | default flags for all four kinds of counting |
 | 5 | Direct counters | all solved runs |
-| 6 | Libraries compiled to Lean code (2 to 5 times faster in a prototype), a binary format | check at most 3 times the solve time |
+| 6 | Libraries compiled to Lean code: done, 3 to 10 times faster. A binary format: reading is now a third of the time | check at most 3 times the solve time |
 
 ## Risks
 
-1. Large runs. Measured on random 3-CNFs: checking takes 2 to 6 times as long as `ganak --unicert`, and 2 to 3 times as long as upstream's own checker
-   (table above). On the large one, only counting is another 5 times faster than `--unicert`, as it may use everything. So compiled libraries
-   (phase 6) are needed for the target.
+1. Large runs. Measured on random 3-CNFs: checking takes at most 1.7 times as long as `ganak --unicert`, and is faster than upstream's own checker
+   (table above). On the large one, only counting is another 5 times faster than `--unicert`, as it may use everything: 9 times as fast as checking.
 2. Logs of runs that only count can be 1 to 10 GB per hour (guess).
 ## To decide
 

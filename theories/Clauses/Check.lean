@@ -1,6 +1,9 @@
 import Clauses.Theorem
 import ProofKit.Sealed
+import ProofKit.Compile
 
-def main : List String → IO UInt32 := Cert.sealedMain Cert.Clauses.proven [
+compile_library clauses
+
+def main : List String → IO UInt32 := Cert.sealedMain Cert.Clauses.proven clauses.ready [
   ("clauses", include_str "../Clauses/clauses.lib"),
   ("count", include_str "../Count/count.lib")]

@@ -59,6 +59,10 @@ A library is read into a small language, `Checker/Lang.lean`. That, and `Checker
 has to do again. They know nothing about variables, clauses or counts.
 `Checker/Fast.lean` is a faster evaluator, with a proof that it gives the same.
 
+The `check-LIBRARY` programs are 3 to 10 times faster than `check`: their library is compiled. `compile_library foo` (`ProofKit/Compile.lean`)
+turns each function into Lean code, with a proof that it gives the same, which Lean checks. If the code meets data that it does not expect, or refuses,
+the evaluator runs the function again. A function that changes a list inside of a list (`x[i][j] := e`) is not compiled; the build says so.
+
 - Data: integers, truth values, lists. A record is a list.
 - Expressions: a constant, a variable, one of 13 operators, a call of an earlier function by its number.
 - Statements: `x[i].. := e`, `require`, `if`, `for i < n:` with a number of rounds that is fixed at its start, one after the other,
@@ -86,7 +90,7 @@ To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
 2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` extends it.
-3. For `check-foo`, write `Check.lean`, like that of `Arjun`.
+3. For `check-foo`, write `Check.lean`, like that of `Arjun`. This also compiles the library; nothing has to be proven for it.
 4. Add a block for it to `lakefile.toml`.
 
 ## What is trusted
@@ -100,4 +104,4 @@ and say how they are written (`Formula.value` or `Formula.signed`, see `certifie
 
 ## Not there yet
 
-Inputs in DIMACS, and weights. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.
+Weights. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

@@ -1,7 +1,10 @@
 import Simplify.Theorem
 import ProofKit.Sealed
+import ProofKit.Compile
 
-def main : List String → IO UInt32 := Cert.sealedMain Cert.Simplify.proven [
+compile_library simplify
+
+def main : List String → IO UInt32 := Cert.sealedMain Cert.Simplify.proven simplify.ready [
   ("simplify", include_str "../Simplify/simplify.lib"),
   ("arjun", include_str "../Arjun/arjun.lib"),
   ("components", include_str "../Components/components.lib"),
