@@ -282,4 +282,51 @@ theorem Ways.root {cs n S V K W} (h : Ways cs n S V (fun σ => cnf σ cs = true 
     rw [h.dep σ τ fun v hv => ha v ⟨hv.1, hv.2.1, (in_and.mp hv).2⟩]
     exact h.cover τ ⟨hτ, rfl⟩
 
+/-! What a branch does to the sum -/
+
+/-- The weight of a literal, if its variable is shown. -/
+def sw (w : Nat → Bool → Num) (S : Nat) (l : Int) : Num := if S.testBit l.natAbs then w l.natAbs (decide (0 < l)) else 1
+
+/-- The sum of both weights of a variable, if it is shown. -/
+def ss (w : Nat → Bool → Num) (S : Nat) (v : Int) : Num := if S.testBit v.natAbs then w v.natAbs true + w v.natAbs false else 1
+
+/-- The factor of a branch with these literals and free variables. -/
+def fac (w : Nat → Bool → Num) (S : Nat) (lits free : List Int) : Num :=
+  free.foldl (fun x v => x * ss w S v) (lits.foldl (fun x l => x * sw w S l) 1)
+
+theorem Ways.lit_step {cs n S V Q K A W K'} {l : Int} (h : Ways cs n S V Q K A W) (h0 : l ≠ 0) (hn : l.natAbs ≤ n)
+    (d : V &&& 2 ^ l.natAbs = 0) (hk : ∀ i c, cs[i]? = some c → K'.testBit i = true → l ∈ c)
+    (hq : S.testBit l.natAbs = true → ∀ σ, Q σ → Cnf.lit σ l = true) (w : Nat → Bool → Num) :
+    ∃ W', Ways cs n S (V ||| 2 ^ l.natAbs) Q (K ||| K') (l :: A) W' ∧
+      total n ((V ||| 2 ^ l.natAbs) &&& S) w W' = total n (V &&& S) w W * sw w S l := by
+  refine ⟨_, h.lit h0 hn d hk hq, ?_⟩
+  unfold sw
+  cases hS : S.testBit l.natAbs
+  · rw [total_set w _ (P' := V &&& S) fun v _ _ => by rw [bit_part, hS]; simp]
+    simp only [Bool.not_false, Bool.true_or, Bool.and_true, Bool.false_eq_true, ite_false]
+    exact (mul_one _).symm
+  · rw [total_set w _ (P' := (V &&& S) ||| 2 ^ l.natAbs) fun v _ _ => by rw [bit_part, hS]; rfl]
+    simp only [Bool.not_true, Bool.false_or, ite_true]
+    refine total_lit w h0 hn ?_ h.dep
+    have := congrArg (·.testBit l.natAbs) d
+    simp only [Nat.testBit_and, Nat.testBit_two_pow_self, Bool.and_true, Nat.zero_testBit] at this
+    rw [Nat.testBit_and, this]; rfl
+
+theorem Ways.free_step {cs n S V Q K A W} {v : Nat} (h : Ways cs n S V Q K A W) (h1 : 1 ≤ v) (hn : v ≤ n) (d : V &&& 2 ^ v = 0)
+    (w : Nat → Bool → Num) : Ways cs n S (V ||| 2 ^ v) Q K A W ∧
+      total n ((V ||| 2 ^ v) &&& S) w W = total n (V &&& S) w W * ss w S v := by
+  refine ⟨h.free h1 hn d, ?_⟩
+  unfold ss
+  rw [Int.natAbs_natCast]
+  cases hS : S.testBit v
+  · rw [total_set w _ (P' := V &&& S) fun x _ _ => by rw [bit_part, hS]; simp]
+    simp only [Bool.false_eq_true, ite_false]
+    exact (mul_one _).symm
+  · rw [total_set w _ (P' := (V &&& S) ||| 2 ^ v) fun x _ _ => by rw [bit_part, hS]; rfl]
+    simp only [ite_true]
+    refine total_free w h1 hn ?_ h.dep
+    have := congrArg (·.testBit v) d
+    simp only [Nat.testBit_and, Nat.testBit_two_pow_self, Bool.and_true, Nat.zero_testBit] at this
+    rw [Nat.testBit_and, this]; rfl
+
 end Cert.Weights

@@ -157,4 +157,113 @@ theorem wunsat_ok : Keeps C weights.wunsat weights.wunsat.call := by
   refine ⟨n, cs1, vs, wl, fzero, hc, hv, hw, by decide, ?_, (Option.some.inj hr).symm⟩
   rw [(countF_num hw cs1 (setN vs)).2, fzero_num, total_congr (W' := fun _ => false) _ fun σ => by simp [extB, no], total_false]
 
+include hP hN in
+theorem wwhole_ok : Keeps C weights.wwhole weights.wwhole.call := by
+  intro args v ha h
+  refine (weighted_iff hN).mpr ?_
+  obtain ⟨x, z, rfl, hx, hz⟩ := promised2 ha
+  obtain ⟨n, cs, S, V, wl, o, K, x, W, hc, hw, ho, hd, hW, e, rfl⟩ := (wcomponent_iff hP).mp hx
+  obtain ⟨n2, cs2, vs, wl2, rfl⟩ := wproblem_ok.mp hz
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e0, h0, h⟩ := seq_some h
+  obtain ⟨e2, h2, h3⟩ := seq_some h
+  cases h1
+  obtain ⟨hq, rfl⟩ := require_some h0
+  obtain ⟨hq, q3⟩ := and_true hq
+  obtain ⟨q1, q2⟩ := and_true hq
+  obtain ⟨rfl, rfl⟩ := same_cnf (n := n2) (cs := cs2) q1 rfl rfl
+  have ew := same_ws (a := wl2) (b := wl) q3 rfl rfl
+  subst ew
+  obtain ⟨z, h1, h4⟩ := eq_true q2
+  cases h4
+  obtain ⟨hv, e'⟩ := setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints vs]) rfl).symm.trans h1)
+  cases Int.ofNat.inj (Value.int.inj e')
+  obtain ⟨hq, rfl⟩ := require_some h2
+  obtain ⟨h4, h5⟩ := and_true hq
+  obtain ⟨z, h6, h7⟩ := eq_true h4
+  cases h7
+  have h6 := (eval_op1 (x := ints o) rfl).symm.trans h6
+  rw [len_ints] at h6
+  have h6 : o.length = 0 := Int.ofNat.inj (Value.int.inj (Option.some.inj h6))
+  cases List.eq_nil_of_length_eq_zero h6
+  have hV : (V : Int) = (2 ^ (n + 1) : Nat) + -2 := by
+    obtain ⟨z, h1, h2⟩ := eq_true h5
+    cases h1
+    have hb : Op1.eval .bit (.int ((n + 1 : Nat) : Int)) = some (.int (2 ^ (n + 1) : Nat)) := op_bit _
+    rw [eval_op2 (x := .int (2 ^ (n + 1) : Nat)) (y := .int (-2)) ((eval_op1 rfl).trans hb) rfl] at h2
+    exact (Value.int.inj (Option.some.inj h2)).symm
+  have hV (v) (h1 : 1 ≤ v) (h2 : v ≤ n) : V.testBit v = true := by
+    have : V = 2 * (2 ^ n - 1) := by
+      have := Nat.pow_succ (n := 2) (m := n)
+      have := Nat.two_pow_pos n
+      omega
+    obtain ⟨v, rfl⟩ : ∃ w, v = w + 1 := ⟨v - 1, by omega⟩
+    rw [this, Nat.testBit_succ, Nat.mul_div_cancel_left _ (by omega), Nat.testBit_two_pow_sub_one]
+    exact decide_eq_true (by omega)
+  let P : Value := wcomponentValue n cs (setN vs) wl2 V [] K x
+  let Q : Value := wproblemValue n cs vs wl2
+  have hK : (∃ w, env = [P, Q, cnfValue n cs, w]) ∧
+      ∀ i c, cs[i]? = some c → K.testBit i = true ∨ ∀ σ, clause σ c = true := by
+    rcases ite_some h3 with ⟨-, h3⟩ | ⟨h1, h3⟩
+    · have := loop_inv (n := cs.length) (fun i e => (∃ w, e = [P, Q, cnfValue n cs, w]) ∧
+          ∀ j, j < i → ∀ c, cs[j]? = some c → K.testBit j = true ∨ ∀ σ, clause σ c = true)
+        h3 (by ev [weights.wwhole, List.replicate]) ⟨⟨_, rfl⟩, fun j h => absurd h (Nat.not_lt_zero j)⟩ (by
+          rintro i e e' hi ⟨⟨w, rfl⟩, ih⟩ h
+          have hand : Expr.eval weights.wwhole.calls [P, Q, cnfValue n cs, .int i]
+              (.op2 .and (.op2 .get (.var 0) (.const (.int 5))) (.op1 .bit (.var 3))) = some (.int (K &&& 2 ^ i : Nat)) :=
+            (eval_op2 rfl ((eval_op1 rfl).trans (op_bit i))).trans (op_meet _ _)
+          rcases ite_some h with ⟨-, h⟩ | ⟨h1, h⟩
+          · obtain ⟨hq, rfl⟩ := require_some h
+            rw [eval_call (run := components.tautology.call) rfl (vs := [ints cs[i]]) (by ev [get_cls hi])] at hq
+            refine ⟨⟨_, rfl⟩, fun j hj c hcj => ?_⟩
+            by_cases e : j = i
+            · subst e
+              rw [List.getElem?_eq_getElem hi] at hcj
+              cases hcj
+              exact .inr (tautology_some (hc _ (List.getElem_mem hi)) hq)
+            · exact ih j (by omega) c hcj
+          · cases h
+            have h1 := (eval_op2 hand rfl).symm.trans h1
+            rw [op_eq] at h1
+            refine ⟨⟨_, rfl⟩, fun j hj c hcj => ?_⟩
+            by_cases e : j = i
+            · subst e
+              left
+              cases ht : K.testBit j
+              · rw [(and_bit K j).mpr ht] at h1; cases h1
+              · rfl
+            · exact ih j (by omega) c hcj)
+      refine ⟨this.1, fun i c hi => this.2 i ?_ c hi⟩
+      exact (List.getElem?_eq_some_iff.mp hi).1
+    · cases h3
+      refine ⟨⟨_, rfl⟩, fun i c hi => .inl ?_⟩
+      have hb : Op1.eval .bit (.int cs.length) = some (.int (2 ^ cs.length : Nat)) := op_bit _
+      obtain ⟨y, h1, h2⟩ := op1_some h1
+      have h1 := (eval_op2 (x := .int K) (y := .int ((2 ^ cs.length : Nat) + -1)) rfl
+        ((eval_op2 (x := .int (2 ^ cs.length : Nat)) (y := .int (-1))
+          ((eval_op1 (x := .int cs.length) (by ev [weights.wwhole, List.replicate])).trans hb) rfl).trans rfl)).symm.trans h1
+      rw [op_eq] at h1
+      cases h1
+      have h2 : (!decide (Value.int K = .int ((2 ^ cs.length : Nat) + -1))) = false := Value.bool.inj (Option.some.inj h2)
+      have h2 : (K : Int) = (2 ^ cs.length : Nat) + -1 := by simpa using h2
+      have : K = 2 ^ cs.length - 1 := by
+        have := Nat.two_pow_pos cs.length
+        omega
+      rw [this, Nat.testBit_two_pow_sub_one]
+      exact decide_eq_true (List.getElem?_eq_some_iff.mp hi).1
+  obtain ⟨⟨w, rfl⟩, hK⟩ := hK
+  refine ⟨n, cs, vs, wl2, x, hc, hv, hw, hd, ?_, (Option.some.inj hr).symm⟩
+  rw [e, (countF_num hw cs (setN vs)).2]
+  have root := hW.root hV hK
+  rw [total_set (wfun wl2) W (P' := setN vs) fun v h1 h2 => by rw [Nat.testBit_and, hV v h1 h2, Bool.true_and]]
+  refine total_congr _ fun σ => Bool.eq_iff_iff.mpr ?_
+  rw [root σ, ext_iff]
+  constructor
+  · rintro ⟨τ, ha, hτ⟩
+    obtain ⟨s, hs, es⟩ := table_all n τ
+    exact ⟨s, hs, ⟨by rw [cnf_agree hc es]; exact hτ, rfl⟩, cut_agree fun v hv => (es v hv.1 hv.2.1).trans (ha v hv).symm⟩
+  · rintro ⟨r, hr, ⟨h1, -⟩, h2⟩
+    exact ⟨ofRow r, agree_of_cut h2.symm, h1⟩
+
 end Cert.Weights
