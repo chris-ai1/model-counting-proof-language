@@ -1,4 +1,5 @@
 import Checker.Parse
+import Std.Data.HashMap
 /-
 Reads data and the lines of a certificate, straight from their bytes. Every loop is a loop: long lists need no stack.
 -/
@@ -81,78 +82,102 @@ def data (b : ByteArray) : R Value := do
   if skip b i < b.size then unexpected b (skip b i)
   return v
 
-/-! The lines of a certificate. The state is the place in the line. -/
+/-! The lines of a certificate -/
 
-abbrev P := ReaderT ByteArray (StateT Nat R)
-
-def fail {α} : P α := do unexpected (← read) (← get)
-/-- Goes to the next token. Is there one? -/
-def more : P Bool := do
-  let b ← read
-  modify (skip b)
-  return (← get) < b.size
-def word : P String := do
-  discard more
-  let b ← read
-  let i ← get
-  let j := after isWord b i
-  if i = j then fail
-  set j
-  return text b i j
-def expect (s : String) : P Unit := do
-  discard more
-  let b ← read
-  let i ← get
-  if text b i (i + s.utf8ByteSize) != s then fail
-  set (i + s.utf8ByteSize)
-def address : P Nat := do
-  discard more
-  let b ← read
-  let i ← get
+/-- The end of a number. It may not go on as a word. -/
+@[inline] def numberEnd (b : ByteArray) (i : Nat) : R Nat :=
   let j := after isDigit b i
-  if i = j || after isWord b j != j then fail
-  set j
-  return number b i j 0
-partial def addresses (l : Array Nat := #[]) : P (List Nat) := do
-  if ← more then addresses (l.push (← address)) else return l.toList
+  if i = j || (if h : j < b.size then isWord b[j] else false) then unexpected b i else .ok j
 
-partial def type (n : Parse.Names) : P Ty := do
-  match ← word with
-  | "int" => return .int
-  | "bool" => return .bool
-  | "list" => expect "("; let t ← type n; expect ")"; return .list t
-  | t => match n.records.lookup t with
-    | some (_, t) => return t
-    | none => throw s!"unknown type '{t}'"
+/-- An address, before that of line `k`: its number, or `-n` for the `n`-th last one. That one is not needed after this line, so it is
+also deleted. -/
+@[inline] def address (b : ByteArray) (i k : Nat) (gone : List Nat) : R (Nat × List Nat × Nat) := do
+  if (if h : i < b.size then b[i] == 45 else false) then
+    let j ← numberEnd b (i + 1)
+    let n := number b (i + 1) j 0
+    if n = 0 || k < n then .error s!"there is no entry {text b i j}" else return (k - n, (k - n) :: gone, j)
+  else
+    let j ← numberEnd b i
+    return (number b i j 0, gone, j)
+
+/-- The arguments of a call. `gone`: the addresses that are deleted after it -/
+partial def arguments (b : ByteArray) (i k : Nat) (args : List Arg) (gone : List Nat) : R (List Arg × List Nat) :=
+  let i := skip b i
+  if h : i < b.size then
+    if b[i] == 91 then match value b i [] #[] .item with
+      | .ok (v, i) => arguments b i k (.data v :: args) gone
+      | .error e => .error e
+    else match address b i k gone with
+      | .ok (a, gone, i) => arguments b i k (.entry a :: args) gone
+      | .error e => .error e
+  else .ok (args.reverse, gone)
+
+partial def addresses (b : ByteArray) (i k : Nat) (gone : List Nat) : R (List Nat) := do
+  let i := skip b i
+  if i < b.size then
+    let (a, _, i) ← address b i k []
+    addresses b i k (a :: gone)
+  else return gone.reverse
+
+def wordAt (b : ByteArray) (i : Nat) : R (String × Nat) :=
+  let i := skip b i
+  let j := after isWord b i
+  if i = j then unexpected b i else .ok (text b i j, j)
+
+partial def type (n : Parse.Names) (b : ByteArray) (i : Nat) : R (Ty × Nat) := do
+  let expect (c : UInt8) (i : Nat) : R Nat :=
+    let i := skip b i
+    if (if h : i < b.size then b[i] == c else false) then .ok (i + 1) else unexpected b i
+  match ← wordAt b i with
+  | ("int", i) => return (.int, i)
+  | ("bool", i) => return (.bool, i)
+  | ("list", i) => do
+    let (t, i) ← type n b (← expect 40 i)
+    return (.list t, ← expect 41 i)
+  | (t, i) => match n.records.lookup t with
+    | some (_, t) => return (t, i)
+    | none => .error s!"unknown type '{t}'"
 
 inductive Line where
   | empty
   | library (name : String)
   | cmds (l : List Cmd)
 
-/-- `k`: the next address -/
-def line (n : Parse.Names) (k : Nat) : P Line := do
-  if !(← more) then return .empty
-  let start ← get
-  let l ← match ← word with
-    | "library" => pure (.library (← word))
-    | "delete" => pure (.cmds ((← addresses).map .delete))
-    | _ =>
-      set start
-      let a ← address
-      expect ":="
-      let c ← match ← word with
-        | "literal" =>
-          let t ← type n
-          let (v, i) ← value (← read) (← get) [] #[] .item
-          set i
-          pure (Cmd.literal t v)
-        | x =>
-          let some (f, _) := n.fn? x | throw s!"unknown function '{x}'"
-          pure (.call f (← addresses))
-      if a ≠ k then throw s!"the next address is {k}"
-      pure (.cmds [c])
-  if ← more then fail
-  return l
+/-- What is looked up in a library while reading -/
+structure Names where
+  names : Parse.Names := {}
+  fns : Std.HashMap String Nat := {}
+
+def Names.of (n : Parse.Names) : Names := ⟨n, .ofList (n.fns.mapIdx fun i f => (f.name, i))⟩
+
+/-- `k`: the address of what the line makes. It may be written in front, for people. -/
+def line (n : Names) (k : Nat) (b : ByteArray) : R Line := do
+  let i := skip b 0
+  if h : i < b.size then
+    let i ← if isDigit b[i] then do
+        let j ← numberEnd b i
+        let e := skip b j
+        if (if h : e + 1 < b.size then b[e] == 58 && b[e + 1] == 61 else false) then
+          if number b i j 0 ≠ k then .error s!"the next address is {k}" else pure (e + 2)
+        else unexpected b e
+      else pure i
+    let (w, j) ← wordAt b i
+    match w with
+    | "literal" =>
+      let (t, j) ← type n.names b j
+      let (v, j) ← value b j [] #[] .item
+      if skip b j < b.size then unexpected b (skip b j)
+      return .cmds [.literal t v]
+    | "delete" => return .cmds ((← addresses b j k []).map .delete)
+    | "library" =>
+      let (l, j) ← wordAt b j
+      if skip b j < b.size then unexpected b (skip b j)
+      return .library l
+    | _ => match n.fns[w]? with
+      | some f =>
+        let (args, gone) ← arguments b j k [] []
+        return .cmds (.call f args :: gone.map .delete)
+      | none => .error s!"unknown function '{w}'"
+  else return .empty
 
 end Cert.Read

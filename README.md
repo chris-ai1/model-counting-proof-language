@@ -7,6 +7,7 @@
     .lake/build/bin/check examples/five.cert examples/five.input
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
+It can be compressed with `gzip` or `zstd`; that costs almost no time, and makes it 4 to 6 times smaller.
 The input is a file with data, or a CNF in DIMACS (`examples/projected.cnf`).
 Its first line, such as `library count`, names the library, and `check` finds that in `theories/Count/count.lib`. So a certificate can be anywhere.
 Run `check` in this directory.

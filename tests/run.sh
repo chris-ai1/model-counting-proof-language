@@ -37,6 +37,18 @@ t "REJECTED 3 := define .. is refused" check tests/hole.cert tests/hole.input
 t "REJECTED 3 := define .. is refused" check-arjun tests/hole.cert tests/hole.input
 t "REJECTED 5 := flips .. is refused" check-arjun tests/flip.cert tests/hole.input
 t "REJECTED 8 := imply .. is refused" check-components tests/chosen.cert tests/hole.input
+# Without addresses, and with data inside of calls
+both 24 count tests/short.cert examples/five.input
+t "REJECTED 2 := free .. is refused" check-count tests/again.cert examples/five.input
+t "REJECTED tests/far.cert, line 3: there is no entry -2" check-count tests/far.cert examples/five.input
+t "REJECTED 0 := free .. is refused" check-count tests/data.cert examples/five.input
+# Compressed, and cut off
+tmp=$(mktemp -d)
+gzip -c examples/arjun.cert > "$tmp/a"
+both 22 arjun "$tmp/a" examples/arjun.cnf
+(cat examples/arjun.cert; echo '# cut off'; seq 99999) | gzip -c | head -c 9000 > "$tmp/b"
+.lake/build/bin/check-arjun "$tmp/b" examples/arjun.cnf 2> /dev/null | grep -q '^REJECTED' && echo "ok    cut off" || { echo "WRONG cut off"; bad=1; }
+rm -r "$tmp"
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input
 t "REJECTED 10 := whole .. is refused" check-components tests/helper.cert tests/helper.input

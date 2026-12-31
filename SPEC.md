@@ -101,15 +101,19 @@ Only the parser knows these:
 ## 4. Certificate files
 
     library NAME
-    ADDRESS := literal TYPE VALUE
-    ADDRESS := FUNCTION ADDRESS ...
-    delete ADDRESS ...
+    [ADDRESS :=] literal TYPE VALUE
+    [ADDRESS :=] FUNCTION ARGUMENT ...
+    delete ENTRY ...
 
-- Addresses are 0, 1, 2, ... in this order, and are never used again.
+- Addresses are 0, 1, 2, ... in this order, and are never used again. Writing them in front is optional, for people; a wrong one is an error.
+- An entry is an address, or `-n` for the `n`-th last entry before this line. That one is deleted after the line.
+- An argument is an entry, or a list written down there: `free 4`, `permute -1 [2, 3, 0, 1]`. This takes no address. The list is
+  checked for the type of the parameter, as for `literal`.
 - `literal`: the value must have the form of the type. A record with an invariant is refused.
 - Call: the type of each argument must be exactly that of the parameter. If the type of the result has no invariant inside, the result must
   have the form of that type, as for `literal`.
 - `delete`: the entry must still exist.
+- The file can be compressed with `gzip` or `zstd`. The checker runs these programs for that; they need no trust, as nothing in a certificate does.
 - Each command is one line. A checker reads one line at a time, so long data is best cut into several entries.
 - At the end of the file, the last entry must be there, and have the type of the answer. Its first field must equal the input. Its
   second field is the answer.
