@@ -186,4 +186,100 @@ theorem between_iff {n : Nat} {cs : List (List Int)} {outer : List Int} {wl : Li
       refine sumOn_congr (fun σ => ?_) _
       rw [low_of_cut (cut_cut n _ _), Bool.and_true, hW.dep _ σ fun v hv => cut_in hv]
 
+/-! `Weighted` -/
+
+theorem den_some {e : Expr} {env : Env} {q : Frac} (h : (Expr.op2 .lt (.const (.int 0)) (.op2 .get e (.const (.int 2)))).eval C env = some (.bool true))
+    (he : e.eval C env = some q.value) : 0 < q.den := by
+  simpa [Expr.eval, he, Frac.value, op_get, get2, op_lt] using h
+
+theorem den_eval {e : Expr} {env : Env} {q : Frac} (he : e.eval C env = some q.value) (h : 0 < q.den) :
+    (Expr.op2 .lt (.const (.int 0)) (.op2 .get e (.const (.int 2)))).eval C env = some (.bool true) := by
+  simp [Expr.eval, he, Frac.value, op_get, get2, op_lt, h]
+
+theorem weighted_iff (hC : C[51]? = some weights.Weighted.invariant.call) {v : Value} : weights.Weighted.Ok C v ↔ IsWeighted v := by
+  have c2 : weights.Weighted.invariant.calls[2]? = some cnf.wellFormed.call := rfl
+  have c47 : weights.Weighted.invariant.calls[47]? = some weights.okWeights.call := rfl
+  have c44 : weights.Weighted.invariant.calls[44]? = some weights.numEqual.call := rfl
+  have c50 : weights.Weighted.invariant.calls[50]? = some weights.weightedCount.call := rfl
+  constructor
+  · rintro ⟨⟨x, _, rfl, hP, y, _, e, hy, e'⟩, _, _, hr, e'', h⟩
+    cases e; cases e'; cases e''
+    cases hC.symm.trans hr
+    obtain ⟨_, h1, h⟩ := call_some h
+    cases h1
+    obtain ⟨n, cs, vs, wl, rfl⟩ := wproblem_ok.mp hP
+    obtain ⟨q, rfl⟩ := (num_ok _).mp hy
+    obtain ⟨h, h4⟩ := and_true h
+    obtain ⟨h, h3⟩ := and_true h
+    obtain ⟨h1, h2⟩ := and_true h
+    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
+    rw [eval_call c47 (vs := [.int n, wsValue wl]) rfl, okWeights_run] at h2
+    have hw := okB_iff.mp (Value.bool.inj (Option.some.inj h2))
+    have hd := den_some h3 rfl
+    cases e : weights.weightedCount.call [wproblemValue n cs vs wl] with
+    | none => simp [Expr.eval, c44, c50, op_push, e] at h4
+    | some a =>
+      obtain ⟨hv, rfl⟩ := weightedCount_some hc hw e
+      simp [Expr.eval, c44, c50, op_push, e, numEqual_run] at h4
+      exact ⟨n, cs, vs, wl, q, hc, hv, hw, hd, (feq_iff (by omega) (by have := (countF_num hw cs (setN vs)).1; omega)).mp h4, rfl⟩
+  · rintro ⟨n, cs, vs, wl, q, hc, hv, hw, hd, hx, rfl⟩
+    refine ⟨⟨_, _, rfl, wproblem_ok.mpr ⟨_, _, _, _, rfl⟩, _, _, rfl, (num_ok _).mpr ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
+    refine and_eval (and_eval (and_eval ?_ ?_) (den_eval rfl hd)) ?_
+    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call c47 (vs := [.int n, wsValue wl]) rfl, okWeights_run, okB_iff.mpr hw]
+    · simp [Expr.eval, c44, c50, op_push, weightedCount_run hc hv hw, numEqual_run,
+        (feq_iff (by omega) (by have := (countF_num hw cs (setN vs)).1; omega)).mpr hx]
+
+/-! `WComponent` -/
+
+theorem wcomponent_iff (hC : C[55]? = some weights.WComponent.invariant.call) {v : Value} : weights.WComponent.Ok C v ↔ IsWComponent v := by
+  have c1 : weights.WComponent.invariant.calls[1]? = some cnf.inScope.call := rfl
+  have c2 : weights.WComponent.invariant.calls[2]? = some cnf.wellFormed.call := rfl
+  have c47 : weights.WComponent.invariant.calls[47]? = some weights.okWeights.call := rfl
+  have c54 : weights.WComponent.invariant.calls[54]? = some weights.between.call := rfl
+  constructor
+  · rintro ⟨⟨x1, _, rfl, hF, x2, _, e1, ⟨S, rfl⟩, x3, _, e2, hW, x4, _, e3, ⟨V, rfl⟩, x5, _, e4, ho, x6, _, e5, ⟨K, rfl⟩,
+      x7, _, e6, hx, e7⟩, _, _, hr, e8, h⟩
+    cases e1; cases e2; cases e3; cases e4; cases e5; cases e6; cases e7; cases e8
+    cases hC.symm.trans hr
+    obtain ⟨_, h1, h⟩ := call_some h
+    cases h1
+    obtain ⟨n, cs, rfl⟩ := cnf_ok.mp hF
+    obtain ⟨wl, rfl⟩ := (ws_ok _).mp hW
+    obtain ⟨outer, rfl⟩ := (ints_ok _).mp ho
+    obtain ⟨x, rfl⟩ := (num_ok _).mp hx
+    obtain ⟨h, h8⟩ := and_true h
+    obtain ⟨h, h7⟩ := and_true h
+    obtain ⟨h, h6⟩ := and_true h
+    obtain ⟨h, h5⟩ := and_true h
+    obtain ⟨h, h4⟩ := and_true h
+    obtain ⟨h, h3⟩ := and_true h
+    obtain ⟨h1, h2⟩ := and_true h
+    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
+    rw [eval_call c47 (vs := [.int n, wsValue wl]) rfl, okWeights_run] at h2
+    have hw := okB_iff.mp (Value.bool.inj (Option.some.inj h2))
+    rw [eval_call c1 (vs := [.int n, ints outer]) rfl, inScope_run] at h3
+    have ho := scopeB_iff.mp (Value.bool.inj (Option.some.inj h3))
+    obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h4)
+    obtain ⟨V, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h5)
+    obtain ⟨K, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h6)
+    have hd := den_some h7 rfl
+    rw [eval_call c54 (vs := [cnfValue n cs, .int S, wsValue wl, .int V, ints outer, .int K, x.value]) rfl, between_run hc ho hw] at h8
+    obtain ⟨W, hW, e⟩ := (between_iff hc ho hw hd).mp (Value.bool.inj (Option.some.inj h8))
+    exact ⟨n, cs, S, V, wl, outer, K, x, W, hc, hw, ho, hd, hW, e, rfl⟩
+  · rintro ⟨n, cs, S, V, wl, outer, K, x, W, hc, hw, ho, hd, hW, e, rfl⟩
+    refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ws_ok _).mpr ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl,
+      (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (num_ok _).mpr ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
+    refine and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval ?_ ?_) ?_) ?_) ?_) ?_) (den_eval rfl hd)) ?_
+    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call c47 (vs := [.int n, wsValue wl]) rfl, okWeights_run, okB_iff.mpr hw]
+    · rw [eval_call c1 (vs := [.int n, ints outer]) rfl, inScope_run, scopeB_iff.mpr ho]
+    · exact le_eval rfl rfl (Int.natCast_nonneg _)
+    · exact le_eval rfl rfl (Int.natCast_nonneg _)
+    · exact le_eval rfl rfl (Int.natCast_nonneg _)
+    · rw [eval_call c54 (vs := [cnfValue n cs, .int S, wsValue wl, .int V, ints outer, .int K, x.value]) rfl, between_run hc ho hw,
+        (between_iff hc ho hw hd).mpr ⟨W, hW, e⟩]
+
 end Cert.Weights
