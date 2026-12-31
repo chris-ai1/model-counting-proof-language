@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build check check-count check-clauses check-components check-arjun check-simplify check-sat || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-sat || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -46,4 +46,10 @@ t "REJECTED this checker is for another library, not 'broken'" check-count tests
 t "REJECTED the library 'components' is not the one that is proven" check-arjun examples/components.cert examples/components.input
 t "REJECTED there is no library 'broken'" check tests/broken.cert tests/broken.input
 t "REJECTED cnf.lib: the library has no 'answer'" check tests/base.cert tests/broken.input
+# Imports: a library that two others share is read once; clashes of names, two answers and circles are errors.
+t "ACCEPTED 22" check --libraries tests tests/diamond.cert examples/arjun.cnf
+t "REJECTED open.lib, the imported libraries have different answers, so 'answer' has to name one" check --libraries tests tests/open.cert examples/arjun.cnf
+t "REJECTED clash.lib, sat.lib, line 59: 'start' exists already" check --libraries tests tests/clash.cert examples/arjun.cnf
+t "REJECTED loop.lib, line 1: 'loop' imports itself" check --libraries tests tests/loop.cert examples/arjun.cnf
+t "REJECTED late.lib, line 5: 'import' has to come first" check --libraries tests tests/late.cert examples/arjun.cnf
 exit $bad

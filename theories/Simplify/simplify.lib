@@ -1,6 +1,6 @@
 # For certificates that only simplify a problem, as Arjun does on its own: the answer is not a count, but another problem, and a number
 # k. The count of the first problem is that of the second, times 2 for each of k variables. The steps are those of arjun.
-extends arjun
+import arjun
 
 # What is left
 record Simpler(problem: Problem, k: int)

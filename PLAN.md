@@ -33,7 +33,7 @@ solvers. A mistake there cannot make a wrong count pass.
                              Ganak's part:    c := the count of Q
                              last line:       back r c, the count of P
 
-`arjun.lib` extends `components.lib`, so both parts are in one certificate, and use the same entry `Q`. No step is trusted to
+`arjun.lib` imports `components.lib`, so both parts are in one certificate, and use the same entry `Q`. No step is trusted to
 connect them.
 
 ## Done

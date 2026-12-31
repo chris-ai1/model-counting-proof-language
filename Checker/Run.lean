@@ -106,7 +106,7 @@ structure Result where
   answer : Value
   accepted : Accepted lib input answer
 
-/-- `load`: the library of this name, with those that it extends. `ready`: how to run its functions; the type says that they do the same. -/
+/-- `load`: the library of this name, with those that it imports. `ready`: how to run its functions; the type says that they do the same. -/
 def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : String) (ready : (lib : Library) → Ready lib := Library.ready) :
     M Result := do
   let handle : IO.FS.Stream ← if certFile = "-" then IO.getStdin else IO.FS.Stream.ofHandle <$> IO.FS.Handle.mk certFile .read

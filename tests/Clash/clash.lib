@@ -1,0 +1,3 @@
+# Both libraries have a function 'start'.
+import components
+import sat
