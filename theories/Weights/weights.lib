@@ -15,7 +15,7 @@
 # can still be part of a model of F, at most the ways that make the clauses of the component true. Weights are not ordered, so
 # here there is a set of ways between these two, and x is the sum of their weights. At the root the two are the same set, and x
 # is the weighted count. The search may only decide shown variables.
-extends components
+import components
 
 # The number (re + im i) / den. No function gives one with den <= 0, but a certificate can write one down, so the functions
 # that take a number from it check this.
