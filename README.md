@@ -6,6 +6,11 @@
 
     .lake/build/bin/check examples/five.cert examples/five.input
 
+Random tests, after `tests/run.sh`; each file says at its top what it takes:
+
+    mkdir -p /tmp/r && python3 tests/random/gen_tables.py 1 300 /tmp/r ok .lake/build/bin/check-tables
+    python3 tests/random/mut.py 1 300 /tmp/r gen_tables .lake/build/bin/check-tables
+
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
 The input is a file with data, or a CNF in DIMACS (`examples/projected.cnf`).
 Its first line, such as `library count`, names the library, and `check` finds that in `theories/Count/count.lib`. So a certificate can be anywhere.
@@ -19,6 +24,7 @@ Run `check` in this directory.
 | `theories/Foo/` | `foo.lib`, its proof (`Theorem.lean`, `Proof/`), the program `check-foo` (`Check.lean`) | all of these, and the theories that it imports |
 | `examples/` | certificates and their inputs | |
 | `tests/` | `run.sh`, a wrong library, certificates that are refused | |
+| `tests/random/` | random formulas with certificates that must give the count of brute force, and certificates with one change | |
 | `tools/` | makes certificates from what SAT solvers write | |
 
 | Part | Where | Who relies on it |
