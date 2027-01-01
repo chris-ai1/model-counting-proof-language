@@ -1,0 +1,5 @@
+library count
+empty
+# Entry 0 is deleted after its use in the next line.
+free -1
+free 0

@@ -40,7 +40,7 @@ def sat(n, cs, name, f):
     model = [l for l in model if 0 < abs(l) <= n]
     if not model and any(cs) or [] in cs:
         die("no model in " + name)
-    f.write(f"1 := literal list(int) {sh(model)}\n2 := sat 0 1\n")
+    f.write(f"1 := sat 0 {sh(model)}\n")
 
 
 def unsat(n, cs, name, f):
@@ -96,9 +96,8 @@ def unsat(n, cs, name, f):
 
     def put(piece):
         nonlocal s, a
-        f.write(f"{a} := literal int {size}\n{a + 1} := literal list(Lemma) [{','.join(piece)}]\n"
-                f"{a + 2} := derive {s} {a} {a + 1}\ndelete {s} {a} {a + 1}\n")
-        s, a = a + 2, a + 3
+        f.write(f"{a} := derive {s} ={size} [{','.join(piece)}]\ndelete {s}\n")
+        s, a = a, a + 1
     piece, long = [], 0
     if [] in cs:
         last = cs.index([])
@@ -113,7 +112,7 @@ def unsat(n, cs, name, f):
             put(piece)
     if last is None:
         die("the proof has no empty clause")
-    f.write(f"{a} := literal int {last}\n{a + 1} := unsat {s} {a}\n")
+    f.write(f"{a} := unsat {s} ={last}\n")
 
 
 if len(sys.argv) != 5 or sys.argv[1] not in ("sat", "unsat"):
@@ -122,5 +121,5 @@ n, cs = read_cnf(sys.argv[2])
 with open(sys.argv[4] + ".input", "w") as f:
     f.write(sh([n, cs]) + "\n")
 with open(sys.argv[4] + ".cert", "w") as f:
-    f.write(f"library sat\n0 := literal Formula {sh([n, cs])}\n")
+    f.write("library sat input\n")
     (sat if sys.argv[1] == "sat" else unsat)(n, cs, sys.argv[3], f)
