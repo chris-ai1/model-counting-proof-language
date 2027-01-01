@@ -187,6 +187,12 @@ srcDir = "theories"
 root = "Cubes.Check"
 needs = ["cubes.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
+# The mathematics of horn.lib. The proof of the library itself is not written yet, so there is no check-horn.
+[[lean_lib]]
+name = "Horn"
+srcDir = "theories"
+globs = ["Horn.Proof.+"]
+
 [[input_file]]
 name = "ganak.lib"
 path = "theories/Ganak/ganak.lib"

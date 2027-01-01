@@ -1,0 +1,485 @@
+# Hidden variables that are forced: the count with each of them at its least value.
+#
+# For projected counting where the hidden variables are gates. A gate y has a literal, y or -y, that some clauses force:
+# such a clause has this literal, and no forced literal of another gate. Once all its other literals are false, the
+# forced literal has to be true. The gates have an order in which each comes after the gates that its forcing clauses
+# read. So for each assignment of the variables that are no gates there is a least assignment: go through the gates in
+# this order, and make the forced literal of a gate true if one of its forcing clauses has all other literals false,
+# and false otherwise. In a model of F, each forced literal that is true there is true as well.
+#
+# A Horn says what is known about the least assignment, with decision diagrams over the variables that are no gates:
+#   out    a node that no model of F makes true: what unit propagation finds. All that follows is said where it is false
+#   fix    literals of variables that are no gates, which are true there
+#   func   of some gates: the node that is true where the forced literal is true in the least assignment
+#   up     of each gate: a node that is true where the forced literal is true in a model of F
+#   parts  each a set of clauses with a node 'bad': no model of F makes it true, and where it is false, these clauses
+#          are true in the least assignment
+# A part becomes a Relation of the library diagrams, with all gates taken out at once: where it is not bad, the least
+# assignment is a value for the gates. The library diagrams cannot do this step by step: taking one gate out of the
+# clauses that use it leaves diagrams over the other gates, and these grow.
+#
+# Only the gates that a test reads need a function. The clauses that force a gate are true in the least assignment as
+# they are (hornForcing), and so is a clause with the other literal of a gate, if each clause that forces the gate has
+# the negation of one of its literals (hornCovered): where the gate is forced, that literal is true.
+#
+# All diagrams are nodes of one list, so that two functions are equal if their nodes are. And all that is known about
+# 'and' and 'or' of two nodes is one list of facts, which every function here can look up. The prover adds nodes and
+# facts as it goes: a fact for each pair of nodes that it computed, once, however often the pair is met.
+import diagrams
+
+# Node r is the 'and' (both) or the 'or' of the nodes a and b. With v == 0 this is plain: one of a and b decides it, or both
+# are the same. Else v is a variable, and lo and hi are earlier facts of the same kind, for what a, b and r become once v
+# is false, and once it is true. The order of a and b does not matter.
+record Fact(both: bool, a: int, b: int, v: int, r: int, lo: int, hi: int)
+
+# Some clauses of F, and the node that is true where they cannot all be made true.
+record Part(vars: int, clauseSet: int, bad: int)
+
+# lit[v] is 0, v or -v, and 'gates' is the set of the variables where it is not 0.
+fn gatesOk(n: int, lit: list(int), gates: int) -> bool:
+  all := len(lit) == n + 1 and 0 <= gates
+  if all:
+    all := lit[0] == 0
+    for v < len(lit):
+      all := all and (lit[v] == 0 or lit[v] == v or lit[v] == 0 - v) and has(gates, v) == (not lit[v] == 0)
+  return all
+
+# forcing[v] has the clauses that force gate v: each has the forced literal of v and no other forced literal. 'order'
+# has each gate with such clauses once, at place[v], after the gates that these clauses read.
+fn forcingOk(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int), place: list(int)) -> bool:
+  n := F.nvars
+  all := len(lit) == n + 1 and len(forcing) == n + 1 and len(place) == n + 1
+  if all:
+    for k < len(order):
+      v := order[k]
+      ok := 0 < v and v <= n
+      if ok:
+        ok := place[v] == k and not lit[v] == 0
+      all := all and ok
+    for v < len(forcing):
+      cls := forcing[v]
+      if 0 < len(cls):
+        ok := 0 <= place[v] and place[v] < len(order)
+        if ok:
+          ok := order[place[v]] == v
+        all := all and ok
+        if all:
+          for j < len(cls):
+            ok := 0 <= cls[j] and cls[j] < len(F.clauses)
+            if ok:
+              c := F.clauses[cls[j]]
+              found := false
+              for t < len(c):
+                l := c[t]
+                u := l
+                if l < 0:
+                  u := 0 - l
+                if l == lit[v]:
+                  found := true
+                else:
+                  ok := ok and not lit[u] == l
+                  if ok and not lit[u] == 0 and 0 < len(forcing[u]):
+                    ok := place[u] < place[v]
+              ok := ok and found
+            all := all and ok
+  return all
+
+# The least assignment for a: the variables that are no gates as in a, and the forced literal of a gate true if one of
+# its forcing clauses has all other literals false.
+fn least(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int), a: list(bool)) -> list(bool):
+  b := a
+  for v < len(lit):
+    if 0 < lit[v]:
+      b[v] := false
+    if lit[v] < 0:
+      b[v] := true
+  for k < len(order):
+    v := order[k]
+    cls := forcing[v]
+    for j < len(cls):
+      c := F.clauses[cls[j]]
+      fire := true
+      for t < len(c):
+        if not c[t] == lit[v]:
+          fire := fire and not litHolds(c[t], b)
+      if fire:
+        b[v] := 0 < lit[v]
+  return b
+
+# The nodes from 'from' on: each tests a variable that is no gate, and names nodes before it.
+fn nodesOk(n: int, lit: list(int), nodes: list(Node), from: int) -> bool:
+  all := true
+  for j < len(nodes) - from:
+    i := from + j
+    d := nodes[i]
+    if i < 2:
+      all := all and d.var == 0
+    else:
+      ok := 0 < d.var and d.var <= n and 0 <= d.lo and d.lo < i and 0 <= d.hi and d.hi < i
+      if ok:
+        ok := lit[d.var] == 0
+      all := all and ok
+  return all
+
+# Is fact k right, given those before it?
+fn factOk(nodes: list(Node), facts: list(Fact), k: int) -> bool:
+  s := facts[k]
+  ok := 0 <= s.a and s.a < len(nodes) and 0 <= s.b and s.b < len(nodes) and 0 <= s.r and s.r < len(nodes)
+  if ok:
+    if s.v == 0:
+      if s.both:
+        ok := ((s.a == 0 or s.b == 0) and s.r == 0) or (s.a == 1 and s.r == s.b) or (s.b == 1 and s.r == s.a) or (s.a == s.b and s.r == s.a)
+      else:
+        ok := ((s.a == 1 or s.b == 1) and s.r == 1) or (s.a == 0 and s.r == s.b) or (s.b == 0 and s.r == s.a) or (s.a == s.b and s.r == s.a)
+    else:
+      ok := 0 <= s.lo and s.lo < k and 0 <= s.hi and s.hi < k
+      if ok:
+        l := facts[s.lo]
+        u := facts[s.hi]
+        la := below(nodes, s.a, s.v, false)
+        lb := below(nodes, s.b, s.v, false)
+        ua := below(nodes, s.a, s.v, true)
+        ub := below(nodes, s.b, s.v, true)
+        ok := l.both == s.both and ((l.a == la and l.b == lb) or (l.a == lb and l.b == la)) and l.r == below(nodes, s.r, s.v, false) and u.both == s.both and ((u.a == ua and u.b == ub) or (u.a == ub and u.b == ua)) and u.r == below(nodes, s.r, s.v, true)
+  return ok
+
+# Are the facts from 'from' on right?
+fn factsOk(nodes: list(Node), facts: list(Fact), from: int) -> bool:
+  all := true
+  for j < len(facts) - from:
+    all := all and factOk(nodes, facts, from + j)
+  return all
+
+# Do the lists have the right form? func[v] and up[v] are nodes, and so are 'out' and the bad node of each part. Only a
+# variable that is no gate can be fixed.
+fn gateShaped(n: int, lit: list(int), fix: list(int), out: int, known: int, func: list(int), up: list(int), size: int, parts: list(Part)) -> bool:
+  all := len(lit) == n + 1 and len(fix) == n + 1 and len(func) == n + 1 and len(up) == n + 1 and 2 <= size and 0 <= known and 0 <= out and out < size
+  if all:
+    for v < len(func):
+      all := all and 0 <= func[v] and func[v] < size and 0 <= up[v] and up[v] < size and (fix[v] == 0 or ((fix[v] == v or fix[v] == 0 - v) and lit[v] == 0))
+    for p < len(parts):
+      q := parts[p]
+      all := all and 0 <= q.vars and 0 <= q.clauseSet and 0 <= q.bad and q.bad < size
+  return all
+
+# The function of each gate that has one is true where the forced literal is true in the least assignment b, and that
+# of a gate without one is node 0.
+fn defined(lit: list(int), known: int, func: list(int), vals: list(bool), b: list(bool)) -> bool:
+  all := true
+  for v < len(lit):
+    if has(known, v):
+      all := all and vals[func[v]] == litHolds(lit[v], b)
+    else:
+      all := all and func[v] == 0
+  return all
+
+# Each fixed literal is true.
+fn fixed(fix: list(int), a: list(bool)) -> bool:
+  all := true
+  for v < len(fix):
+    if not fix[v] == 0:
+      all := all and litHolds(fix[v], a)
+  return all
+
+# In a model, the forced literal of a gate is true only where its upper function is.
+fn bounded(lit: list(int), up: list(int), vals: list(bool), a: list(bool)) -> bool:
+  all := true
+  for v < len(lit):
+    if not lit[v] == 0:
+      all := all and (not litHolds(lit[v], a) or vals[up[v]])
+  return all
+
+# What the parts say, for one assignment: b is its least assignment, and 'gone' says that the node 'out' is true.
+fn partsHold(F: Formula, parts: list(Part), vals: list(bool), b: list(bool), model: bool, gone: bool) -> bool:
+  all := true
+  for p < len(parts):
+    q := parts[p]
+    all := all and (not model or not vals[q.bad]) and (vals[q.bad] or gone or settled(F, q.vars, q.clauseSet, b))
+  return all
+
+# What a Horn says, see above. All but what is said about models is only said where the node 'out' is false.
+fn horned(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int), fix: list(int), out: int, known: int, func: list(int), up: list(int), nodes: list(Node), parts: list(Part)) -> bool:
+  rows := assignments(F.nvars)
+  all := true
+  for j < len(rows):
+    a := rows[j]
+    vals := values(nodes, a)
+    model := holds(F.clauses, a)
+    gone := vals[out]
+    b := least(F, lit, forcing, order, a)
+    all := all and (not model or (not gone and bounded(lit, up, vals, a))) and (gone or (fixed(fix, a) and defined(lit, known, func, vals, b))) and partsHold(F, parts, vals, b, model, gone)
+  return all
+
+# Gates with their functions.
+#   lit      lit[v] is the forced literal of gate v, and 0 if v is no gate
+#   gates    the set of the gates
+#   forcing  forcing[v] has the numbers of the clauses that force gate v
+#   order    the gates with such clauses, each after those that its clauses read; place[v] is the place of v in it
+#   out      a node that no model makes true. What unit propagation does: where it is false, 'fix' and 'func' hold
+#   fix      fix[v] is v or -v if that literal is true where 'out' is false, else 0; for variables that are no gates
+#   known    the set of the gates that have a function
+#   func     func[v] is the node of the function of gate v, node 0 if it has none
+#   up       up[v] is the node of an upper function; node 1 as long as nothing is known
+#   nodes    all diagrams; they test only variables that are no gates
+#   facts    what is known about 'and' and 'or' of these nodes
+record Horn(F: Formula, show: int, opt: int, lit: list(int), gates: int, forcing: list(list(int)), order: list(int), place: list(int), fix: list(int), out: int, known: int, func: list(int), up: list(int), nodes: list(Node), facts: list(Fact), parts: list(Part))
+  invariant wellFormed(F) and 0 <= show and 0 <= opt and show & opt == show and gatesOk(F.nvars, lit, gates) and forcingOk(F, lit, forcing, order, place) and nodesOk(F.nvars, lit, nodes, 0) and factsOk(nodes, facts, 0) and gateShaped(F.nvars, lit, fix, out, known, func, up, len(nodes), parts) and horned(F, lit, forcing, order, fix, out, known, func, up, nodes, parts)
+
+# The start: the gates with their literals and the clauses that force them, no function yet, no nodes, and one part
+# without clauses, which is part 0.
+fn hornStart(D: Implied, show: int, opt: int, lit: list(int), gates: int, forcing: list(list(int)), order: list(int), place: list(int)) -> Horn:
+  F := D.F
+  require 0 <= show and 0 <= opt and show & opt == show
+  require gatesOk(F.nvars, lit, gates)
+  require forcingOk(F, lit, forcing, order, place)
+  return Horn(F, show, opt, lit, gates, forcing, order, place, array(len(lit), 0), 0, 0, array(len(lit), 0), array(len(lit), 1), [Node(0, 0, 0), Node(0, 0, 0)], [], [Part(0, 0, 0)])
+
+# More nodes, at the end of the list.
+fn hornGrow(h: Horn, more: list(Node)) -> Horn:
+  nodes := h.nodes ++ more
+  require nodesOk(h.F.nvars, h.lit, nodes, len(h.nodes))
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, nodes, h.facts, h.parts)
+
+# More facts, at the end of the list.
+fn hornFacts(h: Horn, more: list(Fact)) -> Horn:
+  facts := h.facts ++ more
+  require factsOk(h.nodes, facts, len(h.facts))
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, facts, h.parts)
+
+# One more part: the same as part p.
+fn hornPart(h: Horn, p: int) -> Horn:
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, push(h.parts, h.parts[p]))
+
+# The node that is the 'and' (both) or the 'or' of the nodes a and b: fact w says which. It may have the two the other way round.
+fn look(facts: list(Fact), w: int, both: bool, a: int, b: int) -> int:
+  s := facts[w]
+  require s.both == both and ((s.a == a and s.b == b) or (s.a == b and s.b == a))
+  return s.r
+
+# No model makes part p bad, so 'out' is now true there as well. w: the fact of the 'or' of 'out' and the bad node.
+fn hornExclude(h: Horn, p: int, w: int) -> Horn:
+  out := look(h.facts, w, false, h.out, h.parts[p].bad)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, out, h.known, h.func, h.up, h.nodes, h.facts, h.parts)
+
+# The literal l of a variable that is no gate is fixed: it is true where 'out' is false.
+#   x  the node that is true where l is false
+#   w  the fact of the 'and' of x and 'out': it is x
+fn hornFix(h: Horn, l: int, x: int, w: int) -> Horn:
+  v := l
+  if l < 0:
+    v := 0 - l
+  require 0 < v and v <= h.F.nvars
+  require h.lit[v] == 0
+  d := h.nodes[x]
+  require d.var == v and ((l < 0 and d.lo == 0 and d.hi == 1) or (0 < l and d.lo == 1 and d.hi == 0))
+  require look(h.facts, w, true, x, h.out) == x
+  fix := h.fix
+  fix[v] := l
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, h.parts)
+
+# The variables of a clause, as a set.
+fn varsOf(c: list(int)) -> int:
+  vars := 0
+  for k < len(c):
+    if c[k] < 0:
+      vars := vars | bit(0 - c[k])
+    else:
+      vars := vars | bit(c[k])
+  return vars
+
+# A clause, as three nodes. Its heads are its forced literals, but for the literal 'skip', which does not count at all.
+#   body   true where all literals that are no heads are false in the least assignment
+#   lo     true where a head is true in the least assignment, as far as the gates of the heads have functions
+#   up     true where the upper function of one of the heads is true
+#   heads  the number of heads
+#   found  'skip' is a literal of the clause
+record Sides(body: int, lo: int, up: int, heads: int, found: bool)
+
+# The sides of the clause c. The gates of its literals that are no heads must have functions.
+#   atoms[t]  for the literal at place t, if its variable is no gate and not fixed: the node that is true where the literal
+#             is false. For a fixed variable that is node 0 or 1, and nothing is read.
+#   ws        the facts, in the order of the literals: for a head, that of the 'or' of 'lo' so far with its function, then
+#             that of 'up' so far with its upper function; for another literal, that of the 'and' of the body so far with its node
+fn sides(h: Horn, c: list(int), skip: int, atoms: list(int), ws: list(int)) -> Sides:
+  body := 1
+  lo := 0
+  up := 0
+  heads := 0
+  found := false
+  w := 0
+  for t < len(c):
+    l := c[t]
+    v := l
+    if l < 0:
+      v := 0 - l
+    if l == skip:
+      found := true
+    else:
+      require not l == 0 - skip
+      if h.lit[v] == l:
+        heads := heads + 1
+        lo := look(h.facts, ws[w], false, lo, h.func[v])
+        up := look(h.facts, ws[w + 1], false, up, h.up[v])
+        w := w + 2
+      else:
+        x := h.func[v]
+        if h.lit[v] == 0:
+          if h.fix[v] == 0:
+            x := atoms[t]
+            d := h.nodes[x]
+            require d.var == v and ((l < 0 and d.lo == 0 and d.hi == 1) or (0 < l and d.lo == 1 and d.hi == 0))
+          else:
+            if h.fix[v] == l:
+              x := 0
+            else:
+              x := 1
+        else:
+          require has(h.known, v)
+        body := look(h.facts, ws[w], true, body, x)
+        w := w + 1
+  return Sides(body, lo, up, heads, found)
+
+# Gate y gets its function: the 'or' of the bodies of the clauses that force it.
+#   atoms, ws  for each of these clauses, see 'sides'
+#   ors        ors[i] is the fact of the 'or' of the function so far, which starts as node 0, with the body of clause i
+fn hornForce(h: Horn, y: int, atoms: list(list(int)), ws: list(list(int)), ors: list(int)) -> Horn:
+  F := h.F
+  require 0 < y and y <= F.nvars
+  require not h.lit[y] == 0 and not has(h.known, y)
+  cls := h.forcing[y]
+  u := 0
+  for i < len(cls):
+    s := sides(h, F.clauses[cls[i]], h.lit[y], atoms[i], ws[i])
+    require s.heads == 0
+    u := look(h.facts, ors[i], false, u, s.body)
+  func := h.func
+  func[y] := u
+  return Horn(F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known | bit(y), func, h.up, h.nodes, h.facts, h.parts)
+
+# Clause j of those that force gate y joins part p, which stays as bad as it is: the clause is true in the least assignment.
+fn hornForcing(h: Horn, y: int, j: int, p: int) -> Horn:
+  i := h.forcing[y][j]
+  parts := h.parts
+  q := parts[p]
+  parts[p] := Part(q.vars | varsOf(h.F.clauses[i]), q.clauseSet | bit(i), q.bad)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, parts)
+
+# Clause i joins part p, which stays as bad as it is. The literal at place t is the other literal of a gate, and each
+# clause that forces this gate has the negation of another literal of clause i. So in the least assignment clause i is
+# true: the gate is not forced, or one of these clauses forces it, and then all its other literals are false.
+#   hits  for each clause that forces the gate: the place of such a literal in it, then the place of its negation in clause i
+fn hornCovered(h: Horn, i: int, t: int, hits: list(int), p: int) -> Horn:
+  c := h.F.clauses[i]
+  l := c[t]
+  y := l
+  if l < 0:
+    y := 0 - l
+  require not l == 0 and h.lit[y] == 0 - l
+  cls := h.forcing[y]
+  for j < len(cls):
+    d := h.F.clauses[cls[j]]
+    m := d[hits[2 * j]]
+    require m == 0 - c[hits[2 * j + 1]] and not m == h.lit[y]
+  parts := h.parts
+  q := parts[p]
+  parts[p] := Part(q.vars | varsOf(c), q.clauseSet | bit(i), q.bad)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, parts)
+
+# Clause i has the other literal of gate y. So where the forced literal of y is true in a model, another literal of the
+# clause is true: then its body is false, or the upper function of one of its heads is true. Node z is true in both cases,
+# so the upper function of y is now the 'and' of the old one with z.
+#   w[0]  the fact of the 'or' of z and the body: it is node 1
+#   w[1]  of the 'and' of z and 'up' of the clause: it is that 'up'
+#   w[2]  of the 'and' of the upper function of y and z
+fn hornUpper(h: Horn, y: int, i: int, atoms: list(int), ws: list(int), z: int, w: list(int)) -> Horn:
+  require 0 < y and y <= h.F.nvars and not h.lit[y] == 0
+  s := sides(h, h.F.clauses[i], 0 - h.lit[y], atoms, ws)
+  require s.found
+  require look(h.facts, w[0], false, z, s.body) == 1
+  require look(h.facts, w[1], true, z, s.up) == s.up
+  up := h.up
+  up[y] := look(h.facts, w[2], true, h.up[y], z)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, up, h.nodes, h.facts, h.parts)
+
+# The upper function of gate y becomes node z, which is true where the old one is. w: the fact of the 'and' of the two.
+fn hornWiden(h: Horn, y: int, z: int, w: int) -> Horn:
+  require 0 < y and y <= h.F.nvars and 0 <= z and z < len(h.nodes)
+  require look(h.facts, w, true, h.up[y], z) == h.up[y]
+  up := h.up
+  up[y] := z
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, up, h.nodes, h.facts, h.parts)
+
+# Clause i joins part p. The part is now bad where it was, or where node x is true. No model makes x true: where x is true,
+# the body of the clause is, and the upper function of no head. And where the part is not bad, the clause is true in the
+# least assignment: its body is false, or a head is true.
+# For a clause without heads, x is its body: it is a test. For a clause that is true anyway, x is node 0.
+#   w[0]  the fact of the 'and' of x and 'up' of the clause: it is node 0
+#   w[1]  of the 'and' of x and the body: it is x
+#   w[2]  of the 'or' of the bad node of the part and x
+#   w[3]  of the 'or' of 'lo' of the clause with that
+#   w[4]  of the 'and' of the body with that: it is the body. The last two are not used if x is the body.
+fn hornClause(h: Horn, i: int, atoms: list(int), ws: list(int), p: int, x: int, w: list(int)) -> Horn:
+  c := h.F.clauses[i]
+  s := sides(h, c, 0, atoms, ws)
+  require look(h.facts, w[0], true, x, s.up) == 0
+  require look(h.facts, w[1], true, x, s.body) == x
+  parts := h.parts
+  q := parts[p]
+  bad := look(h.facts, w[2], false, q.bad, x)
+  if not x == s.body:
+    m := look(h.facts, w[3], false, s.lo, bad)
+    require look(h.facts, w[4], true, s.body, m) == s.body
+  parts[p] := Part(q.vars | varsOf(c), q.clauseSet | bit(i), bad)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, parts)
+
+# Clause i joins part p, which stays as bad as it is: where the part is not bad, the literal at place t is true in the
+# least assignment. Fact w says so:
+#   for a variable that is no gate  the 'and' of node x with the bad node is x; x is true where the literal is false.
+#                                   Nothing is read if the literal is fixed.
+#   for the forced literal of a gate that has a function  the 'or' of the function with the bad node is node 1
+#   for the other literal of such a gate  the 'and' of the function with the bad node is the function
+fn hornTrue(h: Horn, i: int, t: int, p: int, x: int, w: int) -> Horn:
+  c := h.F.clauses[i]
+  l := c[t]
+  v := l
+  if l < 0:
+    v := 0 - l
+  require not l == 0
+  parts := h.parts
+  q := parts[p]
+  if h.lit[v] == 0:
+    if not h.fix[v] == l:
+      d := h.nodes[x]
+      require d.var == v and ((l < 0 and d.lo == 0 and d.hi == 1) or (0 < l and d.lo == 1 and d.hi == 0))
+      require look(h.facts, w, true, x, q.bad) == x
+  else:
+    require has(h.known, v)
+    if h.lit[v] == l:
+      require look(h.facts, w, false, h.func[v], q.bad) == 1
+    else:
+      require look(h.facts, w, true, h.func[v], q.bad) == h.func[v]
+  parts[p] := Part(q.vars | varsOf(c), q.clauseSet | bit(i), q.bad)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, parts)
+
+# Part q joins part p, and is empty afterwards. w: the fact of the 'or' of the two bad nodes.
+fn hornJoin(h: Horn, p: int, q: int, w: int) -> Horn:
+  require not p == q
+  parts := h.parts
+  x := parts[p]
+  y := parts[q]
+  bad := look(h.facts, w, false, x.bad, y.bad)
+  parts[p] := Part(x.vars | y.vars, x.clauseSet | y.clauseSet, bad)
+  parts[q] := Part(0, 0, 0)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, parts)
+
+# Part p as a relation from which all gates are taken out. Its diagram is the list of all nodes, and its root is node r,
+# which is true where the part is not bad and 'out' is false. vs: more variables, which the relation takes in.
+#   w[0]  the fact of the 'or' of the bad node of the part and 'out'
+#   w[1]  of the 'and' of r and that: it is node 0
+#   w[2]  of the 'or' of the two: it is node 1
+fn hornRelation(h: Horn, p: int, vs: list(int), r: int, w: list(int)) -> Relation:
+  q := h.parts[p]
+  m := look(h.facts, w[0], false, q.bad, h.out)
+  require look(h.facts, w[1], true, r, m) == 0
+  require look(h.facts, w[2], false, r, m) == 1
+  return Relation(h.F, h.show, h.opt, q.vars | setOf(h.F.nvars, vs), q.clauseSet, h.gates, h.nodes, r)
