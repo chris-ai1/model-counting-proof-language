@@ -21,7 +21,7 @@
 #
 # Sets of variables, and sets of clauses of F, are numbers: the sum of bit(i) for all i in the set. So union is |, intersection
 # is &, and 'no common element' is x & y == 0.
-extends cnf
+import cnf
 
 # What a certificate is about: a CNF, and the variables that are shown.
 record Problem(formula: Formula, show: list(int))

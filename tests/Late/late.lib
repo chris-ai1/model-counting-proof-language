@@ -1,0 +1,5 @@
+import count
+
+record Pair(a: int, b: int)
+
+import clauses

@@ -64,7 +64,7 @@ A value is *valid* for a type if it has that form, and every invariant in it eva
 
 Indentation gives the blocks. `#` starts a comment. Names have to be defined before they are used.
 
-    library   ::= [extends NAME] item*
+    library   ::= (import NAME)* item*
     item      ::= record NAME(field: type, ...)
                     [invariant expr]                  # indented, on the next line
                 | fn NAME(x: type, ...) -> type: block
@@ -76,8 +76,19 @@ Indentation gives the blocks. `#` starts a comment. Names have to be defined bef
 
 - Certificates can call every function. Those that say what something means, such as `count`, are only there for invariants and may be slow.
 - An invariant is an expression over the fields. The evaluator never runs it.
-- `answer` names a record of two fields, the input and the answer. A library that extends another one takes it over. A base for others needs none.
+- `answer` names a record of two fields, the input and the answer. Without it, a library has the answer of those that it imports. A base
+  for others needs none.
 - `return` appears once, as the last line of a function.
+
+A library can import any number of others, and uses their records and functions as its own:
+
+- A library is read once, however many import it: at the first `import` that leads to it, and there after all that it imports itself.
+  So the functions of a library always come after those of its imports. Their order is all that the numbers of functions depend on.
+- All libraries that are read share one set of names. A record or a function with a name that exists already is an error, also if
+  both come from imports. There is no way to rename or to hide one.
+- If the imports have different answers, the library has to name its own with `answer`.
+- A library that imports itself, directly or through others, is an error.
+- This is only for reading. The result is one list of functions, as if all had been written in one file. The core knows no imports.
 
 Operators, the loosest first:
 
@@ -138,6 +149,9 @@ For every function of a library that returns a type with an invariant, also insi
 
 `check_sound` shows, for all libraries, that an accepted pair of input and answer is then valid for the type of the answer.
 
+This need not be proven again for a library that is imported: `Imports.admitted` (`ProofKit/Import.lean`) shows that it carries over, also
+when the functions get other numbers.
+
 `Meaning/Claim.lean` says without the library what an answer means. Each library has a proof of one of the claims
 (`certified` in `theories/*/Theorem.lean`). If a certificate is accepted, the input is a CNF whose variables are all in scope, and:
 
@@ -178,7 +192,7 @@ The claim is what a reader has to trust, not the definitions in the library.
 
 ## 8. The library `clauses`
 
-    extends count
+    import count
     record Follows(premises: Formula, clause: list(Lit))
       invariant follows(premises, clause)      # the clause is true in all models of the premises
 
@@ -245,7 +259,7 @@ Open: sets of clauses take one bit for each clause of `F`, which is slow above a
 
 They are for what Arjun does before the search. They take the steps of `arjun --certify` as they are, and are proven.
 
-    extends components
+    import components
     record AtMost(small, big)
       invariant projectedCount(small) <= projectedCount(big)
     record Reduced(from, to, k)
@@ -263,7 +277,7 @@ They are for what Arjun does before the search. They take the steps of `arjun --
 | `left(r)`, `chain(r, s)` | what is left; one after the other |
 | `back(r, c)` | the count of `r.from`, from that of `r.to` |
 
-So one certificate has Arjun's part, the search on what is left, and `back` as its last line. `simplify` extends `arjun` with an answer for Arjun alone:
+So one certificate has Arjun's part, the search on what is left, and `back` as its last line. `simplify` imports `arjun`, and has an answer for Arjun alone:
 
     record Simplified(problem, result(problem, k))
     answer Simplified
@@ -274,7 +288,7 @@ So one certificate has Arjun's part, the search on what is left, and `back` as i
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
-    extends cnf
+    import cnf
     record Answer(sat, model)
     record Solved(formula, answer)
       invariant wellFormed(formula) and correct(formula, answer)

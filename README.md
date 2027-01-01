@@ -17,7 +17,7 @@ Run `check` in this directory.
 | `Checker/` | the language, and the program `check` | |
 | `Meaning/` | what a CNF, its count, and an answer are | `Checker` |
 | `ProofKit/` | what the proofs share, and the common part of the `check-LIBRARY` programs | both |
-| `theories/Foo/` | `foo.lib`, its proof (`Theorem.lean`, `Proof/`), the program `check-foo` (`Check.lean`) | all of these, and the theories that it extends |
+| `theories/Foo/` | `foo.lib`, its proof (`Theorem.lean`, `Proof/`), the program `check-foo` (`Check.lean`) | all of these, and the theories that it imports |
 | `examples/` | certificates and their inputs | |
 | `tests/` | `run.sh`, a wrong library, certificates that are refused | |
 | `tools/` | makes certificates from what SAT solvers write | |
@@ -32,16 +32,16 @@ Run `check` in this directory.
 
 - `count.lib` defines what a count is (`fn count`), and `Counted`: a formula and a number, with the
   `invariant n == count(formula)`. `empty`, `free`, `forced`, `merge` and `permute` make new ones without counting.
-- `clauses.lib` extends it with `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
+- `clauses.lib` imports it, and adds `Follows`: a formula and a clause that is true in all its models. `add` and `drop` use it
   to change the clauses of a counted formula. The proofs of `count.lib` are used again as they are.
 - `cnf.lib` is the base of the next three: what a CNF in DIMACS literals, its models and its count are. It has no answer, so certificates cannot name it.
 - `components.lib` counts components of the search over one fixed formula, without building new ones, also with a projection.
-- `arjun.lib` is for what Arjun does before the search. It extends `components.lib`, whose proofs are used again as they are. So one
+- `arjun.lib` is for what Arjun does before the search. It imports `components.lib`, whose proofs are used again as they are. So one
   certificate has both. Ganak writes it: `ganak --unicert F.cert F.cnf`, then `check-arjun F.cert F.cnf`. That also has the steps of
   CryptoMiniSat, which runs inside of Arjun.
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
-- `sat.lib` extends only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
+- `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
 
@@ -54,6 +54,14 @@ input file available at address 0.
     cnf ── components ── arjun ── simplify
      └──── sat
     count ── clauses                 small examples, with other literals
+
+A library names those that it uses with `import`, any number of them. Each is read once, however many import it, and all share one set of
+names: two records or functions with the same name are an error. What comes out is one list of functions; the core knows nothing about imports.
+
+The proof of a library is used again wherever it is imported. For the import that comes first, the functions keep their numbers, and the proof
+applies as it is. For the others, `ProofKit/Import.lean` shows that a function does the same, and keeps the invariants, at its new place:
+`Imports lib big at` is checked by computing, and `Imports.admitted` then gives the proof for `big`. So a library that puts several others
+together needs proofs only for its own functions.
 
 ## The core
 
@@ -82,7 +90,7 @@ Running a certificate and proving a library are independent:
 | Command | Needs | Says |
 |---|---|---|
 | `lake build check` | no library, no proof | `ACCEPTED n`: the library's functions, as they are in `theories/`, lead to the answer `n` |
-| `lake build Arjun` | the proof of `arjun.lib` and of what it extends, no checker | whatever is accepted for this library is right (`theories/Arjun/Theorem.lean`) |
+| `lake build Arjun` | the proof of `arjun.lib` and of what it imports, no checker | whatever is accepted for this library is right (`theories/Arjun/Theorem.lean`) |
 | `lake build check-arjun` | both | `PROVEN n`: `n` is the count of the input. For `check-sat`: whether it has a model. For `check-simplify`: a simpler problem |
 
 `check-arjun` has the library built in, reads no `.lib` file, and prints `PROVEN` only with a Lean proof for this input and answer.
@@ -91,7 +99,7 @@ It compares the library that it runs with the proven one. With `check` and `lake
 To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
-2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` extends it.
+2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`.
 3. For `check-foo`, write `Check.lean`, like that of `Arjun`. This also compiles the library; nothing has to be proven for it.
 4. Add a block for it to `lakefile.toml`.
 

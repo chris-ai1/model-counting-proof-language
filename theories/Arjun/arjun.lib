@@ -17,7 +17,7 @@
 # Arjun may also change which variables are shown: if some determine others, then it does not matter if those are shown (determined,
 # reproject), and a variable that can be flipped in each model, together with hidden ones, is a factor of 2 (flips).
 # chain puts such steps together.
-extends components
+import components
 
 # The count of 'small' is at most that of 'big'.
 record AtMost(small: Problem, big: Problem)

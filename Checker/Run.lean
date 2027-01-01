@@ -120,7 +120,7 @@ def openText (file : String) : M (IO.FS.Stream × IO Bool) := do
     let p ← IO.Process.spawn { cmd := tool, args := #["-dc", "--", file], stdout := .piped }
     return (.ofHandle p.stdout, return (← p.wait) = 0)
 
-/-- `load`: the library of this name, with those that it extends. `ready`: how to run its functions; the type says that they do the same. -/
+/-- `load`: the library of this name, with those that it imports. `ready`: how to run its functions; the type says that they do the same. -/
 def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : String) (ready : (lib : Library) → Ready lib := Library.ready) :
     M Result := do
   let (handle, done) ← openText certFile

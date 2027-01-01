@@ -1,8 +1,8 @@
 # Adds clauses to a counted formula, and removes them, if they follow from the others. The count stays the same.
 #
-# An example of a library that extends another one. The reason why a clause follows is a proof by resolution: pick a clause of the
+# An example of a library that imports another one. The reason why a clause follows is a proof by resolution: pick a clause of the
 # formula, resolve two that follow already, and in the end add or drop it.
-extends count
+import count
 
 # Is the clause true in all models of the premises?
 fn follows(premises: Formula, clause: list(Lit)) -> bool:

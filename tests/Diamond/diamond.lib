@@ -1,0 +1,5 @@
+# Two imports that share what they import: simplify imports arjun, which is read only once. Their answers differ, so one is named.
+import arjun
+import simplify
+
+answer Counted

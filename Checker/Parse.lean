@@ -327,31 +327,52 @@ partial def block (n : Names) (result : Ty) (above : Nat) (vars : Vars) (ls : Li
 structure Draft where
   names : Names := {}
   answer : Option Ty := none
+  /-- The libraries that are read, each with its answer. -/
+  loaded : List (String × Option Ty) := []
+  /-- Those that are being read: the one at hand, and those that import it. -/
+  reading : List String := []
 
 def Draft.lib (d : Draft) : Library := ⟨d.names.fns, d.answer.getD .int⟩
 
 def reserved : List String :=
   ["int", "bool", "list", "len", "bit", "push", "array", "true", "false", "and", "or", "not", "literal", "delete"]
 
-/-- `base`: reads the library that is extended. -/
-partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m Draft) (text : String) : m Draft := do
-  let rec go (d : Draft) (ls : List Line) : m Draft := do
+/-- Reads the library `name` into `d`, after those that it imports. `load` reads one of these.
+
+A library is read once, where it is imported first. So its functions come after those of all that it imports, and before those of all that
+import it. All records and functions of all libraries share their names: a second one of the same name is an error. -/
+partial def library {m} [Monad m] [MonadExceptOf String m] (load : String → Draft → m Draft) (name : String) (d : Draft) (text : String) :
+    m Draft := do
+  -- `own`: an item of this library was read, so no import can follow. `open`: the imports have different answers.
+  let rec go (d : Draft) (own «open» : Bool) (ls : List Line) : m Draft := do
     match ls with
-    | [] => return d
+    | [] =>
+      if «open» then throw "the imported libraries have different answers, so 'answer' has to name one"
+      return { d with loaded := (name, d.answer) :: d.loaded, reading := d.reading.drop 1 }
     | l :: rest =>
       if l.indent > 0 then throw s!"line {l.number}: wrong indentation"
       let new (name : String) : m Unit := do
         if (d.names.records.lookup name).isSome || d.names.fns.any (·.name = name) || reserved.contains name then
           throw s!"line {l.number}: '{name}' exists already"
       match l.toks with
-      | ["extends", b] =>
-        if !(d.names.fns.isEmpty && d.names.records.isEmpty) then throw s!"line {l.number}: 'extends' has to come first"
-        go (← base b) rest
+      | ["import", b] =>
+        if own then throw s!"line {l.number}: 'import' has to come first"
+        let mine := d.answer
+        let (d, theirs) ← match d.loaded.lookup b with
+          | some a => pure (d, a)
+          | none =>
+            if d.reading.contains b then throw s!"line {l.number}: '{b}' imports itself"
+            let d ← load b d
+            pure (d, d.answer)
+        match mine, theirs with
+        | some x, some y => go { d with answer := mine } own («open» || x ≠ y) rest
+        | none, _ => go { d with answer := theirs } own «open» rest
+        | _, none => go { d with answer := mine } own «open» rest
       | ["answer", k] =>
         let some (fs, t) := d.names.records.lookup k | throw s!"line {l.number}: unknown record '{k}'"
         if fs.length ≠ 2 then
           throw s!"line {l.number}: 'answer' needs a record of two fields, the input and the answer"
-        go { d with answer := some t } rest
+        go { d with answer := some t } true false rest
       | "record" :: _ =>
         let (name, fs) ← lift (onLine l do
           discard next
@@ -362,7 +383,7 @@ partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m 
         if !decide (fs.map (·.1)).Nodup then throw s!"line {l.number}: two fields have the same name"
         let fields := fs.foldr (fun f ts => Ty.cons f.2 ts) .nil
         let add (inv : Option Nat) (fns : List Fn) (rest : List Line) :=
-          go { d with names := ⟨(name, fs.map (·.1), .record name fields inv) :: d.names.records, fns⟩ } rest
+          go { d with names := ⟨(name, fs.map (·.1), .record name fields inv) :: d.names.records, fns⟩ } true «open» rest
         if let l :: rest' := rest then
           if l.indent > 0 then
             let e ← lift (onLine l do expect "invariant"; condition d.names fs)
@@ -384,21 +405,21 @@ partial def library {m} [Monad m] [MonadExceptOf String m] (base : String → m 
         let (body, ret, vars, rest) ← lift (block d.names result 0 ps rest)
         let some ret := ret | throw s!"line {l.number}: '{name}' has no 'return'"
         let f : Fn := ⟨name, ps.map (·.2), result, vars.length - ps.length, body, ret⟩
-        go { d with names := { d.names with fns := d.names.fns ++ [f] } } rest
-      | x :: _ => throw s!"line {l.number}: expected 'extends', 'record', 'fn' or 'answer', found '{x}'"
-      | [] => go d rest
-  go {} (← lift (lines text))
+        go { d with names := { d.names with fns := d.names.fns ++ [f] } } true «open» rest
+      | x :: _ => throw s!"line {l.number}: expected 'import', 'record', 'fn' or 'answer', found '{x}'"
+      | [] => go d own «open» rest
+  go { d with answer := none, reading := name :: d.reading } false false (← lift (lines text))
 where
   lift {α} (x : R α) : m α := match x with
     | .ok a => pure a
     | .error e => throw e
 
-/-- Reads the library `name`, with those that it extends. `foo` is in `Foo/foo.lib`, in the first of the folders that has it. -/
-partial def libraryFile (dirs : List System.FilePath) (name : String) : ExceptT String IO Draft := do
+/-- Reads the library `name` into `d`, with those that it imports. `foo` is in `Foo/foo.lib`, in the first of the folders that has it. -/
+partial def libraryFile (dirs : List System.FilePath) (name : String) (d : Draft := {}) : ExceptT String IO Draft := do
   if !name.toList.all isWord then throw s!"'{name}' is no name of a library"
   let some file ← (dirs.map (· / name.capitalize / s!"{name}.lib")).findM? (·.pathExists) | throw s!"there is no library '{name}'"
   let text ← IO.FS.readFile file
-  let r : Except String Draft ← ExceptT.lift (library (m := ExceptT String IO) (libraryFile dirs) text).run
+  let r : Except String Draft ← ExceptT.lift (library (m := ExceptT String IO) (fun b d => libraryFile dirs b d) name d text).run
   match r with
   | .ok d => return d
   | .error e => throw s!"{name}.lib, {e}"

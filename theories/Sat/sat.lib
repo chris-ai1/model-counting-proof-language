@@ -5,7 +5,7 @@
 #     s := start F      s := derive s nvars steps      ..      unsat s i
 #
 # derive keeps only that there is a model, if there was one, and not how many. So none of this helps with counting.
-extends cnf
+import cnf
 
 # sat: is there a model?
 # model: literals that make F true together, whatever the other variables are, so it can leave out variables. [] if there is none.

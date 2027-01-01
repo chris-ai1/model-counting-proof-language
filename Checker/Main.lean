@@ -9,7 +9,7 @@ def main (args : List String) : IO UInt32 := do
     | "--libraries" :: d :: rest => ([d, "theories"], rest)
     | _ => (["theories"], args)
   match options args with
-  | (o, [c, i]) => match ← (go o (Parse.libraryFile (dirs.map (⟨·⟩))) c i).run with
+  | (o, [c, i]) => match ← (go o (fun n => Parse.libraryFile (dirs.map (⟨·⟩)) n) c i).run with
     | .ok r => IO.println s!"ACCEPTED {render r.answer}"; return 0
     | .error e => IO.println s!"REJECTED {e}"; return 1
   | _ => IO.eprintln "usage: check [--libraries DIR] [--time] [--invariants] CERTIFICATE INPUT"; return 2

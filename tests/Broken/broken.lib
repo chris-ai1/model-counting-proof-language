@@ -1,5 +1,5 @@
 # count.lib with a mistake: rename does not check that p is a permutation. There is no proof of it, and there cannot be one.
-extends count
+import count
 
 fn rename(x: Counted, p: list(int)) -> Counted:
   out := x.formula.clauses
