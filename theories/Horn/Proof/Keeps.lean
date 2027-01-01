@@ -477,4 +477,252 @@ theorem hornJoin_keeps : Keeps C horn.hornJoin horn.hornJoin.call := by
   · refine Option.some.inj (hr.symm.trans ?_)
     ev [horn.hornJoin, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
 
+/-! More nodes, more facts -/
+
+theorem rget_append {ds ms : List Raw} {i : Nat} (h : i < ds.length) : rget (ds ++ ms) i = rget ds i := by
+  unfold rget; simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem fget_append {fs more : List RFact} {i : Nat} (h : i < fs.length) : fget (fs ++ more) i = fget fs i := by
+  unfold fget; simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem nodesOkB_append {n : Int} {L : List Int} {ds ms : List Raw} (h : nodesOkB n L ds 0 = true)
+    (h' : nodesOkB n L (ds ++ ms) ds.length = true) : nodesOkB n L (ds ++ ms) 0 = true := by
+  unfold nodesOkB at h h' ⊢
+  refine List.all_eq_true.mpr fun j hj => ?_
+  have hj : j < ds.length + ms.length := by simpa using hj
+  simp only [Nat.zero_add] at h ⊢
+  by_cases hd : j < ds.length
+  · rw [rget_append hd]
+    simpa using all_range h hd
+  · have := all_range h' (i := j - ds.length) (by simp; omega)
+    rwa [show ds.length + (j - ds.length) = j by omega] at this
+
+theorem belowI_append {ds ms : List Raw} {a : Nat} (h : a < ds.length) (v : Int) (t : Bool) :
+    belowI (ds ++ ms) a v t = belowI ds a v t := by
+  unfold belowI
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem factOkB_nodes {ds ms : List Raw} {fs : List RFact} {k : Nat} (h : factOkB ds fs k = true) :
+    factOkB (ds ++ ms) fs k = true := by
+  unfold factOkB at h ⊢
+  simp only at h ⊢
+  by_cases hr : 0 ≤ (fget fs k).a ∧ (fget fs k).a < ds.length ∧ 0 ≤ (fget fs k).b ∧ (fget fs k).b < ds.length ∧
+      0 ≤ (fget fs k).r ∧ (fget fs k).r < ds.length
+  · rw [ifp hr] at h
+    rw [ifp (by simp; omega)]
+    by_cases hv : (fget fs k).v = 0
+    · rw [ifp hv] at h ⊢; exact h
+    · rw [ifn hv] at h ⊢
+      by_cases hl : 0 ≤ (fget fs k).lo ∧ (fget fs k).lo < k ∧ 0 ≤ (fget fs k).hi ∧ (fget fs k).hi < k
+      · rw [ifp hl] at h ⊢
+        simp only [sideB, belowI_append (show (fget fs k).a.toNat < ds.length by omega),
+          belowI_append (show (fget fs k).b.toNat < ds.length by omega), belowI_append (show (fget fs k).r.toNat < ds.length by omega)]
+        exact h
+      · rw [ifn hl] at h; cases h
+  · rw [ifn hr] at h; cases h
+
+theorem factsOkB_nodes {ds ms : List Raw} {fs : List RFact} (h : factsOkB ds fs 0 = true) : factsOkB (ds ++ ms) fs 0 = true := by
+  unfold factsOkB at h ⊢
+  exact List.all_eq_true.mpr fun j hj => factOkB_nodes (List.all_eq_true.mp h j hj)
+
+theorem factOkB_facts {ds : List Raw} {fs more : List RFact} {k : Nat} (hk : k < fs.length) :
+    factOkB ds (fs ++ more) k = factOkB ds fs k := by
+  unfold factOkB
+  simp only [fget_append hk]
+  split
+  · split
+    · rfl
+    · split
+      · rename_i hl
+        rw [fget_append (show (fget fs k).lo.toNat < fs.length by omega), fget_append (show (fget fs k).hi.toNat < fs.length by omega)]
+      · rfl
+  · rfl
+
+theorem factsOkB_append {ds : List Raw} {fs more : List RFact} (h : factsOkB ds fs 0 = true)
+    (h' : factsOkB ds (fs ++ more) fs.length = true) : factsOkB ds (fs ++ more) 0 = true := by
+  unfold factsOkB at h h' ⊢
+  refine List.all_eq_true.mpr fun j hj => ?_
+  have hj : j < fs.length + more.length := by simpa using hj
+  simp only [Nat.zero_add] at h ⊢
+  by_cases hd : j < fs.length
+  · rw [factOkB_facts hd]
+    simpa using all_range h hd
+  · have := all_range h' (i := j - fs.length) (by simp; omega)
+    rwa [show fs.length + (j - fs.length) = j by omega] at this
+
+theorem ev_append {ds ms : List Raw} (σ : Assignment) {i : Nat} (h : i < ds.length) :
+    ev (nds (ds ++ ms)) σ i = ev (nds ds) σ i := by
+  unfold ev vals
+  rw [show nds (ds ++ ms) = nds ds ++ nds ms by simp [nds], List.foldl_append, foldl_get]
+  rw [foldl_length]; simpa using h
+
+theorem gateShapedB_size {n : Nat} {L fix : List Int} {out : Nat} {func up : List Int} {size size' : Nat} {ps : List RPart}
+    (h : gateShapedB n L fix out func up size ps = true) (hs : size ≤ size') : gateShapedB n L fix out func up size' ps = true := by
+  simp only [gateShapedB, funcB, partB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.not_eq_true',
+    decide_eq_false_iff_not] at h ⊢
+  refine ⟨⟨⟨⟨h.1.1.1.1, by omega⟩, by omega⟩, fun v hv => ?_⟩, fun p hp => ?_⟩
+  · have := h.1.2 v hv; exact ⟨⟨⟨⟨this.1.1.1.1, by omega⟩, this.1.1.2⟩, by omega⟩, this.2⟩
+  · have := h.2 p hp; exact ⟨this.1, by omega⟩
+
+theorem HornD.Ok.row_nodes {H : HornD} (ok : H.Ok) {ns : List Nd} {σ : Assignment} {r : List Bool}
+    (hr : r ∈ table H.n) (he : ∀ i < H.ds.length, ev ns σ i = ev (nds H.ds) (ofRow r) i) (hσ : σ = ofRow r) :
+    RowP H.cs (toGates H.cs H.lit H.forcing H.order H.place) H.lit H.fix H.func H.up H.out H.K ns H.ps σ := by
+  subst hσ
+  have row := hornedB_iff.mp ok.horned r hr
+  obtain ⟨hl, -, -⟩ := gatesOkB_facts ok.gates
+  obtain ⟨-, hfx, hfn, hup, h2, hout, hb4, hp⟩ := gateShapedB_facts ok.shape
+  have E : ∀ x : Int, 0 ≤ x → x < H.ds.length → ev ns (ofRow r) x.toNat = ev (nds H.ds) (ofRow r) x.toNat :=
+    fun x h0 h1 => he _ (by omega)
+  have eo := he _ hout
+  refine ⟨fun hm => by rw [eo]; exact row.model_out hm, fun hm v hv h0 hlσ => ?_, fun ho => row.fixed (by rw [← eo]; exact ho),
+    fun ho v hv => ?_, fun hm p hp' => ?_, fun p hp' hb ho => ?_⟩
+  · have := hb4 v (by omega); rw [E _ this.2.2.1 this.2.2.2.1]; exact row.model_up hm v hv h0 hlσ
+  · have := row.defined (by rw [← eo]; exact ho) v hv
+    have b := hb4 v (by omega)
+    rwa [E _ b.1 b.2.1]
+  · have := hp p hp'; rw [E _ this.2.2.1 this.2.2.2]; exact row.model_bad hm p hp'
+  · have := hp p hp'
+    rw [E _ this.2.2.1 this.2.2.2] at hb
+    exact row.settled p hp' hb (by rw [← eo]; exact ho)
+
+theorem nodes_cat (ds ms : List Raw) : Op2.eval .cat (nodesV ds) (nodesV ms) = some (nodesV (ds ++ ms)) := by
+  simp [nodesV, op_cat]
+
+theorem facts_cat (fs more : List RFact) : Op2.eval .cat (factsV fs) (factsV more) = some (factsV (fs ++ more)) := by
+  simp [factsV, op_cat]
+
+include hH in
+theorem hornGrow_keeps : Keeps C horn.hornGrow horn.hornGrow.call := by
+  intro args v ha h
+  obtain ⟨x, y, rfl, hx, hm⟩ := promised2 ha
+  obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
+  obtain ⟨ms, rfl⟩ := (nodes_ok _).mp hm
+  have c65 : horn.hornGrow.calls[65]? = some horn.nodesOk.call := rfl
+  obtain ⟨hl, -, -⟩ := gatesOkB_facts ok.gates
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = nodesV (H.ds ++ ms) := Option.some.inj (hx.symm.trans (by ev [horn.hornGrow, hornV, get13, nodes_cat]))
+  obtain ⟨hq, rfl⟩ := require_some h
+  rw [eval_call c65 (vs := [.int H.n, ints H.lit, nodesV (H.ds ++ ms), .int (H.ds.length : Nat)])
+    (by ev [horn.hornGrow, hornV, cnfValue, get13, len_nodes, List.replicate]), nodesOk_run hl (by simp)] at hq
+  have hn := nodesOkB_append ok.nodes (Value.bool.inj (Option.some.inj hq))
+  refine (horn_iff hH).mpr ⟨{ H with ds := H.ds ++ ms }, ?_, ?_⟩
+  · refine ⟨ok.scope, ok.so, ok.gates, ok.forcing, hn, factsOkB_nodes ok.facts, gateShapedB_size ok.shape (by simp), ?_⟩
+    refine hornedB_iff.mpr fun r hr => ok.row_nodes hr (fun i hi => ev_append _ hi) rfl
+  · refine Option.some.inj (hr.symm.trans ?_)
+    ev [horn.hornGrow, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
+
+include hH in
+theorem hornFacts_keeps : Keeps C horn.hornFacts horn.hornFacts.call := by
+  intro args v ha h
+  obtain ⟨x, y, rfl, hx, hm⟩ := promised2 ha
+  obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
+  obtain ⟨more, rfl⟩ := (facts_ok _).mp hm
+  have c67 : horn.hornFacts.calls[67]? = some horn.factsOk.call := rfl
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = factsV (H.fs ++ more) := Option.some.inj (hx.symm.trans (by ev [horn.hornFacts, hornV, get14, facts_cat]))
+  obtain ⟨hq, rfl⟩ := require_some h
+  rw [eval_call c67 (vs := [nodesV H.ds, factsV (H.fs ++ more), .int (H.fs.length : Nat)])
+    (by ev [horn.hornFacts, hornV, get13, get14, len_facts, List.replicate]), factsOk_run (by simp)] at hq
+  have hf := factsOkB_append ok.facts (Value.bool.inj (Option.some.inj hq))
+  refine (horn_iff hH).mpr ⟨{ H with fs := H.fs ++ more }, ⟨ok.scope, ok.so, ok.gates, ok.forcing, ok.nodes, hf, ok.shape, ok.horned⟩, ?_⟩
+  refine Option.some.inj (hr.symm.trans ?_)
+  ev [horn.hornFacts, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
+
+/-! `hornStart` -/
+
+theorem promised8 {C : Calls} {t1 t2 t3 t4 t5 t6 t7 t8 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5, t6, t7, t8] args) :
+    ∃ a b c d e f g k, args = [a, b, c, d, e, f, g, k] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e ∧ t6.Ok C f ∧
+      t7.Ok C g ∧ t8.Ok C k := by
+  match args, h with
+  | [a, b, c, d, e, f, g, k], h => exact ⟨a, b, c, d, e, f, g, k, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
+      h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
+
+theorem fill_ints (k : Nat) (x : Int) : Op2.eval .fill (.int k) (.int x) = some (ints (List.replicate k x)) := by
+  rw [op_fill]; simp [ints, List.map_replicate]
+
+theorem fill_ints' (k : Nat) (x : Int) : Op2.eval .fill (.int ((k : Int) + 1)) (.int x) = some (ints (List.replicate (k + 1) x)) := by
+  have := fill_ints (k + 1) x; simpa using this
+
+theorem iget_replicate {k v : Nat} {x : Int} (h : v < k) : iget (List.replicate k x) v = x := by
+  rw [iget_eq (by simpa using h)]; simp
+
+def startNodes : List Raw := [(0, 0, 0), (0, 0, 0)]
+
+theorem start_ev (σ : Assignment) : ev (nds startNodes) σ 0 = false ∧ ev (nds startNodes) σ 1 = true := by
+  simp [ev, vals, nds, startNodes, next]
+
+variable (hF : C[8]? = some components.Implied.invariant.call)
+
+include hH hF in
+theorem hornStart_keeps : Keeps C horn.hornStart horn.hornStart.call := by
+  intro args v ha h
+  obtain ⟨D, s, o, li, g, fo, od, pl, rfl, hD, ⟨S, rfl⟩, ⟨O, rfl⟩, hli, ⟨G, rfl⟩, hfo, hod, hpl⟩ := promised8 ha
+  obtain ⟨n, cs, ds, hc, -, -, rfl⟩ := (implied_iff hF).mp hD
+  obtain ⟨lit, rfl⟩ := (ints_ok _).mp hli
+  obtain ⟨forcing, rfl⟩ := (cls_ok _).mp hfo
+  obtain ⟨order, rfl⟩ := (ints_ok _).mp hod
+  obtain ⟨place, rfl⟩ := (ints_ok _).mp hpl
+  have c58 : horn.hornStart.calls[58]? = some horn.gatesOk.call := rfl
+  have c61 : horn.hornStart.calls[61]? = some horn.forcingOk.call := rfl
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = cnfValue n cs := Option.some.inj (hx.symm.trans (by ev [horn.hornStart]))
+  let E : Env := [.list #[cnfValue n cs, cls ds], .int S, .int O, ints lit, .int G, cls forcing, ints order, ints place, cnfValue n cs]
+  have eE : ([.list #[cnfValue n cs, cls ds], .int S, .int O, ints lit, .int G, cls forcing, ints order, ints place] ++
+      List.replicate horn.hornStart.locals (Value.int 0)).set 8 (cnfValue n cs) = E := by simp [E, horn.hornStart, List.replicate]
+  rw [eE] at h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  obtain ⟨hq, h3⟩ := and_true hq
+  obtain ⟨h1, h2⟩ := and_true hq
+  obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h1)
+  obtain ⟨O, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h2)
+  have hSO := subset_some h3 rfl rfl
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  have hG : 0 ≤ G := by
+    apply Classical.byContradiction; intro hG
+    rw [eval_call c58 (vs := [.int n, ints lit, .int G]) (by ev [E, cnfValue]), gatesOk_neg _ _ (by omega)] at hq
+    cases hq
+  obtain ⟨G, rfl⟩ := Int.eq_ofNat_of_zero_le hG
+  rw [eval_call c58 (vs := [.int n, ints lit, .int G]) (by ev [E, cnfValue]), gatesOk_run] at hq
+  have hg := Value.bool.inj (Option.some.inj hq)
+  have hl := (gatesOkB_facts hg).1
+  obtain ⟨hq, rfl⟩ := require_some h
+  rw [eval_call c61 (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) (by ev [E]), forcingOk_run hc] at hq
+  have hf := Value.bool.inj (Option.some.inj hq)
+  refine (horn_iff hH).mpr ⟨⟨n, cs, S, O, lit, G, forcing, order, place, List.replicate (n + 1) 0, 0, 0, List.replicate (n + 1) 0,
+    List.replicate (n + 1) 1, startNodes, [], [⟨0, 0, 0⟩]⟩, ?_, ?_⟩
+  · have hn : nodesOkB n lit startNodes 0 = true := by
+      simp only [nodesOkB, startNodes, List.all_eq_true, List.mem_range]
+      intro x hx
+      have : x = 0 ∨ x = 1 := by simp at hx; omega
+      rcases this with rfl | rfl <;> simp [nodeOkB, rget]
+    refine ⟨hc, hSO, hg, hf, hn, by simp [factsOkB], ?_, ?_⟩
+    · simp only [gateShapedB, funcB, partB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
+        List.length_replicate, hl, startNodes, List.length_cons, List.length_nil]
+      refine ⟨⟨by simp, fun v hv => ?_⟩, fun p hp => ?_⟩
+      · have hv' : v < n + 1 := by simpa using hv
+        simp [iget_replicate hv']
+      · have : p = 0 := by simp at hp; omega
+        subst this; simp [pget]
+    · refine hornedB_iff.mpr fun r hr => ?_
+      have e := start_ev (ofRow r)
+      refine ⟨fun _ => e.1, fun _ v hv _ _ => ?_, fun _ v hv h0 => ?_, fun _ v hv => ?_, fun _ p hp => ?_, fun p hp _ _ => ?_⟩
+      · simp only at hv ⊢; rw [iget_replicate (by omega)]; exact e.2
+      · simp only at hv h0; rw [iget_replicate (by simpa using hv)] at h0; exact absurd rfl h0
+      · simp only at hv ⊢; rw [Nat.zero_testBit]; exact iget_replicate (by omega)
+      · have : p = 0 := by simp at hp; omega
+        subst this; simpa [pget] using e.1
+      · have : p = 0 := by simp at hp; omega
+        subst this; simpa [pget] using settledB_zero cs 0 _
+  · refine Option.some.inj (hr.symm.trans ?_)
+    ev [E, horn.hornStart, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15, len_ints, hl, fill_ints, fill_ints',
+      startNodes, nodesV, nodeV, factsV, partsV, partV]
+
 end Cert.Horn
