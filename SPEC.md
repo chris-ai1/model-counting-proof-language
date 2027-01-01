@@ -355,7 +355,36 @@ Only `ddCount` needs an order of the variables: `rank` has a number for each, wh
 node do not depend on its variable, and `2 * counts[i] == counts[lo] + counts[hi]`, where `counts[1]` is 2 to the number of shown
 variables of `x`. See `docs/ganak-emission-diagrams.md`.
 
-## 14. The library `sat`
+## 14. The library `cover`
+
+It is for projected counts without a search over the shown variables. It imports `arjun`. It is proven: `check-cover` says `PROVEN`. The proof is in `theories/Cover/Proof/`: `Math.lean` has what a blocked
+clause and a witness cover are as mathematics, and why the count is `2^shown`, or that minus the cube; `Ok.lean` the data of the
+library; and `Admitted.lean` that the loops of `hideBlocked` and `covered` check exactly this.
+
+| Function | Result |
+|---|---|
+| `hideBlocked(X, P, drops)` | `Reduced(P, Q, 0)`: `Q` is `P` without clauses that are blocked on a hidden variable, one after the other |
+| `covered(D, show, opt, some, reject, at, witnesses, U, why, e)` | the `Component` of the whole formula, with the number `2^shown`, or that minus the cube `reject` |
+
+A drop is `[clause, place, others]`: the literal at `place` is the pivot. `others` has `[clause, place]` for each clause that is still there
+and has the negated pivot: its literal at `place` is another one that is negated in the dropped clause. `X` is the `Index` of the formula,
+which says which clauses have the negated pivot.
+
+For `covered`, `witnesses` are ways to set hidden variables. The claim is that for each way to set the shown variables, outside of the
+cube, one witness gives a model. The prover shows it with a second formula, the question, over the variables of `F` and one more for each
+witness `j` and clause `c`: "`j` leaves `c` false". `why` says for each clause of the question why it may be there:
+
+| Kind | Clause of the question | Condition |
+|---|---|---|
+| 0 | the negation of `reject` | `some` |
+| 1 | the variables of witness `j`, for all clauses | |
+| 2 | not the variable of `j` and `c` | a literal of `c` is true in witness `j` |
+| 3 | not the variable of `j` and `c`, or not `l` | `l` is a literal of `c`, of a shown variable |
+
+`U` is the question with what was learnt from it, as for any formula, and its clause `e` is empty: the question has no answer. Clause `at`
+of `D` is the negation of `reject`, so no model is in the cube. See `docs/ganak-emission-cover.md`.
+
+## 15. The library `sat`
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
@@ -386,6 +415,6 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 `tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
 
-## 15. Not specified yet
+## 16. Not specified yet
 
 SBVA, weights, hashes of libraries, limits on time and memory.

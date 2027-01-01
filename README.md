@@ -12,6 +12,8 @@ Random tests, after `tests/run.sh`; each file says at its top what it takes:
     python3 tests/random/mut.py 1 300 /tmp/r gen_tables .lake/build/bin/check-tables
     python3 tests/random/gen_dd.py 1 300 /tmp/r .lake/build/bin/check-diagrams
     python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-diagrams
+    python3 tests/random/gen_cover.py 1 300 /tmp/r .lake/build/bin/check-cover
+    python3 tests/random/mut.py 1 300 /tmp/r gen_cover .lake/build/bin/check-cover
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
 It can be compressed with `gzip` or `zstd`; that costs almost no time, and makes it 4 to 6 times smaller.
@@ -53,6 +55,9 @@ Run `check` in this directory.
   certificate says where each variable is in a table, so the checker never searches. `check-tables F.cert F.cnf`.
 - `diagrams.lib` imports `components.lib`, and counts with decision diagrams: `ddClause`, `ddAnd`, `ddCofactor`, `ddExists` and `ddCount`. The
   certificate has the new diagram and one step for each pair of nodes that the prover computed. `check-diagrams F.cert F.cnf`.
+- `cover.lib` imports `arjun.lib`, for projected counts without a search over the shown variables: `hideBlocked` takes out clauses that are blocked on a
+  hidden variable, and `covered` is for a problem where all ways to set the shown variables, or all outside of one cube, are part of a model.
+  `check-cover F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
@@ -64,7 +69,8 @@ down inside a call (`permute 6 [2,0,1]`) if its parameter type has no invariant.
 input file available at address 0.
 
     cnf ── components ── arjun ── simplify
-     │       │            └───── tables
+     │       │            ├───── tables
+     │       │            └───── cover
      │       └── diagrams
      └──── sat
     count ── clauses                 small examples, with other literals
