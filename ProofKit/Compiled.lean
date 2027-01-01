@@ -62,6 +62,10 @@ abbrev same (v : Value) : Value := v
   if h : i < a.size then some (a.set i v) else none
 @[inline] def putI (a : Array Value) (i : Int) (v : Value) : Option (Array Value) := if i < 0 then none else putN a i.toNat v
 
+/-- For nested assignments, reuse the evaluator's bounds checks and verified in-place update. -/
+@[inline] def putPath (a path : Array Value) (v : Value) : Option (Array Value) :=
+  bindO (Value.put v path.toList (.list a)) asList
+
 /- What comes after a condition is a function, so that it does not run before. -/
 @[inline] def guardB {β : Type} (b : Bool) (k : Unit → Option β) : Option β := match b with
   | true => k ()
@@ -209,19 +213,34 @@ theorem Good.set {α β : Type} {x : Option α} {i : α → Value} {K : α → O
   refine ⟨_, ?_, hk a r h2⟩
   simp only [Stmt.exec, hx a h1, Expr.eval, update, hs, Value.put]
 
-theorem Good.put {ι β : Type} {x : Option Value} {y : Option ι} {i : ι → Value} {a : Array Value} {put : Array Value → ι → Value → Option (Array Value)}
-    {K : Array Value → Option β} {Q} {s p e}
-    (hput : ∀ a j v b, put a j v = some b → Value.put v [i j] (.list a) = some (.list b))
-    (hs : env[s]? = some (.list a)) (hx : Gives x same (e.eval C env)) (hy : Gives y i (p.eval C env))
+theorem Good.putPath {ι β : Type} {x : Option Value} {y : Option ι} {path : ι → Array Value} {a : Array Value}
+    {put : Array Value → ι → Value → Option (Array Value)} {K : Array Value → Option β} {Q} {s p e}
+    (hput : ∀ a j v b, put a j v = some b → Value.put v (path j).toList (.list a) = some (.list b))
+    (hs : env[s]? = some (.list a)) (hx : Gives x same (e.eval C env))
+    (hy : Gives y (fun j => .list (path j)) (p.eval C env))
     (hk : ∀ b, Rest (K b) (env.set s (.list b)) Q) :
-    Good (bindO x fun v => bindO y fun j => bindO (put a j v) K) ((Stmt.set s (.op2 .push (.const (.list #[])) p) e).exec C env) Q := by
+    Good (bindO x fun v => bindO y fun j => bindO (put a j v) K) ((Stmt.set s p e).exec C env) Q := by
   intro r h
   obtain ⟨v, h1, h⟩ := bindO_some h
   obtain ⟨j, h2, h⟩ := bindO_some h
   obtain ⟨b, h3, h⟩ := bindO_some h
   refine ⟨_, ?_, hk b r h⟩
-  have hp : (Expr.op2 .push (.const (.list #[])) p).eval C env = some (.list #[i j]) := (push_eval (xs := #[]) rfl (hy j h2)).trans rfl
-  simp only [Stmt.exec, hx v h1, hp, update, hs, hput _ _ _ _ h3]
+  simp only [Stmt.exec, hx v h1, hy j h2, update, hs, hput _ _ _ _ h3]
+
+theorem putPath_ok (a path : Array Value) (v : Value) (b) (h : putPath a path v = some b) :
+    Value.put v path.toList (.list a) = some (.list b) := by
+  obtain ⟨w, hw, h⟩ := bindO_some h
+  cases w <;> simp_all [asList]
+
+/-- A single index needs no path allocation. -/
+theorem Good.put {ι β : Type} {x : Option Value} {y : Option ι} {i : ι → Value} {a : Array Value} {put : Array Value → ι → Value → Option (Array Value)}
+    {K : Array Value → Option β} {Q} {s p e}
+    (hput : ∀ a j v b, put a j v = some b → Value.put v [i j] (.list a) = some (.list b))
+    (hs : env[s]? = some (.list a)) (hx : Gives x same (e.eval C env)) (hy : Gives y i (p.eval C env))
+    (hk : ∀ b, Rest (K b) (env.set s (.list b)) Q) :
+    Good (bindO x fun v => bindO y fun j => bindO (put a j v) K) ((Stmt.set s (.op2 .push (.const (.list #[])) p) e).exec C env) Q :=
+  Good.putPath (path := fun j => #[i j]) hput hs hx
+    (fun j h => (push_eval (xs := #[]) rfl (hy j h)).trans rfl) hk
 
 theorem putI_ok (a : Array Value) (i : Int) (v : Value) (b) (h : putI a i v = some b) :
     Value.put v [.int i] (.list a) = some (.list b) := by

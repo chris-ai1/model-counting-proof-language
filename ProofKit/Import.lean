@@ -260,6 +260,23 @@ theorem admitted (h : Imports lib big ρ) (hl : lib.Admitted) {i : Nat} (hi : i 
   have m : Moved ρ (i + 1) lib.calls big.calls := fun j hj => h.calls j (by omega)
   exact Keeps.move m (h.within i hi) (hl i _ run (List.getElem?_eq_getElem hi) hr hp)
 
+/-- The first `shared` functions are already in place. The rest start at `start`. -/
+def appendAt (shared start i : Nat) : Nat :=
+  if i < shared then i else start + (i - shared)
+
+/-- Extend a proof for a prefix by the new functions of an imported library.
+The import proof checks the renumbering of all calls, including those to the shared prefix. -/
+theorem append {shared start : Nat} (h : Imports lib big (appendAt shared start)) (ok : lib.Admitted)
+    (prior : ∀ i, i < start → big.AdmittedAt i) :
+    ∀ i, i < start + (lib.fns.length - shared) → big.AdmittedAt i := by
+  intro i hi
+  by_cases old : i < start
+  · exact prior i old
+  · have eq : appendAt shared start (shared + (i - start)) = i := by
+      unfold appendAt
+      split <;> omega
+    exact eq ▸ h.admitted ok (i := shared + (i - start)) (by omega)
+
 end Imports
 
 theorem Library.admitted_of_all {lib : Library} (h : ∀ i, i < lib.fns.length → lib.AdmittedAt i) : lib.Admitted := by

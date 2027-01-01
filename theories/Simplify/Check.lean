@@ -2,7 +2,7 @@ import Simplify.Theorem
 import ProofKit.Sealed
 import ProofKit.Compile
 
-compile_library simplify
+compile_library simplify strict
 
 def main : List String → IO UInt32 := Cert.sealedMain Cert.Simplify.proven simplify.ready [
   ("simplify", include_str "../Simplify/simplify.lib"),

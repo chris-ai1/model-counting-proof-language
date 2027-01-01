@@ -80,11 +80,20 @@ def weight (cs : List Char) : Option Weight := do
       if cs != ['i'] then none
       else pure ⟨a * e, (if c == '-' then -b else b) * d, d * e⟩
 
+/-- The two projected weighted spellings describe the same task. Keep projection
+separate from weighting so conflicting task declarations cannot silently agree. -/
+inductive Task where
+  | mc | pmc | wmc | pwmc
+  deriving BEq
+
+def Task.weighted : Task → Bool
+  | .wmc | .pwmc => true
+  | _ => false
+
 structure State where
   header : Option (Nat × Nat) := none
   shown : Option (List String) := none
-  /-- What a line `c t ..` says: with weights, or without. -/
-  weighted : Option Bool := none
+  task : Option Task := none
   /-- The lines `c p weight`: the literal and its weight. -/
   weights : List (Int × Weight) := []
   clauses : Array Value := #[]
@@ -109,8 +118,14 @@ def comment (s : State) : List String → R State
   | "c" :: "p" :: "weight" :: ws => do .ok { s with weights := (← weightLine ws) :: s.weights }
   | "c" :: "MUST" :: "MULTIPLY" :: _ => .error "'c MUST MULTIPLY BY' is not supported"
   | "c" :: "t" :: t :: _ =>
-    let w := if ["wmc", "pwmc", "wpmc"].contains t then some true else if ["mc", "pmc"].contains t then some false else none
-    if w.isSome && s.weighted.isSome && w != s.weighted then .error "two lines 'c t' that say different things" else .ok { s with weighted := w <|> s.weighted }
+    let task : Option Task := match t with
+      | "mc" => some .mc
+      | "pmc" => some .pmc
+      | "wmc" => some .wmc
+      | "pwmc" | "wpmc" => some .pwmc
+      | _ => none
+    if task.isSome && s.task.isSome && task != s.task then .error "two lines 'c t' that say different things"
+    else .ok { s with task := task <|> s.task }
   | "c" :: "ind" :: _ => .error "'c ind' is not supported, use 'c p show'"
   | _ => .ok s
 
@@ -184,8 +199,9 @@ def read (b : ByteArray) : R Value := do
     | some ws => mark n (Array.replicate (n + 1) false) ws
   let shown := (Array.range (n + 1)).filterMap fun v => if v ≠ 0 && marks[v]! then some (.int v) else none
   let problem := #[.list #[.int n, .list s.clauses], .list shown]
-  if s.weights.isEmpty && s.weighted != some true then return .list problem
-  if s.weighted == some false then .error "there are weights, but a line 'c t' says that there are none"
+  let weighted := s.task.map Task.weighted
+  if s.weights.isEmpty && weighted != some true then return .list problem
+  if weighted == some false then .error "there are weights, but a line 'c t' says that there are none"
   let got ← place n marks (Array.replicate (2 * n + 2) none) s.weights
   return .list (problem.push (.list ((Array.range n).map fun v => pair got[2 * v + 2]! got[2 * v + 3]!)))
 
@@ -220,6 +236,9 @@ private def wrong (cnf : String) : Bool := match read cnf.toUTF8 with | .error _
   "[[2,[]],[1,2],[[[1,8,2],[1,-8,2]],[[6,-5,2],[120,0,1]]]]"
 #guard same "c t pwmc\np cnf 1 0\n" "[[1,[]],[1],[[[1,0,1],[1,0,1]]]]"
 #guard wrong "c t mc\np cnf 2 1\n1 0\nc p weight 1 0.5 0\n"
+#guard wrong "c t mc\nc t pmc\np cnf 1 0\n"
+#guard wrong "c t wmc\nc t pwmc\np cnf 1 0\n"
+#guard same "c t pwmc\nc t wpmc\np cnf 0 0\n" "[[0,[]],[],[]]"
 #guard wrong "c t mc\nc t wmc\np cnf 2 1\n1 0\n"
 #guard wrong "p cnf 2 1\n1 0\nc p weight 1 0.5 0\nc p weight 1 0.5 0\n"
 #guard wrong "p cnf 2 1\n1 0\nc p weight 3 0.5 0\n"

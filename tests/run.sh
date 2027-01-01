@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
 cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun || exit 1
+lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
