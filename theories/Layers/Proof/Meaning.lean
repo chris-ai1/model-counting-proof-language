@@ -182,4 +182,92 @@ theorem pending_run {n : Nat} {ds : List Raw} {order : List Int} {ch : List RChu
   rw [List.take_of_length_le (Nat.le_refl _)] at h1
   exact call_run (seq_run (e := E (.int 0) (.int 0) (.int 0) (.int 0)) rfl h1) (by ev [E, layers.pending])
 
+/-! `chunksOk` -/
+
+theorem shapedB_var {n : Nat} {ds : List Raw} (h : shapedB n ds = true) {i : Nat} (hi : i < ds.length) :
+    0 ≤ ds[i].1 ∧ ds[i].1 ≤ n := by
+  have := shapedB_node h hi
+  unfold nodeB at this
+  split at this
+  · simp at this; omega
+  · simp only [Bool.and_eq_true, decide_eq_true_eq] at this; omega
+
+/-- Node `a` is there, and tests no variable before level `L`, as `chunksOk` checks it. -/
+def atB (ds : List Raw) (rank : List Int) (L a : Int) : Bool :=
+  (!decide (a < 0) && decide (a < ds.length)) && (decide (a < 2) || !decide (iget rank (rget ds a.toNat).1.toNat < L))
+
+def chunkOkB (ds : List Raw) (order rank : List Int) (q : RChunk) : Bool :=
+  ((!decide (q.level < 0) && !decide ((order.length : Int) < q.level)) && decide (q.counts.length = q.states.length)) &&
+    q.states.all fun t => t.all (atB ds rank q.level)
+
+theorem chunksOk_run {n : Nat} {ds : List Raw} {order rank : List Int} {ch : List RChunk} (hs : shapedB n ds = true)
+    (hr : rank.length = n + 1) :
+    layers.chunksOk.call [nodesV ds, ints order, ints rank, chunksV ch] = some (.bool (ch.all (chunkOkB ds order rank))) := by
+  let E (a4 a5 a6 a7 a8 a9 a10 a11 : Value) : Env := [nodesV ds, ints order, ints rank, chunksV ch, a4, a5, a6, a7, a8, a9, a10, a11]
+  obtain ⟨e1, h1, w5, w6, w7, w8, w9, w10, w11, rfl⟩ := loop_total (C := layers.chunksOk.calls) (n := ch.length) (s := 5)
+    (bound := .op1 .len (.var 3)) (body := (layers.chunksOk.body.nth 1).round)
+    (env := E (.bool true) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0))
+    (fun c e => ∃ w5 w6 w7 w8 w9 w10 w11, e = E (.bool ((ch.take c).all (chunkOkB ds order rank))) w5 w6 w7 w8 w9 w10 w11)
+    (by ev [E, len_chunks]) ⟨.int 0, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0, by simp [E]⟩ (by
+      rintro c e hc ⟨w5, w6, w7, w8, w9, w10, w11, rfl⟩
+      have eq : qget ch c = ch[c] := getD_eq hc
+      generalize hq : ch[c] = q at eq
+      let B0 := (ch.take c).all (chunkOkB ds order rank) &&
+        ((!decide (q.level < 0) && !decide ((order.length : Int) < q.level)) && decide (q.counts.length = q.states.length))
+      -- the loop over the states
+      obtain ⟨e2, h2, v7, v8, v9, v10, v11, rfl⟩ := loop_total (C := layers.chunksOk.calls) (n := q.states.length) (s := 7)
+        (bound := .op1 .len (.op2 .get (.var 6) (.const (.int 1)))) (body := ((layers.chunksOk.body.nth 1).round.nth 2).round)
+        (env := E (.bool B0) (.int c) (chunkV q) w7 w8 w9 w10 w11)
+        (fun i e => ∃ v7 v8 v9 v10 v11, e = E (.bool (B0 && (q.states.take i).all fun t => t.all (atB ds rank q.level)))
+          (.int c) (chunkV q) v7 v8 v9 v10 v11) (by ev [E, chunk1]) ⟨w7, w8, w9, w10, w11, by simp [E]⟩ (by
+          rintro i e hi ⟨v7, v8, v9, v10, v11, rfl⟩
+          generalize ht : q.states[i] = t
+          let B1 := B0 && (q.states.take i).all fun t => t.all (atB ds rank q.level)
+          obtain ⟨e3, h3, u9, u10, u11, rfl⟩ := loop_total (C := layers.chunksOk.calls) (n := t.length) (s := 9)
+            (bound := .op1 .len (.var 8)) (body := (((layers.chunksOk.body.nth 1).round.nth 2).round.nth 1).round)
+            (env := E (.bool B1) (.int c) (chunkV q) (.int i) (ints t) v9 v10 v11)
+            (fun k e => ∃ u9 u10 u11, e = E (.bool (B1 && (t.take k).all (atB ds rank q.level)))
+              (.int c) (chunkV q) (.int i) (ints t) u9 u10 u11) (by ev [E]) ⟨v9, v10, v11, by simp [E]⟩ (by
+              rintro k e hk ⟨u9, u10, u11, rfl⟩
+              generalize ha : t[k] = a
+              have g := get_ints hk
+              rw [ha] at g
+              refine ⟨E (.bool ((B1 && (t.take k).all (atB ds rank q.level)) && atB ds rank q.level a)) (.int c) (chunkV q) (.int i)
+                (ints t) (.int k) (.int a) (.bool (atB ds rank q.level a)), ?_, .int k, .int a, .bool (atB ds rank q.level a), ?_⟩
+              · by_cases h0 : ¬ a < 0 ∧ a < ds.length
+                · obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ a by omega)
+                  have hm : m < ds.length := by omega
+                  obtain ⟨v0, v1⟩ := shapedB_var hs hm
+                  have gv := get_int_ints (cs := rank) (j := ds[m].1) v0 (by omega)
+                  have er : rget ds m = ds[m] := getD_eq hm
+                  ev [E, layers.chunksOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, g, get_nodes hm,
+                    node0, gv, chunk0, atB, er, h0, hm, len_nodes]
+                · by_cases h1 : a < 0
+                  · ev [E, layers.chunksOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, g, atB, h1, len_nodes]
+                  · have h2 : ¬ a < ds.length := fun h => h0 ⟨h1, h⟩
+                    ev [E, layers.chunksOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, g, atB, h1, h2,
+                      len_nodes]
+              · rw [List.take_succ_eq_append_getElem hk, List.all_append, ha]; simp [Bool.and_assoc])
+          refine ⟨_, seq_run ?_ h3, .int i, ints t, u9, u10, u11, ?_⟩
+          · ev [E, layers.chunksOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, chunk1, get_cls hi, ht]
+            rfl
+          · have eb : (B1 && (t.take t.length).all (atB ds rank q.level)) =
+                (B0 && (q.states.take (i + 1)).all fun t => t.all (atB ds rank q.level)) := by
+              rw [List.take_of_length_le (Nat.le_refl _), List.take_succ_eq_append_getElem hi, List.all_append, ht]
+              simp [B1, Bool.and_assoc]
+            rw [eb])
+      refine ⟨_, seq_run (e := E (.bool ((ch.take c).all (chunkOkB ds order rank))) (.int c) (chunkV q) w7 w8 w9 w10 w11) ?_
+        (seq_run ?_ h2), .int c, chunkV q, v7, v8, v9, v10, v11, ?_⟩
+      · ev [E, layers.chunksOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_chunks hc, eq]
+      · ev [E, layers.chunksOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, chunk0, chunk1, chunk2, B0]
+        simp [Bool.and_assoc, Int.natCast_inj]
+      · have eb : (B0 && (q.states.take q.states.length).all fun t => t.all (atB ds rank q.level)) =
+            (ch.take (c + 1)).all (chunkOkB ds order rank) := by
+          rw [List.take_of_length_le (Nat.le_refl _), List.take_succ_eq_append_getElem hc, List.all_append, hq]
+          simp [B0, chunkOkB, Bool.and_assoc]
+        rw [eb])
+  rw [List.take_of_length_le (Nat.le_refl _)] at h1
+  exact call_run (seq_run (e := E (.bool true) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)) rfl h1)
+    (by ev [E, layers.chunksOk])
+
 end Cert.Layers
