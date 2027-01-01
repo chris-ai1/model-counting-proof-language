@@ -1,0 +1,28 @@
+# What a weighted count needs around the search of weights.lib: parts that were counted without weights, other shown variables,
+# and what Arjun does to a weighted problem before the search. Counts can be projected, and weights rational or complex.
+#
+# weights.lib decides shown variables only, and starts from the formula of the input. Here:
+#
+#   wany         a Component of components.lib, or of a library that ends in one (tables, diagrams, cover, cubes), as a WComponent.
+#                For a part without shown variables: what is left when all shown variables of a component are set. The search
+#                there may decide hidden variables, and count in any way; all that matters is whether its number is 0
+#
+#     D := start F       X := index D       w := weights P        show := literal int ..
+#     c := ..            a Component with c.vars & show == 0, by empty, split, imply, product with any 'show' and 'opt' of its own
+#     p := wany c show w                    then wproduct, wsplit, wimply, wwhole as in weights.lib
+import weights
+import arjun
+
+# The answer is a weighted count, as in weights.lib.
+answer Weighted
+
+# A component that was counted without weights, as a weighted one. Its own show and opt do not matter, so it can come from a
+# search that decides hidden variables. There are two cases:
+#   its number is 0    there is no model of F in which its assumedFalse are false, so there is no way at all, and the sum is 0.
+#                      This holds also if it has shown variables
+#   otherwise          it has no shown variable. There is one way to set no variable, with the weight 1, and it makes the
+#                      clauses of the component true, as the number is at most the number of such ways
+fn wany(c: Component, show: int, weights: list(list(Num))) -> WComponent:
+  require 0 <= show and okWeights(c.F.nvars, weights)
+  require c.n == 0 or c.vars & show == 0
+  return WComponent(c.F, show, weights, c.vars, c.assumedFalse, c.clauseSet, choose(c.n == 0, Num(0, 0, 1), Num(1, 0, 1)))
