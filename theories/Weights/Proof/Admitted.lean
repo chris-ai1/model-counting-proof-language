@@ -1,4 +1,4 @@
-import Weights.Proof.Ok
+import Weights.Proof.Search
 /-
 The proof of `weights.lib`: every function keeps the invariants.
 -/
@@ -265,5 +265,45 @@ theorem wwhole_ok : Keeps C weights.wwhole weights.wwhole.call := by
     exact ⟨s, hs, ⟨by rw [cnf_agree hc es]; exact hτ, rfl⟩, cut_agree fun v hv => (es v hv.1 hv.2.1).trans (ha v hv).symm⟩
   · rintro ⟨r, hr, ⟨h1, -⟩, h2⟩
     exact ⟨ofRow r, agree_of_cut h2.symm, h1⟩
+
+include hF hI hP in
+theorem wimply_ok : Keeps C weights.wimply weights.wimply.call := by
+  intro args v ha h
+  refine (wcomponent_iff hP).mpr ?_
+  obtain ⟨a0, a1, a2, a3, a4, rfl, hx, hy, hz, ho, hb⟩ := promised5 ha
+  obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp hx
+  obtain ⟨n1, cs1, occ, hocc, rfl⟩ := index_iff hI hy
+  obtain ⟨n2, cs2, S, V, wl, o', K, x, W, -, hw, ho', hdx, hW, ex, rfl⟩ := (wcomponent_iff hP).mp hz
+  obtain ⟨outer, rfl⟩ := (ints_ok _).mp ho
+  obtain ⟨lits, chosen, free, hints, rfl⟩ := branch_some hb
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e3, h3, h4⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  obtain ⟨hq, hs⟩ := and_true hq
+  obtain ⟨hq1, hq2⟩ := and_true hq
+  obtain ⟨rfl, rfl⟩ := same_cnf hq1 rfl rfl
+  obtain ⟨e, rfl⟩ := same_cnf (n := n2) (cs := cs2) hq2 rfl rfl
+  cases Int.ofNat.inj e
+  rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints outer]) rfl, inScope_run] at hs
+  have hs := scopeB_iff.mp (Value.bool.inj (Option.some.inj hs))
+  obtain ⟨occ, rfl, hoc⟩ := occurrences_some hc hocc
+  obtain ⟨cv, hcv, rfl⟩ := set_some h2
+  obtain rfl : cv = componentValue n cs1 S S V o' K 0 := Option.some.inj (hcv.symm.trans rfl)
+  obtain ⟨hr1, rfl⟩ := require_some h3
+  obtain ⟨wv, hwv, rfl⟩ := set_some h4
+  obtain ⟨a, h5, h6⟩ := check_some rfl rfl hr1 rfl rfl rfl rfl rfl rfl rfl
+  have h7 := (eval_call (run := components.extendBy.call) rfl rfl).symm.trans hwv
+  obtain ⟨V', K', j, rfl, hz', hfr, W', hW', ht⟩ := warm (start := []) hd hf hoc ho' h5 h6 h7 (wfun wl) hW
+  obtain ⟨f1, f2⟩ := factorF_num hw S lits free
+  refine ⟨n, _, S, V', wl, outer, K', fmul x (factorF wl S lits free), W', hc, hw, hs, fmul_den hdx f1,
+    (hW'.weaken fun σ hσ => ⟨hσ, by simp⟩).sub (fun _ h => by cases h), ?_, ?_⟩
+  · rw [fmul_num (by omega) (by omega), ex, f2, ht]
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [weights.wimply, Expr.eval, wfields, extendedValue, op_get, get0, get1, get2, op_push,
+      show weights.wimply.calls[43]? = some weights.numMul.call from rfl,
+      show weights.wimply.calls[62]? = some weights.factor.call from rfl, factor_run hw S chosen hints hz' hfr, numMul_run]
+    rfl
 
 end Cert.Weights
