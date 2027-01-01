@@ -58,6 +58,9 @@ Run `check` in this directory.
 - `weights.lib` imports `components.lib`, and has another answer: the weighted count. Each literal of a shown variable has a weight, a rational
   or complex number, written as three integers `[re, im, den]` for `(re + im i) / den`. Its functions are those of the search with weights
   (`wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`), and `scale` for a factor on both weights of a variable. See section 17 of [SPEC.md](SPEC.md).
+- `warjun.lib` imports `weights.lib` and `arjun.lib`, for weighted counts with projection as Arjun and Ganak do them: units, equal and
+  free shown variables with their weights, other shown variables, and parts below the shown variables that are counted without weights.
+  See section 18 of [SPEC.md](SPEC.md) and [docs/weighted-projected.md](docs/weighted-projected.md).
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
 - `tables.lib` imports `arjun.lib`, and adds counting by tables: `leaf`, `join`, `sumOut`, `anyOut` and `close`, for formulas of small width. The
@@ -85,7 +88,7 @@ input file available at address 0.
      │       │            ├───── tables ──────┐
      │       │            └── cover ── cubes ─┼── ganak
      │       ├── diagrams ────────────────────┘
-     │       └── weights
+     │       └── weights ── warjun          (warjun also imports arjun)
      └──── sat
     count ── clauses                 small examples, with other literals
 
@@ -150,5 +153,5 @@ and say how they are written (`Formula.value` or `Formula.signed`, see `certifie
 
 ## Not there yet
 
-Ganak does not write certificates for `weights.lib` yet; `tools/weighted_cert.py` makes them for small CNFs, for the tests. A weighted certificate
+Ganak does not write certificates for `weights.lib` or `warjun.lib` yet; `tools/weighted_cert.py` and `tools/warjun_cert.py` make them for small CNFs, for the tests. A weighted certificate
 starts from the formula of the input: the steps of Arjun (`arjun.lib`) have no weighted version yet. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

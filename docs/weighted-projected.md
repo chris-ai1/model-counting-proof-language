@@ -1,0 +1,171 @@
+# Weighted counts with projection: what to certify, and how
+
+This is a design note. It says which steps of Arjun and Ganak keep a weighted count with projection, which library function
+certifies each, what is proven today, and what is missing. The first part of it is built: `warjun.lib`, with `check-warjun`.
+
+**The count.** Some variables are shown, the others hidden. Each literal of a shown variable has a weight, a rational or complex
+number. The weighted count is the sum, over the ways to set the shown variables that are part of a model, of the product of the
+weights of the literals that are true. Hidden variables have no weight. `Meaning/Weighted.lean` says this without a library.
+
+**What was there.** `weights.lib` has the search: `wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`. A `WComponent` has a
+number `x` that is the sum of the weights of a set of ways, and this set is between two bounds: it has all ways that can be part
+of a model, and only ways that make the clauses of the component true. The search decides shown variables only, and a certificate
+starts from the formula of the input.
+
+## 1. Conclusions
+
+1. **Most of Arjun's weighted steps have one shape:** the weight of each model changes by the same factor. This is one lemma
+   (`total_models`), and units and equal variables are two uses of it. They are proven, as are free variables and changes of the
+   shown variables.
+2. **Changing the shown variables is safe for weights in one case only:** the variables that come or go are determined by the
+   other shown ones, and have the weights 1 and 1. This one function, `wreproject`, is also how a search decides hidden variables
+   that the shown ones determine. So `WComponent` needs no `opt`, and the proofs of `weights.lib` stay as they are.
+3. **A part without shown variables needs no weights at all.** `wany` takes any `Component` for it, also one from tables,
+   diagrams, covers or cubes, and uses only whether its number is 0.
+4. **A `Component` with shown variables cannot become a `WComponent`,** also not if all weights are 1. It has two bounds for a
+   number of ways; a weighted one needs a set of ways. So weighted tables, diagrams and covers need proofs of their own.
+5. **Steps that change the clauses are the main thing that is missing,** such as the elimination of a hidden variable. The three
+   facts that `arjun.lib` proves for them are about numbers of ways, and weights need them for sets of ways.
+6. **Numbers:** exact rationals and complex numbers with one format are enough for all routes. The checker computes sums and
+   products itself, as that costs what checking them would. The certificate gives hints where the checker would have to search:
+   reduced numbers, models, clauses for unit propagation, and the weights of the input.
+
+## 2. Arjun's steps
+
+A certificate has the search first, then Arjun's steps in the opposite order. Each function takes the answer for the problem after
+a step and gives the answer for the problem before it. `D` is an `Implied`, so clauses can be learnt ones.
+
+| Step of Arjun | Keeps the weighted count? | Function | State |
+|---|---|---|---|
+| A unit `l` of a shown variable (backbone, propagation). Arjun multiplies by the weight of `l` and takes the weights of the variable away | yes: every model has `l`. The weight of the other literal does not matter | `wunit(D, i, c, v, side, pair)` | proven |
+| Two shown variables that are equal or opposite (`get_all_binary_xors`). Arjun gives `y` the weights of `y` times those of `x` | yes: in each model the literal of `x` is the one that goes with that of `y` | `wequal(D, i, j, c, x, y, flip, px, py)` | proven |
+| A shown variable that is in no clause. Arjun multiplies by the sum of its two weights | yes | `wfree(c, v, show)` | proven |
+| A shown variable that the others determine leaves the shown ones, or a hidden one joins them (minimal and extended independent set) | only if its weights are 1 and 1. Otherwise its weight is lost, or counted twice. Arjun keeps every variable with a weight shown | `wreproject(d, c, show)`, with `determined` of `arjun.lib` | proven |
+| A shown variable equal to a hidden one, where the hidden one stays | yes, in three steps: the hidden one becomes shown (`wreproject`), takes the weights (`wequal`), and the first one is hidden (`wreproject`) | as above | proven, by the three |
+| Clauses change, and the shown variables and their weights stay: a hidden variable is eliminated, clauses are subsumed, strengthened, added or taken away as blocked, new hidden variables are defined (SBVA), and all that CryptoMiniSat does to clauses | yes, if the set of ways stays the same. The same number of ways is not enough: `x` and `-x` have one way each | `wmove`, see below | missing |
+| A literal with the weight 0 gets a unit clause for its negation (`set_zero_weight_lits`) | yes, but the set of ways changes: the ways that go have the weight 0 | `wzero`, see below | missing |
+| A shown variable that can be flipped in each model, together with hidden ones (`flips` of `arjun.lib`) | yes, with the sum of its two weights in place of 2 | `wflips` | missing; after `wmove` it is `wfree` |
+| Variables get other numbers | yes | none: a certificate keeps the numbers of the input, as without weights | |
+
+**Why a variable that is shown cannot just go.** Without weights, `reproject` of `arjun.lib` lets determined variables come and
+go. With weights, a variable that stops being shown loses its factor. So Arjun first moves the weight (unit: into the factor;
+equal: to the other variable), and only then the variable is hidden. The certificate does the same, and `wreproject` checks that
+nothing is lost: all variables that go have 1 and 1.
+
+**`wmove`: steps that change clauses.** `arjun.lib` shows that two problems have the same count by three facts in a circle
+(`follows`, `define`, `follows`), each of the form "at most as many ways". For weights, two of its parts are enough:
+
+    record Within(small, big)      # each way of small is one of big; they show the same variables
+    fn wfollows(P, D, Q, by) -> Within           # the checks of follows
+    fn wmove(r: Reduced, i: Within, c: Weighted, weights) -> Weighted
+
+`Reduced(P, Q, 0)` says that both have the same number of ways, and `Within(P, Q)` that the ways of `P` are among those of `Q`.
+Both sets are finite, so they are equal, and then so are the weighted counts, if each shown variable has the same weights in
+both. So the certificate keeps Arjun's lines as they are, and adds one `wfollows` with the same arguments as its first `follows`.
+Work: the proof of `follows` gives a map from ways to ways already; what is new is the step from equal numbers to equal sets,
+and weights for two formulas with different numbers of variables. About 3 to 5 days.
+
+**`wzero`.** Either a function that takes the unit clauses away again (the ways that come back have the weight 0), or, closer to
+what the search does, a `wsplit` with one side only, for a decision whose other literal has the weight 0. The second needs no
+change of the formula, and is about 1 to 2 days: it is `wimply` with one more case.
+
+## 3. The search
+
+| What Ganak does | Certificate | State |
+|---|---|---|
+| Decides a shown variable | `wsplit`, `wimply`: each side times the weight of its literals | in `weights.lib` |
+| Components | `wproduct` | in `weights.lib` |
+| A cache hit | the entry of the component is used again. `wsplit` and `wimply` check that what it assumes holds here, as without weights. A weight depends only on the variables of the component | in `weights.lib` |
+| Decides a hidden variable that the shown ones determine (the variables up to `opt_indep_support_end`) | the search is for the problem where these are shown, with the weights 1 and 1. Then `wreproject` | proven |
+| Below the shown variables: is there a model? (SAT mode) | yes: the model as `chosen` literals of `wimply`. No: a learnt clause, and the side fails by unit propagation | in `weights.lib` |
+| The same part, counted in another way: a search that decides hidden variables, tables, diagrams, covers, cubes | any `Component` for it, with its own `show` and `opt`, and then `wany` | proven |
+| A count of 0 | nothing special: 0 is a sum like any other. But a weighted 0 is not "no model", so it must not be logged as a conflict | |
+
+**`wany(c, show, weights)`: from a `Component` to a `WComponent`.** A `Component` says: its number `n` is at least the number of
+ways that can be part of a model, and at most the number of ways that make its clauses true. Two cases give a set of ways:
+
+- `n == 0`: no way can be part of a model, so the empty set is between the bounds, and the sum is 0. This holds also with shown variables.
+- `n > 0`, and the component has no shown variable: there is one way to set no variable, with the weight 1. It is between the
+  bounds, as `n > 0` says that some way makes the clauses true.
+
+The `show` and `opt` of `c` are not used. So the part can be counted as a formula without projection, where every variable may be
+decided, and `n` is its number of models.
+
+For a component with shown variables that all have the weights 1 and 1, `n` would be the sum. But this does not follow from the
+invariant: the ways that can be part of a model need not be among the ways that make the clauses true, and the two bounds are
+about their numbers. To get it, `Component` would have to carry a set, as `WComponent` does, and `components`, `tables`,
+`diagrams` and `cover` would have to be proven again. That is not worth it: see the next section.
+
+## 4. Tables, diagrams, covers and cubes with weights
+
+Each needs a record of its own with a set of ways inside, as `WComponent`, and ends in a `WComponent`. The numbers of a
+certificate are `Num(re, im, den)`.
+
+| Route | With weights | Numbers in the certificate |
+|---|---|---|
+| Tables (#178, #197, #198, #203) | an entry is the sum of the weights of a set of ways, for one pattern of the scope. `join` multiplies. `sumOut` of a shown variable `x`: `w(x) * T[x] + w(-x) * T[-x]`. `anyOut` of a hidden variable: the union of two sets, which is not a sum. The rule of `tables.lib` is what saves it: a hidden variable leaves while all shown variables that the table has taken in are still in its scope, so each entry is 0 or 1 and the union is `or` | none: the checker computes the entries, as today. With reduced numbers as hints for long runs |
+| Diagrams (#187, #194, #195) | `ddCount`: the value of a node is `w(x) * hi + w(-x) * lo`, and a shown variable that a path skips is the factor `w(x) + w(-x)` | one number for each node, reduced. The checker checks each with two products and a sum |
+| Covers and cubes (#194, #196, #203) | a cube of shown variables has the weight: the product of the weights of its literals, times `w(x) + w(-x)` for each shown variable that it does not set. The count is the sum over cubes that share no way | the cubes, and for each a way to set the hidden variables, as today. The checker computes the weights |
+| A part with only hidden variables | any of the above without weights, then `wany` | proven |
+
+**Rationals, complex numbers, big numbers.** One format, three integers, is exact for both, and is in the trusted reader and the
+claim. Sums and products are not reduced, so denominators grow; `wsame` and `renumber` take the reduced number from the
+certificate and compare by cross-multiplication. So the certificate decides where to reduce, and the checker never computes a gcd.
+
+**Integer weights (#177)** need nothing: `scale` multiplies both weights of a variable by a factor.
+
+**CRT and modular counting (#178).** Two ways:
+
+1. The certificate is in exact numbers. Counting modulo primes is how Ganak gets the number fast; the certificate does not
+   follow it. No new theory. The checker then does the elimination in big numbers, which can be much slower than Ganak was.
+2. A library `crt`: `Residue(problem, p, r)` says that the count, times a fixed denominator, is `r` modulo `p`; `Bound(problem, b)`
+   that its size is at most `b`; `crt` gives the number from enough residues. Tables modulo `p` are tables of small numbers.
+
+Take 1 first and measure. Take 2 if the time of the checker is in the arithmetic of big numbers. About 6 to 10 days, and it needs
+real weights with a common denominator; complex ones need a prime for which -1 is a square, or two residues.
+
+## 5. Hints, and what the checker computes
+
+The rule: the checker computes what takes one pass, and gets a hint where it would have to search or to compute a gcd.
+
+| What | Who |
+|---|---|
+| The number of a component after a decision or a product | the checker: one product and one sum |
+| The same number with a smaller denominator | a hint, checked by two products (`wsame`, `renumber`) |
+| The weights of the input, for `wunit`, `wequal` and `scale` | hints: the checker multiplies and compares. So it never divides, and a weight 0 is no special case |
+| That a set of variables determines another | hints for unit propagation in two copies of the formula (`determined`) |
+| A model of a part with only hidden variables | a hint (`chosen`) |
+| That such a part has no model | learnt clauses with hints, as in LRAT |
+| Entries of tables | the checker: computing them costs what checking them would |
+| Values of the nodes of a diagram | hints, checked one by one |
+| That a variable is in no clause (`wfree`) | the checker: one pass over the clauses. If this is too slow for many variables, a function for a list of them |
+
+## 6. What is built
+
+`theories/Warjun/warjun.lib`, with `answer Weighted`, imports `weights` and `arjun`. All five functions are proven in Lean without
+`sorry`, and `check-warjun` prints `PROVEN`. `theories/Warjun/Proof/Math.lean` has the mathematics, without the language:
+
+| Lemma | Says |
+|---|---|
+| `ways_any` | the two cases of `wany` |
+| `total_models` | if the weight of each model changes by the factor `c`, so does the weighted count |
+| `total_unit`, `total_equal` | units and equal variables, from `total_models` |
+| `total_unused` | a shown variable in no clause |
+| `total_hide`, `total_det` | a determined variable with the weights 1 and 1, and a set of them |
+
+`tools/warjun_cert.py` writes certificates for small CNFs: it takes the steps of section 2 that it can read off the clauses,
+searches, and takes the steps back. With `--opt` the search decides hidden variables that a shown one determines, and with
+`--any` the part below the shown variables is counted without weights. `tests/random/gen_warjun.py` compares with brute force,
+and changes one number in each certificate.
+
+## 7. Next steps
+
+| | Work | Gives |
+|---|---|---|
+| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | 3 to 5 days. Weighted search runs are `PROVEN` with `--arjun 0` |
+| 2 | `wzero`: a decision with a literal of weight 0 | 1 to 2 days. Needed for 1 on inputs with a weight 0 |
+| 3 | Arjun writes `wunit`, `wequal`, `wfree` and `wreproject` at the places where it changes weights (`SimplifiedCNF::get_cnf` and around it) | 3 to 4 days |
+| 4 | `wmove`, for steps that change clauses | 3 to 5 days. With 3: weighted runs with Arjun are `PROVEN` |
+| 5 | Weighted tables | 4 to 6 days. #178, weighted cases of #197, #198, #203 |
+| 6 | Weighted diagrams and covers | 6 to 10 days. #187, #194 with weights, #199 needs parity as well |
+| 7 | `crt`, if 5 is too slow in big numbers | 6 to 10 days |

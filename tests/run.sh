@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -139,4 +139,21 @@ t "REJECTED tests/whide.cnf: 'c p weight': variable 2 is not shown" check exampl
 t "REJECTED tests/wtwice.cnf: two weights for the literal 1" check examples/weighted.cert tests/wtwice.cnf
 t "REJECTED tests/wplain.cnf: there are weights, but a line 'c t' says that there are none" check examples/weighted.cert tests/wplain.cnf
 t "REJECTED tests/wdiv.cnf: '1/0' is no weight" check examples/weighted.cert tests/wdiv.cnf
+# warjun: what Arjun does to a weighted problem (a unit, opposite variables, a variable in no clause, other shown variables), then
+# the search. The second one also decides a hidden variable that a shown one determines, and counts what is left below the shown
+# variables without weights (wany).
+both "[35, -7, 24]" warjun examples/warjun.cert examples/warjun.cnf
+both "[35, -7, 24]" warjun examples/warjun-any.cert examples/warjun.cnf
+# A certificate of weights.lib is one of warjun.lib, if its first line says so; the checkers are for one library each.
+t "REJECTED this checker is for another library, not 'warjun'" check-weights examples/warjun.cert examples/warjun.cnf
+# The wrong literal of a unit, a variable that is in a clause as free, equal in place of opposite, wrong weights for the two,
+# a variable that is hidden although its weights are not 1 and 1, a part with a shown variable as one without.
+t "REJECTED 96 := wunit .. is refused" check-warjun tests/wunit-side.cert examples/warjun.cnf
+t "REJECTED 66 := wfree .. is refused" check-warjun tests/wfree-used.cert examples/warjun.cnf
+t "REJECTED 89 := wequal .. is refused" check-warjun tests/wequal-flip.cert examples/warjun.cnf
+t "REJECTED 89 := wequal .. is refused" check-warjun tests/wequal-pair.cert examples/warjun.cnf
+t "REJECTED 79 := wreproject .. is refused" check-warjun tests/wreproject-weight.cert examples/warjun.cnf
+t "REJECTED 27 := wany .. is refused" check-warjun tests/wany-shown.cert examples/warjun.cnf
+# The weight of the literal that is false in all models does not change the count, but it is part of the input.
+t "REJECTED the last entry is not an answer for this input" check-warjun tests/wunit-other.cert examples/warjun.cnf
 exit $bad
