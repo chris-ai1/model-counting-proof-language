@@ -6,7 +6,7 @@
 import random, re, subprocess, sys, collections
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
-gen_dd = importlib.import_module(sys.argv[4])
+generator = importlib.import_module(sys.argv[4])
 binary = sys.argv[5].split() if len(sys.argv) > 5 else [".lake/build/bin/check", "--invariants"]
 rnd = random.Random(int(sys.argv[1])); N = int(sys.argv[2]); out = sys.argv[3]
 res = collections.Counter()
@@ -14,7 +14,7 @@ for it in range(N):
     n = rnd.randint(1, 4); m = rnd.randint(1, 4)
     cls = [[rnd.choice([-1, 1]) * v for v in rnd.sample(range(1, n+1), rnd.randint(1, min(3, n)))] for _ in range(m)]
     show = sorted(rnd.sample(range(1, n+1), rnd.randint(0, n)))
-    c = gen_dd.cert(n, cls, show, rnd)
+    c = generator.cert(n, cls, show, rnd)
     if isinstance(c, tuple):
         if not c[1]: continue
         c = c[0]
@@ -31,11 +31,15 @@ for it in range(N):
         k = rnd.choice(nums); new = int(k.group()) + rnd.choice([-2, -1, 1, 2])
         lines[i] = head + " " + val[:k.start()] + str(new) + val[k.end():]
     open(f"{out}/m.cert", "w").write("\n".join(lines)); open(f"{out}/m.input", "w").write(f"[[{n},{cls}],{show}]")
-    r = subprocess.run(binary + [f"{out}/m.cert", f"{out}/m.input"], capture_output=True, text=True).stdout.strip()
-    want = gen_dd.brute(n, cls, show) if hasattr(gen_dd, "brute") else len(gen_dd.proj(n, cls, show))
-    if r in (f"ACCEPTED {want}", f"PROVEN {want}"): res["same count"] += 1
-    elif "is refused" in r: res["refused"] += 1
+    proc = subprocess.run(binary + [f"{out}/m.cert", f"{out}/m.input"], capture_output=True, text=True)
+    result = proc.stdout.strip()
+    want = generator.brute(n, cls, show) if hasattr(generator, "brute") else len(generator.proj(n, cls, show))
+    if proc.returncode == 0 and result in (f"ACCEPTED {want}", f"PROVEN {want}"):
+        res["same count"] += 1
+    elif proc.returncode == 1 and result.startswith("REJECTED "):
+        res["refused"] += 1
     else:
-        res[re.sub(r"\d+", "N", r)] += 1
-        if res[re.sub(r"\d+", "N", r)] <= 2: print(r); open(f"{out}/bad{it}.cert", "w").write("\n".join(lines)); open(f"{out}/bad{it}.input", "w").write(f"[[{n},{cls}],{show}]")
+        # Stop before the next iteration overwrites the failing input and certificate.
+        sys.exit(f"case {it}, expected {want} or rejection, got {result!r} "
+                 f"(exit {proc.returncode})\n{proc.stderr}See {out}/m.cert and {out}/m.input")
 print(dict(res))

@@ -2,7 +2,7 @@ import Cubes.Theorem
 import ProofKit.Sealed
 import ProofKit.Compile
 
-compile_library cubes
+compile_library cubes strict
 
 def main : List String → IO UInt32 := Cert.sealedMain Cert.Cubes.proven cubes.ready [
   ("cubes", include_str "../Cubes/cubes.lib"),

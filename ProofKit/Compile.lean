@@ -3,7 +3,7 @@ import ProofKit.Compiled
 /-
 `compile_library arjun` turns each function of a library that `load_library` has read into Lean code, which Lean compiles, together with
 a proof that it gives the same: `arjun.f.code` is the code for typed arguments, and `arjun.compiled` is `arjun.lib.calls`, by
-`arjun.compiled_eq`. Nothing here is trusted: Lean checks the proofs. A function with something that is not supported stays interpreted.
+`arjun.compiled_eq`. Nothing here is trusted: Lean checks the proofs. Unsupported functions stay interpreted unless the command specifies `strict`, which makes them build errors.
 -/
 namespace Cert.Compile
 open Lean Meta Elab Command Cert.Compiled
@@ -373,22 +373,28 @@ partial def stmt (st : State) (s : Stmt) (β Q : Lean.Expr) (rest : State → M 
       return (← mkLambdaFVars #[v] x, ← mkLambdaFVars #[v] h)
     return (bindOf k.type β o.code K, mkAppN (mkConst ``Good.set) #[C, env, k.type, β, o.code, k.toValue, K, Q, toExpr i, e.quote, old,
       mkApp2 (mkConst ``Eq.refl [1]) optV (someV old), o.proof, h])
-  | .set i (.op2 .push (.const (.list ⟨[]⟩)) p) e =>
+  | .set i path e =>
     let some (some a) := st.vars[i]? | throwError "variable {i} may have no value"
     unless kinds[i]! == .list do throwError "variable {i} is no list"
     let v ← expr st e .val
-    let ki : Kind := if (← natural p) == .nat then .nat else .int
+    -- Specialize one index, but compile longer paths as ordinary list expressions.
+    let (p, ki) ← match path with
+      | .op2 .push (.const (.list ⟨[]⟩)) p =>
+        pure (p, if (← natural p) == .nat then Kind.nat else Kind.int)
+      | _ => pure (path, Kind.list)
+    let (put, ok, lemma, wrap) := match ki with
+      | .nat => (``putN, ``putN_ok, ``Good.put, ki.toValue)
+      | .int => (``putI, ``putI_ok, ``Good.put, ki.toValue)
+      | _ => (``putPath, ``putPath_ok, ``Good.putPath, mkApp (mkConst ``id [1]) ki.type)
     let j ← expr st p ki
-    let (put, ok) := if ki == .nat then (``putN, ``putN_ok) else (``putI, ``putI_ok)
     let list := Kind.list.type
     let (K, h) ← withLocalDeclD `b list fun b => do
       let (x, h) ← rest ⟨st.env.setIfInBounds i (mkApp Kind.list.toValue b), st.vars.setIfInBounds i (some b)⟩
       return (← mkLambdaFVars #[b] x, ← mkLambdaFVars #[b] h)
     let code := bindOf value β v.code (.lam `v value (bindOf ki.type β j.code (.lam `j ki.type
       (bindOf list β (mkApp3 (mkConst put) a (.bvar 0) (.bvar 1)) K) .default)) .default)
-    return (code, mkAppN (mkConst ``Good.put) #[C, env, ki.type, β, v.code, j.code, ki.toValue, a, mkConst put, K, Q, toExpr i, p.quote, e.quote,
+    return (code, mkAppN (mkConst lemma) #[C, env, ki.type, β, v.code, j.code, wrap, a, mkConst put, K, Q, toExpr i, p.quote, e.quote,
       mkConst ok, mkApp2 (mkConst ``Eq.refl [1]) optV (someV (mkApp Kind.list.toValue a)), v.proof, j.proof, h])
-  | .set _ _ _ => throwError "a deep change"
   | .ite c a b =>
     let o ← expr st c .bool
     let known := after st.known s
@@ -435,7 +441,12 @@ partial def stmt (st : State) (s : Stmt) (β Q : Lean.Expr) (rest : State → M 
       mkApp2 (mkConst ``Eq.refl [1]) emptyEnv env, o.proof, hf, h])
 where
   enter (st : State) (kinds : Array Kind) (i : Nat) (n : Lean.Expr) : State :=
-    ⟨st.env.setIfInBounds i (mkApp (mkConst ``natV) n), st.vars.setIfInBounds i (if kinds[i]! == .nat then some n else none)⟩
+    -- A slot reused by a plain assignment can have type Int even inside a loop.
+    let x := match kinds[i]! with
+      | .nat => some n
+      | .int => some (mkApp (mkConst ``Int.ofNat) n)
+      | _ => none
+    ⟨st.env.setIfInBounds i (mkApp (mkConst ``natV) n), st.vars.setIfInBounds i x⟩
   /-- The end of a branch or a round -/
   leave (st : State) (js : List Nat) (σ E : Lean.Expr) : M (Lean.Expr × Lean.Expr) := do
     let kinds := (← read).kinds
@@ -573,7 +584,7 @@ where
   box : Kind → Name | .int => ``boxInt | .nat => ``boxNat | .bool => ``boxBool | .list => ``boxList | .val => ``some'
   boxOk : Kind → Name | .int => ``boxInt_ok | .nat => ``boxNat_ok | .bool => ``boxBool_ok | .list => ``boxList_ok | .val => ``some'_ok
 
-elab "compile_library " n:ident : command => liftTermElabM do
+elab "compile_library " n:ident strict:(" strict")? : command => liftTermElabM do
   let name := n.getId
   let d ← match ← (Parse.libraryFile ["theories"] name.toString).run with
     | .ok d => pure d
@@ -614,6 +625,8 @@ elab "compile_library " n:ident : command => liftTermElabM do
   addThm (name ++ `compiled_eq) eq (← mkCongrArg (mkConst ``List.toArray [0] |>.app run) proof)
   addDef (name ++ `ready) (mkApp (mkConst ``Ready) (mkConst (name ++ `lib))) (← mkAppOptM ``Subtype.mk #[none, ← withLocalDeclD `C calls fun C => do
     mkLambdaFVars #[C] (← mkEq C (mkApp (mkConst ``Library.calls) (mkConst (name ++ `lib)))), mkConst (name ++ `compiled), mkConst (name ++ `compiled_eq)])
-  if !left.isEmpty then logInfo m!"not compiled:\n{"\n".intercalate left.toList}"
+  if !left.isEmpty then
+    let msg := m!"not compiled:\n{"\n".intercalate left.toList}"
+    if strict.isSome then throwError msg else logInfo msg
 
 end Cert.Compile

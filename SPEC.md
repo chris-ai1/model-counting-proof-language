@@ -75,7 +75,7 @@ Indentation gives the blocks. `#` starts a comment. Names have to be defined bef
     path      ::= ([expr] | .field)*
 
 - Certificates can call every function. Those that say what something means, such as `count`, are only there for invariants and may be slow.
-- An invariant is an expression over the fields. The evaluator never runs it.
+- An invariant is an expression over the fields. The checker evaluates it only with `--invariants`.
 - `answer` names a record of two fields, the input and the answer. Without it, a library has the answer of those that it imports. A base
   for others needs none.
 - `return` appears once, as the last line of a function.
@@ -149,7 +149,7 @@ With weights, as Ganak and the model counting competition write them, the value 
 - If only one literal of a variable has a weight `W`, the other has `1 - W`. If none has, both have 1. This is what Ganak does.
 - A file is weighted if it has a line `c p weight`, or a line `c t wmc`, `c t pwmc` or `c t wpmc`. Otherwise the value is as above, without `weights`.
 - More errors: a weight for a variable that is not shown (Ganak ignores these; here the file has to say what it means), two weights for one
-  literal, a denominator 0, weights together with `c t mc` or `c t pmc`, two lines `c t` that differ, and `c MUST MULTIPLY BY`.
+  literal, a denominator 0, weights together with `c t mc` or `c t pmc`, conflicting recognized `c t` tasks (`pwmc` and `wpmc` are equivalent), and `c MUST MULTIPLY BY`.
 
 This reader, `Checker/Dimacs.lean`, is trusted. It is not part of the core and knows no library. So `sat`, whose input has no list `shown`, does not take CNFs yet.
 
@@ -426,11 +426,10 @@ It has no function of its own. A certificate that names it can use all of the ab
 covers and cubes, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
 imported by several of them and read once. It is proven: `check-ganak` says `PROVEN`.
 
-The proof has no step of its own (`theories/Ganak/Proof/Admitted.lean`). `tables` is the first import, so its 84 functions keep their
-numbers. The 16 functions that `diagrams` adds to `components` come after them, and the two of `cover` and the one of `cubes` at the end, so the numbers in
-their calls and in the invariants of their types are moved. `ProofKit/Import.lean` shows that a function does the same at its new
-place, and keeps the invariants there if it does in its own library. That `ganak.lib` has each of them in this way is computed
-by Lean's kernel (`Library.imports`), so a change of one of the libraries is seen when `ganak` is built.
+The proof in `theories/Ganak/Proof/Admitted.lean` derives function positions from the lengths of the imported libraries.
+The functions of `tables` keep their numbers. The new functions of `diagrams` follow them, then those of `cover` and `cubes`.
+The proof for `cubes` already includes `cover`. Lean checks each mapping with `Library.imports`, including calls and references
+to invariants. The `Imports.append` theorem in `ProofKit/Import.lean` then extends the proof to each group of new functions.
 
 Weights are not in it. See `docs/ganak-emission.md` for what a weighted `ganak.lib` needs.
 
@@ -509,7 +508,7 @@ have to be hidden.
 Different from `components.lib`: the search may only decide shown variables (there is no `opt`), and there is no weighted version of the steps of
 Arjun yet, so a certificate starts from the formula of the input.
 
-Open: `between` is the meaning and is never run by the checker, but with `--invariants` it takes `2^(2^n)` steps, so that is for a few variables only.
+With `--invariants`, evaluating `between` takes `2^(2^n)` steps. Use that option only for a few variables.
 
 ## 18. Not specified yet
 

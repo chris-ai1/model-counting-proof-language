@@ -1,3 +1,4 @@
+import Meaning.Claim
 import Components.Proof.Ok
 import Cnf.Proof.Final
 /-
@@ -63,5 +64,16 @@ theorem projected_count {n : Nat} {cs : List (List Int)} {vs : List Int} (hc : I
         cases hb : (setN vs).testBit (v + 1)
         · rw [h0 v fun hm => by rw [(shown_bit hv v).mpr hm] at hb; cases hb]; simp
         · rw [← h1 v ((shown_bit hv v).mp hb)]; simp
+
+/-- Every library using the component answer and its invariant proves the same projected-count claim.
+The two equalities check that imports preserved both the answer type and the invariant's implementation. -/
+theorem countsProjected {lib : Library} (ok : lib.Admitted) (answer : lib.answer = components.Counted)
+    (inv : lib.calls[24]? = some components.Counted.invariant.call) : CountsProjected lib := by
+  intro cmds input result h
+  have valid := check_sound ok h
+  rw [answer] at valid
+  obtain ⟨n, cs, vs, hc, hv, e⟩ := (counted_iff inv).mp valid
+  cases e
+  exact ⟨_, toShown vs, Cnf.toFormula_scope hc, toShown_scope hv, (toFormula_problem hc hv).symm, by rw [projected_count hc hv]⟩
 
 end Cert.Components

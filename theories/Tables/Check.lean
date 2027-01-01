@@ -2,7 +2,7 @@ import Tables.Theorem
 import ProofKit.Sealed
 import ProofKit.Compile
 
-compile_library tables
+compile_library tables strict
 
 def main : List String → IO UInt32 := Cert.sealedMain Cert.Tables.proven tables.ready [
   ("tables", include_str "../Tables/tables.lib"),

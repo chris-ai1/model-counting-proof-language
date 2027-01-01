@@ -75,11 +75,12 @@ Run `check` in this directory.
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
 
-A certificate can call any function. If the function returns a type with an invariant, such as `Counted`, the Lean proof shows: if the
-invariants hold for the arguments, they hold for the result. All others are helpers, or say what something means, such as `count`, and
-need no proof: the checker only looks if the result has the form of its type. It never looks at an invariant. A certificate can write data
-down inside a call (`permute 6 [2,0,1]`) if its parameter type has no invariant. The optional `input` in the library header makes the
-input file available at address 0.
+A certificate can call any function. For results with invariants, the Lean proof shows that valid arguments give a valid result.
+For plain results, the checker checks the data against the declared type. The optional `--invariants` flag also evaluates each new
+record’s invariant, which can be expensive even for small formulas.
+
+Calls can include data directly (`permute 6 [2,0,1]`) when the parameter type has no invariant. The optional `input` in the
+library header makes the input file available at address 0.
 
     cnf ── components ── arjun ── simplify
      │       │            ├───── tables ──────┐
@@ -105,7 +106,8 @@ has to do again. They know nothing about variables, clauses or counts.
 
 The `check-LIBRARY` programs are 3 to 10 times faster than `check`: their library is compiled. `compile_library foo` (`ProofKit/Compile.lean`)
 turns each function into Lean code, with a proof that it gives the same, which Lean checks. If the code meets data that it does not expect, or refuses,
-the evaluator runs the function again. A function that changes a list inside of a list (`x[i][j] := e`) is not compiled; the build says so.
+the evaluator runs the function again. The bundled checkers use `compile_library foo strict` so the build fails if any function cannot
+be compiled. Without `strict`, the build lists those functions and uses the evaluator for them.
 
 - Data: integers, truth values, lists. A record is a list.
 - Expressions: a constant, a variable, one of 13 operators, a call of an earlier function by its number.

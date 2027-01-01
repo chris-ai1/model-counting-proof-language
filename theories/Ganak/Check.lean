@@ -2,7 +2,7 @@ import Ganak.Theorem
 import ProofKit.Sealed
 import ProofKit.Compile
 
-compile_library ganak
+compile_library ganak strict
 
 def main : List String → IO UInt32 := Cert.sealedMain Cert.Ganak.proven ganak.ready [
   ("ganak", include_str "../Ganak/ganak.lib"),

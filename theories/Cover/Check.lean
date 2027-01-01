@@ -2,7 +2,7 @@ import Cover.Theorem
 import ProofKit.Sealed
 import ProofKit.Compile
 
-compile_library cover
+compile_library cover strict
 
 def main : List String → IO UInt32 := Cert.sealedMain Cert.Cover.proven cover.ready [
   ("cover", include_str "../Cover/cover.lib"),

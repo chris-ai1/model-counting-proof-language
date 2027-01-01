@@ -15,7 +15,7 @@ def refute(n, clauses, assumptions):
     def rec(dec):
         val = {}
         for l in assumptions + dec:
-            if val.get(abs(l), l > 0) != (l > 0): 
+            if val.get(abs(l), l > 0) != (l > 0):
                 return None  # contradictory assumptions: not used
             val[abs(l)] = l > 0
         hints = []; changed = True
