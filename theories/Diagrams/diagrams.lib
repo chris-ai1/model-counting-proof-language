@@ -1,0 +1,221 @@
+# Counts with decision diagrams: a diagram for each clause, 'and' of two diagrams, 'exists' for a variable, and the number of
+# assignments for which the result is true. For knowledge compilation from the bottom, and for projected counting, where the
+# hidden variables are taken out of a diagram of the formula.
+#
+# A diagram is a list of nodes. Node 0 is false, node 1 is true. Each other node tests a variable, and names two nodes before it:
+# lo for where the variable is false, hi for where it is true. So the list is in an order in which a diagram can be built, and
+# the value of each node follows from those before it.
+#
+# No function here searches, and none walks a diagram from the top. The prover writes the new diagram down, and a list of steps:
+# for 'and', one for each pair of nodes of the two diagrams that it computed, with the new node that stands for the pair. The
+# checker then takes a fixed number of steps for each: it looks at what is below the three nodes.
+#
+# A diagram may be reduced or not, and for 'and' and 'exists' its variables need no order. Only the count needs one: the prover gives
+# each variable a rank, and the ranks must grow along each edge.
+import components
+
+# A node: it tests var, and is the node lo if var is false, and the node hi if it is true. The nodes 0 and 1 have var 0.
+record Node(var: int, lo: int, hi: int)
+
+# Is this a diagram over the variables 1 .. n? Nodes 0 and 1 are there, and each other node names nodes before it.
+fn shaped(n: int, nodes: list(Node)) -> bool:
+  all := 2 <= len(nodes)
+  for i < len(nodes):
+    d := nodes[i]
+    if i < 2:
+      all := all and d.var == 0
+    else:
+      all := all and 0 < d.var and d.var <= n and 0 <= d.lo and d.lo < i and 0 <= d.hi and d.hi < i
+  return all
+
+# The value of each node under the assignment a.
+fn values(nodes: list(Node), a: list(bool)) -> list(bool):
+  vals := []
+  for i < len(nodes):
+    d := nodes[i]
+    if i < 2:
+      vals := push(vals, i == 1)
+    else:
+      if a[d.var]:
+        vals := push(vals, vals[d.hi])
+      else:
+        vals := push(vals, vals[d.lo])
+  return vals
+
+# Is there an assignment among the rows that is a on the variables of 'others', and makes these clauses of F true because of
+# the variables in vars alone?
+fn completes(F: Formula, vars: int, clauses: int, others: int, rows: list(list(bool)), a: list(bool)) -> bool:
+  some := false
+  for j < len(rows):
+    some := some or (settled(F, vars, clauses, rows[j]) and restrict(rows[j], others) == restrict(a, others))
+  return some
+
+# What a Relation says. For each assignment: if it is a model of F, the node 'root' is true. And if the node is true, the hidden
+# variables can be set in another way so that the clauses are true.
+fn relates(F: Formula, vars: int, clauses: int, hidden: int, nodes: list(Node), root: int) -> bool:
+  rows := assignments(F.nvars)
+  others := bit(F.nvars + 1) - 1 - hidden
+  all := true
+  for j < len(rows):
+    t := values(nodes, rows[j])[root]
+    all := all and (not holds(F.clauses, rows[j]) or t) and (not t or completes(F, vars, clauses, others, rows, rows[j]))
+  return all
+
+# A diagram for some clauses of F, from which some variables have been taken out.
+#   vars       the variables of these clauses, and of clauses that were there before
+#   clauseSet  the clauses
+#   hidden     the variables that were taken out: the diagram says whether there is a value for them
+#   root       the node that stands for all of this
+record Relation(F: Formula, show: int, opt: int, vars: int, clauseSet: int, hidden: int, nodes: list(Node), root: int)
+  invariant wellFormed(F) and 0 <= show and 0 <= opt and show & opt == show and 0 <= vars and 0 <= clauseSet and 0 <= hidden and hidden & (bit(F.nvars + 1) - 2) == hidden and shaped(F.nvars, nodes) and 0 <= root and root < len(nodes) and relates(F, vars, clauseSet, hidden, nodes, root)
+
+# Is each place of a list of this length in 'order'? inv says where: order[inv[p]] is p.
+fn covers(length: int, order: list(int), inv: list(int)) -> bool:
+  all := len(inv) == length
+  for p < length:
+    all := all and order[inv[p]] == p
+  return all
+
+# The diagram of clause i of F: a chain, with one node for each entry of 'order', which are places in the clause. The first one
+# is at the top. All places must be there, so that the chain is the clause; the order is that of the prover's diagrams.
+fn ddClause(D: Implied, show: int, opt: int, i: int, order: list(int), inv: list(int)) -> Relation:
+  F := D.F
+  c := F.clauses[i]
+  require 0 <= show and 0 <= opt and show & opt == show
+  require covers(len(c), order, inv)
+  nodes := [Node(0, 0, 0), Node(0, 0, 0)]
+  vars := 0
+  root := 0
+  for t < len(order):
+    l := c[order[len(order) - 1 - t]]
+    if l < 0:
+      nodes := push(nodes, Node(0 - l, 1, root))
+      vars := vars | bit(0 - l)
+    else:
+      nodes := push(nodes, Node(l, root, 1))
+      vars := vars | bit(l)
+    root := t + 2
+  return Relation(F, show, opt, vars, bit(i), 0, nodes, root)
+
+# The diagram that is always true, for variables that are in no clause, or that need no clause: it takes them in.
+fn ddTrue(D: Implied, show: int, opt: int, vs: list(int)) -> Relation:
+  require 0 <= show and 0 <= opt and show & opt == show
+  return Relation(D.F, show, opt, setOf(D.F.nvars, vs), 0, 0, [Node(0, 0, 0), Node(0, 0, 0)], 1)
+
+# The node that node a becomes once v has the value hi: the node below it, if it tests v.
+fn below(nodes: list(Node), a: int, v: int, hi: bool) -> int:
+  d := nodes[a]
+  r := a
+  if d.var == v:
+    if hi:
+      r := d.hi
+    else:
+      r := d.lo
+  return r
+
+# One step of 'and' or 'or': node r of the new diagram stands for node a of one diagram together with node b of the other.
+# With v == 0, this is plain: one of a and b decides it, and r is node 0 or 1. Else v is a variable, and lo and hi are earlier
+# steps, for what a, b and r become once v is false, and once it is true.
+record Step(a: int, b: int, v: int, r: int, lo: int, hi: int)
+
+# Is node 'root' of 'nodes' the 'and' (or, with 'both' false, the 'or') of node rx of xs and node ry of ys? The last step says
+# so, and each step follows from two before it. The result is 'root'.
+# A prover has a step for each pair of nodes that it computed; several can have the same r, so the new diagram can be reduced.
+fn combines(n: int, xs: list(Node), rx: int, ys: list(Node), ry: int, nodes: list(Node), steps: list(Step), both: bool) -> int:
+  require shaped(n, nodes)
+  for k < len(steps):
+    s := steps[k]
+    if s.v == 0:
+      if both:
+        require ((s.a == 0 or s.b == 0) and s.r == 0) or (s.a == 1 and s.b == 1 and s.r == 1)
+      else:
+        require (s.a == 0 and s.b == 0 and s.r == 0) or ((s.a == 1 or s.b == 1) and s.r == 1)
+    else:
+      require s.lo < k and s.hi < k
+      l := steps[s.lo]
+      h := steps[s.hi]
+      require l.a == below(xs, s.a, s.v, false) and l.b == below(ys, s.b, s.v, false) and l.r == below(nodes, s.r, s.v, false)
+      require h.a == below(xs, s.a, s.v, true) and h.b == below(ys, s.b, s.v, true) and h.r == below(nodes, s.r, s.v, true)
+  last := steps[len(steps) - 1]
+  require last.a == rx and last.b == ry
+  return last.r
+
+# Two relations together. A variable that was taken out of one may not be a variable of the other.
+fn ddAnd(x: Relation, y: Relation, nodes: list(Node), steps: list(Step)) -> Relation:
+  require x.F == y.F and x.show == y.show and x.opt == y.opt
+  require x.hidden & y.vars == 0 and y.hidden & x.vars == 0
+  root := combines(x.F.nvars, x.nodes, x.root, y.nodes, y.root, nodes, steps, true)
+  return Relation(x.F, x.show, x.opt, x.vars | y.vars, x.clauseSet | y.clauseSet, x.hidden | y.hidden, nodes, root)
+
+# What Cofactor says: for each assignment, 'root' of 'nodes' is what 'at' of 'from' is once v has the value hi.
+fn cofactors(n: int, from: list(Node), at: int, v: int, hi: bool, nodes: list(Node), root: int) -> bool:
+  rows := assignments(n)
+  all := true
+  for j < len(rows):
+    a := rows[j]
+    a[v] := hi
+    all := all and values(nodes, rows[j])[root] == values(from, a)[at]
+  return all
+
+# A diagram with one variable set to a value.
+record Cofactor(n: int, from: list(Node), at: int, v: int, hi: bool, nodes: list(Node), root: int)
+  invariant 0 <= n and shaped(n, from) and shaped(n, nodes) and 0 <= at and at < len(from) and 0 <= root and root < len(nodes) and 0 < v and v <= n and cofactors(n, from, at, v, hi, nodes, root)
+
+# One step of a cofactor: node r of the new diagram stands for node a of the old one. lo and hi are earlier steps, for the two
+# nodes below a. If a tests the variable that is set, only one of them is used, and r is its r.
+record Move(a: int, r: int, lo: int, hi: int)
+
+# The diagram of x with v set to hi.
+fn ddCofactor(x: Relation, v: int, hi: bool, nodes: list(Node), steps: list(Move)) -> Cofactor:
+  n := x.F.nvars
+  require 0 < v and v <= n and shaped(n, nodes)
+  for k < len(steps):
+    s := steps[k]
+    require 0 <= s.a
+    if s.a < 2:
+      require s.r == s.a
+    else:
+      e := x.nodes[s.a]
+      require s.lo < k and s.hi < k
+      l := steps[s.lo]
+      h := steps[s.hi]
+      if e.var == v:
+        if hi:
+          require h.a == e.hi and s.r == h.r
+        else:
+          require l.a == e.lo and s.r == l.r
+      else:
+        require l.a == e.lo and l.r == below(nodes, s.r, e.var, false) and h.a == e.hi and h.r == below(nodes, s.r, e.var, true)
+  last := steps[len(steps) - 1]
+  require last.a == x.root
+  return Cofactor(n, x.nodes, x.root, v, hi, nodes, last.r)
+
+# A variable is taken out of x: the 'or' of x with it false and x with it true.
+fn ddExists(x: Relation, lo: Cofactor, hi: Cofactor, nodes: list(Node), steps: list(Step)) -> Relation:
+  n := x.F.nvars
+  require lo.n == n and hi.n == n and lo.from == x.nodes and hi.from == x.nodes and lo.at == x.root and hi.at == x.root
+  require lo.v == hi.v and not lo.hi and hi.hi
+  root := combines(n, lo.nodes, lo.root, hi.nodes, hi.root, nodes, steps, false)
+  return Relation(x.F, x.show, x.opt, x.vars, x.clauseSet, x.hidden | bit(lo.v), nodes, root)
+
+# The count of a relation whose hidden variables are not shown: a component for its variables that assumes nothing.
+# counts[i] is the number of ways to set the shown variables of x for which node i is true. The nodes test only these, and along
+# each edge the rank of the variable grows. So the two nodes below do not depend on the variable of node i, and half of the ways
+# of each have it false, or true.
+fn ddCount(x: Relation, rank: list(int), counts: list(int)) -> Component:
+  n := x.F.nvars
+  set := x.vars & x.show
+  require x.hidden & set == 0
+  size := 0
+  for v < n:
+    if has(set, v + 1):
+      size := size + 1
+  require len(counts) == len(x.nodes) and counts[0] == 0 and counts[1] == bit(size)
+  for i < len(x.nodes):
+    if 2 <= i:
+      d := x.nodes[i]
+      require has(set, d.var)
+      require d.lo < 2 or rank[d.var] < rank[x.nodes[d.lo].var]
+      require d.hi < 2 or rank[d.var] < rank[x.nodes[d.hi].var]
+      require 2 * counts[i] == counts[d.lo] + counts[d.hi]
+  return Component(x.F, x.show, x.opt, x.vars, [], x.clauseSet, counts[x.root])

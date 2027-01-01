@@ -137,6 +137,23 @@ root = "Tables.Check"
 needs = ["tables.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "diagrams.lib"
+path = "theories/Diagrams/diagrams.lib"
+text = true
+
+[[lean_lib]]
+name = "Diagrams"
+srcDir = "theories"
+globs = ["Diagrams.Theorem", "Diagrams.Proof.+"]
+needs = ["diagrams.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-diagrams"
+srcDir = "theories"
+root = "Diagrams.Check"
+needs = ["diagrams.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "sat.lib"
 path = "theories/Sat/sat.lib"
 text = true

@@ -316,7 +316,46 @@ both scopes. A variable that is in no clause is counted if it is in the scope of
 Open: a table is for clauses of the formula as it is, and `close` gives a component without assumptions. So tables count the formula, or
 parts of it that share no variable, but not a component below decisions of the search.
 
-## 13. The library `sat`
+## 13. The library `diagrams`
+
+It counts with decision diagrams: one for each clause, `and` of two, `exists` for a hidden variable, and the number of ways for which the
+result is true. It imports `components`. It is proven: `check-diagrams` says `PROVEN`. The proof is in `theories/Diagrams/Proof/`:
+`Math.lean` has the rules for the steps of `ddAnd`, `ddExists` and `ddCofactor`, for diagrams as mathematics; `Rel.lean` what a `Relation`
+means, and why the counts of `ddCount` are the number of ways; `Meaning.lean` and `Ok.lean` that the invariants say this; and `Admitted.lean`
+that the loops of the library check exactly these rules, for each function that returns a `Relation`, a `Cofactor` or a `Component`.
+
+    import components
+    record Node(var, lo, hi)
+    record Relation(F, show, opt, vars, clauseSet, hidden, nodes, root)
+      invariant .. and shaped(F.nvars, nodes) and relates(F, vars, clauseSet, hidden, nodes, root)
+    record Cofactor(n, from, at, v, hi, nodes, root)
+      invariant .. and cofactors(n, from, at, v, hi, nodes, root)
+
+A diagram is a list of nodes. Node 0 is false and node 1 is true. Each other node tests a variable and names two nodes before it. So the
+value of a node follows from those before it, and no function walks a diagram from the top. `Relation` says, for each assignment: if it
+is a model of `F`, node `root` is true; and if the node is true, the variables in `hidden` can be set in another way so that the clauses
+of `clauseSet` are true.
+
+| Function | Result |
+|---|---|
+| `ddClause(D, show, opt, i, order, inv)` | clause `i` as a chain, with its literals in this order |
+| `ddTrue(D, show, opt, vs)` | the diagram that is always true; it takes in variables that are in no clause |
+| `ddAnd(x, y, nodes, steps)` | both. A variable that is hidden in one may not be a variable of the other |
+| `ddCofactor(x, v, hi, nodes, steps)` | `Cofactor`: `x` with `v` set to `hi` |
+| `ddExists(x, lo, hi, nodes, steps)` | `v` is hidden now: the `or` of the two cofactors of `x` |
+| `ddCount(x, rank, counts)` | a `Component` that assumes nothing, as for `whole` and `product`. No hidden variable of `x` is shown |
+
+The prover writes the new diagram down, and a list of steps. A step of `ddAnd` is `[a, b, v, r, lo, hi]`: node `r` of the new diagram
+stands for node `a` of `x` and node `b` of `y`. With `v == 0`, one of them decides it, and `r` is 0 or 1. Else `lo` and `hi` are
+earlier steps, for what `a`, `b` and `r` become once `v` is false or true: the node below, if the node tests `v`, and else the node
+itself. The last step is for the two roots. A prover has one step for each pair of nodes that it computed, so a certificate is as long
+as the prover's work, and the new diagram can be reduced. A step of `ddCofactor` is `[a, r, lo, hi]`.
+
+Only `ddCount` needs an order of the variables: `rank` has a number for each, which grows along each edge. Then the two nodes below a
+node do not depend on its variable, and `2 * counts[i] == counts[lo] + counts[hi]`, where `counts[1]` is 2 to the number of shown
+variables of `x`. See `docs/ganak-emission-diagrams.md`.
+
+## 14. The library `sat`
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
@@ -347,6 +386,6 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 `tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
 
-## 14. Not specified yet
+## 15. Not specified yet
 
 SBVA, weights, hashes of libraries, limits on time and memory.
