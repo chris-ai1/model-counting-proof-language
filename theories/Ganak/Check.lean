@@ -8,6 +8,7 @@ def main : List String → IO UInt32 := Cert.sealedMain Cert.Ganak.proven ganak.
   ("ganak", include_str "../Ganak/ganak.lib"),
   ("tables", include_str "../Tables/tables.lib"),
   ("diagrams", include_str "../Diagrams/diagrams.lib"),
+  ("cubes", include_str "../Cubes/cubes.lib"),
   ("cover", include_str "../Cover/cover.lib"),
   ("arjun", include_str "../Arjun/arjun.lib"),
   ("components", include_str "../Components/components.lib"),

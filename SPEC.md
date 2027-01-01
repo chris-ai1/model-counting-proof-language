@@ -151,7 +151,7 @@ when the functions get other numbers.
 | Claim | Libraries | The answer |
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
-| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
@@ -378,20 +378,39 @@ witness `j` and clause `c`: "`j` leaves `c` false". `why` says for each clause o
 `U` is the question with what was learnt from it, as for any formula, and its clause `e` is empty: the question has no answer. Clause `at`
 of `D` is the negation of `reject`, so no model is in the cube. See `docs/ganak-emission-cover.md`.
 
+### The library `cubes`
+
+It imports `cover`, and adds one function. It is proven: `check-cubes` says `PROVEN`, and the proof is in `theories/Cubes/Proof/`,
+with the same three files.
+
+| Function | Gives |
+|---|---|
+| `cubes(Q, P, families, U, e)` | `AtMost(Q, P)`: the count of `Q` is at most that of `P` |
+
+`Q` and `P` have the same number of variables and the same shown variables. A `Witness(cube, lits)` is for the ways to set the shown
+variables that make the literals of `cube` true: with the hidden literals `lits`, and those of the `base` of its `Family(base,
+places, witnesses)`, each clause of `P` has a true literal. `places` names, for each clause, a literal of the base in it, or is
+negative; the clauses with a place are looked at once for the family, the others once for each witness. `U` is a formula with what
+was learnt from it: the clauses of `Q`, then the negation of each cube, and its clause `e` is empty. So each model of `Q` is in a
+cube, and the witness of that cube makes it a model of `P` with the same shown variables.
+
+With `follows` for the other direction and `reduce`, the counts are the same. See `docs/ganak-emission-cover.md`.
+
 ## 15. The library `ganak`
 
     import tables
     import diagrams
     import cover
+    import cubes
 
-It has no function of its own. A certificate that names it can use all of the above: Arjun's part, the search, tables, diagrams and
-covers, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
-imported by several of the three and read once. It is proven: `check-ganak` says `PROVEN`.
+It has no function of its own. A certificate that names it can use all of the above: Arjun's part, the search, tables, diagrams,
+covers and cubes, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
+imported by several of them and read once. It is proven: `check-ganak` says `PROVEN`.
 
 The proof has no step of its own (`theories/Ganak/Proof/Admitted.lean`). `tables` is the first import, so its 84 functions keep their
-numbers. The 16 functions that `diagrams` adds to `components` come after them, and the two of `cover` at the end, so the numbers in
+numbers. The 16 functions that `diagrams` adds to `components` come after them, and the two of `cover` and the one of `cubes` at the end, so the numbers in
 their calls and in the invariants of their types are moved. `ProofKit/Import.lean` shows that a function does the same at its new
-place, and keeps the invariants there if it does in its own library. That `ganak.lib` has each of the three in this way is computed
+place, and keeps the invariants there if it does in its own library. That `ganak.lib` has each of them in this way is computed
 by Lean's kernel (`Library.imports`), so a change of one of the libraries is seen when `ganak` is built.
 
 Weights are not in it. See `docs/ganak-emission.md` for what a weighted `ganak.lib` needs.

@@ -14,7 +14,11 @@ Random tests, after `tests/run.sh`; each file says at its top what it takes:
     python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-diagrams
     python3 tests/random/gen_cover.py 1 300 /tmp/r .lake/build/bin/check-cover
     python3 tests/random/mut.py 1 300 /tmp/r gen_cover .lake/build/bin/check-cover
+    python3 tests/random/gen_cubes.py 1 300 /tmp/r .lake/build/bin/check-cubes
+    MAXN=5 python3 tests/random/gen_cubes.py 1 300 /tmp/r
+    python3 tests/random/mut.py 1 300 /tmp/r gen_cubes .lake/build/bin/check-cubes
     python3 tests/random/gen_cover.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
+    python3 tests/random/gen_cubes.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
     LIB=ganak python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-ganak
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
@@ -59,8 +63,10 @@ Run `check` in this directory.
 - `cover.lib` imports `arjun.lib`, for projected counts without a search over the shown variables: `hideBlocked` takes out clauses that are blocked on a
   hidden variable, and `covered` is for a problem where all ways to set the shown variables, or all outside of one cube, are part of a model.
   `check-cover F.cert F.cnf`.
-- `ganak.lib` imports `tables.lib`, `diagrams.lib` and `cover.lib`, and adds nothing: one certificate can use all of them. Its proof is
-  made of the proofs of the three: `ProofKit/Import.lean` carries them over to the new numbers of the functions. `check-ganak F.cert F.cnf`.
+- `cubes.lib` imports `cover.lib`, and adds `cubes`: witnesses that are each for a cube of the shown variables, in families that
+  share a part. The count is then at most that of the clauses that rule out what is in no cube. `check-cubes F.cert F.cnf`.
+- `ganak.lib` imports `tables.lib`, `diagrams.lib`, `cover.lib` and `cubes.lib`, and adds nothing: one certificate can use all of them. Its proof is
+  made of their proofs: `ProofKit/Import.lean` carries them over to the new numbers of the functions. `check-ganak F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
@@ -71,9 +77,9 @@ need no proof: the checker only looks if the result has the form of its type. It
 down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
     cnf ── components ── arjun ── simplify
-     │       │            ├───── tables ───┐
-     │       │            └───── cover ────┼── ganak
-     │       └── diagrams ─────────────────┘
+     │       │            ├───── tables ──────┐
+     │       │            └── cover ── cubes ─┼── ganak
+     │       └── diagrams ────────────────────┘
      └──── sat
     count ── clauses                 small examples, with other literals
 

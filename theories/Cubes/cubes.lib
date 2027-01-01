@@ -1,0 +1,72 @@
+# Witnesses that are guarded by cubes, for projected problems with too many witnesses for covered.
+#
+# A witness is a way to set hidden variables, with a cube: some literals of shown variables. It promises a model for each way to
+# set the shown variables in which the cube is true. If the cubes of all witnesses leave no way out, each way to set the shown
+# variables is part of a model. The prover shows that with a second formula, the question: for each witness the clause that
+# says 'not in its cube'. It refutes the question with learn, as any formula.
+#
+# Witnesses come in families, which share most of what they set: the base. The checker looks at each clause once for the family,
+# and then, for each witness, only at the clauses that the base leaves open. So a witness costs what is different in it.
+#
+# More general, with a second problem Q over the same variables: the question starts with the clauses of Q, so the cubes need to
+# have only the ways that are part of a model of Q. Then P has at least the count of Q. With 'follows' the other way round,
+# 'reduce' gives that both are the same, and Q, which can be as small as one clause, is counted by other means.
+import cover
+
+# A way to set hidden variables that makes all clauses true where the cube is.
+#   cube  literals of shown variables
+#   lits  literals of hidden variables that the base of the family does not set
+record Witness(cube: list(int), lits: list(int))
+
+# Witnesses that share a base.
+#   base    literals of hidden variables, true in all of them
+#   places  for each clause of the formula: the place of a literal of the base in it, or -1: the base leaves it open
+record Family(base: list(int), places: list(int), witnesses: list(Witness))
+
+# Each model of Q gives one of P with the same shown variables. U is the refuted question: its formula has the clauses of Q,
+# then for each witness the negation of its cube, in their order, and its clause e is empty.
+fn cubes(Q: Problem, P: Problem, families: list(Family), U: Implied, e: int) -> AtMost:
+  F := P.formula
+  n := F.nvars
+  require wellFormed(F) and wellFormed(Q.formula) and Q.formula.nvars == n and Q.show == P.show
+  show := setOf(n, P.show)
+  mark := array(2 * n + 1, 0)                            # mark[n+l] is s: literal l is true in the base or witness with the number s
+  t := 0
+  asked := Q.formula.clauses
+  for f < len(families):
+    A := families[f]
+    t := t + 1
+    s := t
+    for k < len(A.base):
+      l := A.base[k]
+      require not has(show, variable(l)) and not mark[n - l] == s
+      mark[n + l] := s
+    open := []
+    for i < len(F.clauses):
+      if A.places[i] < 0:
+        open := push(open, i)
+      else:
+        require mark[n + F.clauses[i][A.places[i]]] == s
+    for j < len(A.witnesses):
+      w := A.witnesses[j]
+      t := t + 1
+      no := []
+      for k < len(w.cube):
+        l := w.cube[k]
+        require has(show, variable(l))
+        mark[n + l] := t
+        no := push(no, 0 - l)
+      asked := push(asked, no)
+      for k < len(w.lits):
+        l := w.lits[k]
+        require not has(show, variable(l)) and not mark[n - l] == t and not mark[n - l] == s and not mark[n + l] == s
+        mark[n + l] := t
+      for k < len(open):
+        c := F.clauses[open[k]]
+        some := false
+        for q < len(c):
+          x := mark[n + c[q]]
+          some := some or x == t or x == s
+        require some
+  require U.F.clauses == asked and len(U.clauses[e]) == 0
+  return AtMost(Q, P)
