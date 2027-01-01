@@ -2,6 +2,7 @@
 # give the right count: all that it prints is "same count" or "refused".
 # python3 tests/random/mut.py SEED N OUTDIR gen_tables [BINARY]     from the top of the repository, after tests/run.sh
 # BINARY is ".lake/build/bin/check --invariants" if left out; ".lake/build/bin/check-tables" is the checker with the proof.
+# LIB=ganak in the environment: the certificates name that library in place of their own. Then BINARY can be check-ganak.
 import random, re, subprocess, sys, collections
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
@@ -18,6 +19,7 @@ for it in range(N):
         if not c[1]: continue
         c = c[0]
     lines = c.split("\n")
+    if os.environ.get("LIB"): lines[0] = "library " + os.environ["LIB"]
     cand = [i for i, l in enumerate(lines) if i > 1 and ("literal list" in l or "literal int" in l or "literal bool" in l)]
     i = rnd.choice(cand)
     if "bool" in lines[i]:

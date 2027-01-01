@@ -158,7 +158,7 @@ when the functions get other numbers.
 | Claim | Libraries | The answer |
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
-| `CountsProjected` | `components`, `arjun`, `tables` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
@@ -384,7 +384,25 @@ witness `j` and clause `c`: "`j` leaves `c` false". `why` says for each clause o
 `U` is the question with what was learnt from it, as for any formula, and its clause `e` is empty: the question has no answer. Clause `at`
 of `D` is the negation of `reject`, so no model is in the cube. See `docs/ganak-emission-cover.md`.
 
-## 15. The library `sat`
+## 15. The library `ganak`
+
+    import tables
+    import diagrams
+    import cover
+
+It has no function of its own. A certificate that names it can use all of the above: Arjun's part, the search, tables, diagrams and
+covers, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
+imported by several of the three and read once. It is proven: `check-ganak` says `PROVEN`.
+
+The proof has no step of its own (`theories/Ganak/Proof/Admitted.lean`). `tables` is the first import, so its 84 functions keep their
+numbers. The 16 functions that `diagrams` adds to `components` come after them, and the two of `cover` at the end, so the numbers in
+their calls and in the invariants of their types are moved. `ProofKit/Import.lean` shows that a function does the same at its new
+place, and keeps the invariants there if it does in its own library. That `ganak.lib` has each of the three in this way is computed
+by Lean's kernel (`Library.imports`), so a change of one of the libraries is seen when `ganak` is built.
+
+Weights are not in it. See `docs/ganak-emission.md` for what a weighted `ganak.lib` needs.
+
+## 16. The library `sat`
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
@@ -415,6 +433,6 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 `tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
 
-## 16. Not specified yet
+## 17. Not specified yet
 
 SBVA, weights, hashes of libraries, limits on time and memory.

@@ -171,6 +171,23 @@ root = "Cover.Check"
 needs = ["cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "ganak.lib"
+path = "theories/Ganak/ganak.lib"
+text = true
+
+[[lean_lib]]
+name = "Ganak"
+srcDir = "theories"
+globs = ["Ganak.Theorem", "Ganak.Proof.+"]
+needs = ["ganak.lib", "tables.lib", "diagrams.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-ganak"
+srcDir = "theories"
+root = "Ganak.Check"
+needs = ["ganak.lib", "tables.lib", "diagrams.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "sat.lib"
 path = "theories/Sat/sat.lib"
 text = true

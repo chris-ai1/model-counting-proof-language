@@ -2,7 +2,8 @@
 # python3 tests/random/gen_tables.py SEED N OUTDIR [bad [BINARY]]     from the top of the repository, after tests/run.sh
 # With "bad" in place of "ok", some certificates have a mistake, and the checker may refuse them, but never give another count.
 # BINARY is ".lake/build/bin/check" if left out; ".lake/build/bin/check-tables" is the checker with the proof.
-import random, itertools, subprocess, sys
+# LIB=ganak in the environment: the certificates name that library in place of tables. Then BINARY can be check-ganak.
+import random, itertools, subprocess, sys, os
 def brute(n, cls, show):
     seen = set()
     for bits in itertools.product([False, True], repeat=n):
@@ -54,7 +55,7 @@ if __name__ == "__main__":
         n = rnd.randint(1, 5); m = rnd.randint(1, 5)
         cls = [[rnd.choice([-1, 1]) * rnd.randint(1, n) for _ in range(rnd.randint(1, 3))] for _ in range(m)]
         show = sorted(rnd.sample(range(1, n+1), rnd.randint(0, n)))
-        open(f"{out}/t.cert", "w").write(cert(n, cls, show, rnd, bad))
+        open(f"{out}/t.cert", "w").write(cert(n, cls, show, rnd, bad).replace("library tables", "library " + os.environ.get("LIB", "tables"), 1))
         open(f"{out}/t.input", "w").write(f"[[{n},{cls}],{show}]")
         r = subprocess.run([sys.argv[5] if len(sys.argv) > 5 else ".lake/build/bin/check", "--invariants", f"{out}/t.cert", f"{out}/t.input"], capture_output=True, text=True).stdout.strip()
         want = brute(n, cls, show)
