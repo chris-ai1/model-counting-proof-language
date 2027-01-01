@@ -322,7 +322,7 @@ theorem promised9 {C : Calls} {t1 t2 t3 t4 t5 t6 t7 t8 t9 : Ty} {args : List Val
     exact ⟨a, b, c, d, e, f, g, k, l, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
       h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1⟩
 
-theorem pair_two {C : Calls} {e : Expr} {env : Env} {NP : List Frac}
+theorem pair_two {NP : List Frac}
     (h : some (Value.bool (okPairB NP)) = some (Value.bool true)) : ∃ p0 p1, NP = [p0, p1] ∧ 0 < p0.den ∧ 0 < p1.den := by
   have q4 : NP.length = 2 ∧ ∀ q ∈ NP, 0 < q.den := by simpa [okPairB] using h
   match NP, q4 with
@@ -363,8 +363,8 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
   ev_at q6 []
   rw [eval_call (run := weights.okPair.call) rfl (vs := [pairValue PX]) rfl, okPair_run] at q7
   rw [eval_call (run := weights.okPair.call) rfl (vs := [pairValue PY]) rfl, okPair_run] at q8
-  obtain ⟨a0, a1, rfl, da0, da1⟩ := pair_two (C := C) (e := .const (.int 0)) (env := []) q7
-  obtain ⟨b0, b1, rfl, db0, db1⟩ := pair_two (C := C) (e := .const (.int 0)) (env := []) q8
+  obtain ⟨a0, a1, rfl, da0, da1⟩ := pair_two q7
+  obtain ⟨b0, b1, rfl, db0, db1⟩ := pair_two q8
   obtain ⟨mx, rfl⟩ : ∃ m : Nat, vx = (m : Int) + 1 := ⟨(vx - 1).toNat, by omega⟩
   obtain ⟨my, rfl⟩ : ∃ m : Nat, vy = (m : Int) + 1 := ⟨(vy - 1).toNat, by omega⟩
   have hne : mx ≠ my := fun e => by subst e; exact q6 rfl
