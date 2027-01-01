@@ -4,9 +4,8 @@
 computes the least value of each gate as a function of the shown variables, and counts the assignments of the shown variables
 under which no test fails.
 
-**State:** a draft. The library has no Lean proof yet, so there is no `check-horn`, and `check` prints `ACCEPTED n`, which proves
-nothing. `tests/random/gen_horn.py` compares it with brute force, under `check --invariants`, which evaluates the invariant of
-every entry. The proof plan is at the end.
+**State:** proven. `check-horn` is the checker with the proof built in, and prints `PROVEN n`. `tests/random/gen_horn.py`
+compares it with brute force. How the proof goes is at the end.
 
 The header of the certificate is `library horn`, which imports `diagrams`.
 
@@ -83,14 +82,14 @@ All parts are joined (`hornJoin`), and the one that is left becomes a `Relation`
 
     x := hornRelation h p vs r w              r: the node that is true where part p is not bad and 'out' is false
 
-## Proof plan
+## The proof
 
-The library is to be proven as the others are: `theories/Horn/Proof/*.lean`, then `check-horn`, and the import into `ganak.lib`.
-
-What is proven so far, without `sorry` and with the standard axioms only, is the mathematics of steps 1 and 2 below and of the
-two rules without diagrams: `theories/Horn/Proof/Facts.lean` (`facts_sound`) and `theories/Horn/Proof/Math.lean` (`least_free`,
-`least_gate`, `least_below`, `forcing_true`, `covered_true`). They are about a model of the library in Lean (`Gates`, `FactOk`).
-That the text of the library computes the same, and steps 3 to 5, are not written, so the checker still says ACCEPTED.
+The library is proven as the others are: `theories/Horn/Proof/*.lean`, `theories/Horn/Theorem.lean` (`Cert.Horn.certified`, with
+the standard axioms only), and the sealed checker `check-horn`. The mathematics is about a model of the library in Lean (`Gates`,
+`FactOk`, `HornD.Ok`): `Facts.lean` (`facts_sound`) and `Math.lean` (`least_free`, `least_gate`, `least_below`, `forcing_true`,
+`covered_true`). `Ok.lean` says what the invariant of `Horn` is (`horn_iff`), `Meaning.lean` and `Rows.lean` that the helper
+functions compute it, `Sem.lean` what it means row by row (`RowP`), and `Keeps.lean`, `Parts.lean`, `Sides.lean`, `Force.lean` and
+`Relation.lean` that each function keeps it. `Admitted.lean` puts them together. The steps:
 
 1. Facts. If `factsOk`, then for each fact the value of `r` is the 'and' or the 'or' of the values of `a` and `b`, under every
    assignment: by induction on the number of the fact, with `ev_below` of `Diagrams/Proof/Math.lean` for the step at `v`.
