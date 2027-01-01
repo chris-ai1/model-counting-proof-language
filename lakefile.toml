@@ -154,6 +154,23 @@ root = "Diagrams.Check"
 needs = ["diagrams.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "cover.lib"
+path = "theories/Cover/cover.lib"
+text = true
+
+[[lean_lib]]
+name = "Cover"
+srcDir = "theories"
+globs = ["Cover.Theorem", "Cover.Proof.+"]
+needs = ["cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-cover"
+srcDir = "theories"
+root = "Cover.Check"
+needs = ["cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "sat.lib"
 path = "theories/Sat/sat.lib"
 text = true
