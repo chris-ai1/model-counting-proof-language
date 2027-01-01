@@ -1,0 +1,5 @@
+# All that Ganak can write in one certificate: Arjun's part and the search (arjun, which has components), tables, decision
+# diagrams and covers. It adds nothing of its own. Each library is read once, and the answer is that of all of them: Counted.
+import tables
+import diagrams
+import cover
