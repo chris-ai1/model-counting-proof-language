@@ -40,6 +40,8 @@ Run `check` in this directory.
   CryptoMiniSat, which runs inside of Arjun.
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
+- `tables.lib` imports `arjun.lib`, and adds counting by tables: `leaf`, `join`, `sumOut`, `anyOut` and `close`, for formulas of small width. The
+  certificate says where each variable is in a table, so the checker never searches. `check-tables F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
@@ -50,6 +52,7 @@ need no proof: the checker only looks if the result has the form of its type. It
 down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
     cnf ── components ── arjun ── simplify
+     │                    └───── tables
      └──── sat
     count ── clauses                 small examples, with other literals
 

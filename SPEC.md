@@ -151,7 +151,7 @@ when the functions get other numbers.
 | Claim | Libraries | The answer |
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
-| `CountsProjected` | `components`, `arjun` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsProjected` | `components`, `arjun`, `tables` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
@@ -211,7 +211,7 @@ The input is `[2, [[[1, true], [0, true]]]]`.
 
 ## 10. The libraries `cnf` and `components`
 
-`cnf` is the base of `components`, `arjun`, `simplify` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
+`cnf` is the base of `components`, `arjun`, `simplify`, `tables` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
 `entails(F, clauses)`, and has no `answer`. So no certificate can name it.
 
 `count` builds formulas, so each step costs as much as the whole formula. `components` keeps the formula `F` fixed, and makes statements
@@ -278,7 +278,39 @@ So one certificate has Arjun's part, the search on what is left, and `back` as i
 
 `ganak --unicert F.cert F.cnf` writes certificates for `arjun`, and `arjun --unicert F.cert F.cnf` those for `simplify`.
 
-## 12. The library `sat`
+## 12. The library `tables`
+
+It counts by tables instead of a search, for formulas of small width: dynamic programming over a tree decomposition, or any other order
+in which variables are taken in and leave again. It imports `arjun`, so one certificate can have Arjun's part, tables and the search. It is proven.
+
+    import arjun
+    record Table(F, show, opt, vars, scope, clauseSet, ns)
+      invariant .. and ascending(F.nvars, scope) and len(ns) == bit(len(scope)) and
+                entriesHold(F, show, opt, vars, scope, clauseSet, ns)
+
+`scope` lists the variables that the table still knows, in ascending order. It has one number for each way to set them: in entry `j`,
+`scope[k]` is true if bit `k` of `j` is set. `vars` are the variables that were taken in, and `clauseSet` the clauses. The invariant says
+for each entry what `Component` says for its one number, with the entry as what is assumed: the number is at least the number of ways to
+set the shown variables of `vars` that can be part of a model with this entry, and at most the number of ways to set the variables of
+`vars & opt` so that all clauses of `clauseSet` are true.
+
+| Function | Result |
+|---|---|
+| `leaf(D, show, opt, i, scope, at)` | the table of clause `i`: 1 where it is true, 0 where not. `scope` has its variables, and may have more |
+| `join(x, y, scope, ax, ay)` | both together. Each entry is the product of one entry of `x` and one of `y` |
+| `sumOut(x, k)` | `scope[k]` leaves. It is a variable of `opt`: the entries where it is true and false add up |
+| `anyOut(x, k)` | the same for a variable that is not shown: the entry is 1 if the sum is not 0. All shown variables of the table must still be in the scope |
+| `close(x)` | a table without scope is a `Component` that assumes nothing, for `whole`, `product` and all other functions |
+
+The certificate says where things are, and the checker only looks there: `at[t]` is the place in `scope` of the variable of literal `t`
+of the clause, and `ax[p]` the place in the new scope of `x.scope[p]`. So each entry of a new table takes a fixed number of steps for
+each variable of the scope, and a table of `w` variables `2^w` of these. What two tables that are joined have both taken in must be in
+both scopes. A variable that is in no clause is counted if it is in the scope of a leaf. See `docs/ganak-emission-tables.md`.
+
+Open: a table is for clauses of the formula as it is, and `close` gives a component without assumptions. So tables count the formula, or
+parts of it that share no variable, but not a component below decisions of the search.
+
+## 13. The library `sat`
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
@@ -309,6 +341,6 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 `tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
 
-## 13. Not specified yet
+## 14. Not specified yet
 
 SBVA, weights, hashes of libraries, limits on time and memory.
