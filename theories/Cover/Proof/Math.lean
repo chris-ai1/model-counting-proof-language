@@ -91,6 +91,24 @@ theorem count_cube {xs : List Nat} (hd : xs.Nodup) (σ : Assignment) : ∀ r : L
         simpa using this
     rw [List.length_cons, Nat.pow_succ, Nat.mul_comm (2 ^ r.length) 2, ← Nat.mul_assoc, Nat.mul_comm _ 2, h2, ih]
 
+/-- The ways that are not in the cube. -/
+theorem count_out {xs : List Nat} (hd : xs.Nodup) (σ : Assignment) {r : List Int} (hp : (r.map Int.natAbs).Pairwise (· < ·))
+    (hm : ∀ l ∈ r, l ≠ 0 ∧ l.natAbs ∈ xs) (hle : r.length ≤ xs.length) (b : Bool) :
+    (ways xs σ).countP (fun τ => !(b && cubeB r τ)) = 2 ^ xs.length - (if b then 2 ^ (xs.length - r.length) else 0) := by
+  cases b with
+  | false => simp [ways_length]
+  | true =>
+    have h1 := count_cube hd σ r hp hm
+    have hc : (ways xs σ).countP (cubeB r) = 2 ^ (xs.length - r.length) :=
+      Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos r.length) (h1.trans (by rw [← Nat.pow_add, Nat.sub_add_cancel hle]))
+    have h2 := List.length_eq_countP_add_countP (cubeB r) (l := ways xs σ)
+    rw [ways_length] at h2
+    have e : (fun τ => !(true && cubeB r τ)) = (fun a => decide (¬ cubeB r a = true)) := by
+      funext τ; cases cubeB r τ <;> simp
+    rw [e]
+    simp only [ite_true]
+    omega
+
 /-! Witness covers -/
 
 /-- The variable of the question that says: witness `j` leaves clause `c` false. -/
@@ -111,7 +129,7 @@ def Just (cs : List (List Int)) (n S : Nat) (ws : List (List Int)) (neg : List I
 /-- The question has no model. So for each way to set the shown variables, outside of the cube, one witness makes every clause true. -/
 theorem cover_core {cs : List (List Int)} {n S : Nat} {ws : List (List Int)} {neg : List Int} {some : Bool} {gs : List (List Int)}
     (hc : InScope n cs) (hj : ∀ g ∈ gs, Just cs n S ws neg some g) (hu : ∀ ρ, cnf ρ gs = false)
-    (hw : ∀ w ∈ ws, ∀ l ∈ w, S.testBit l.natAbs = false ∧ -l ∉ w) (hneg : ∀ l ∈ neg, l.natAbs ≤ n)
+    (hw : ∀ w ∈ ws, ∀ l ∈ w, S.testBit l.natAbs = false ∧ (l ≠ 0 → -l ∉ w)) (hneg : ∀ l ∈ neg, l.natAbs ≤ n)
     (τ : Assignment) (hτ : some = true → clause τ neg = true) :
     ∃ μ, cnf μ cs = true ∧ ∀ v, S.testBit v = true → μ v = τ v := by
   classical
@@ -131,6 +149,7 @@ theorem cover_core {cs : List (List Int)} {n S : Nat} {ws : List (List Int)} {ne
     rcases hcase with ⟨w', hw', hlw⟩ | ⟨hs, ht⟩
     · cases hwj.symm.trans hw'
       obtain ⟨hS, hno⟩ := hww l hlw
+      have hno := hno hl0
       by_cases hn : l < 0
       · have e : (l.natAbs : Int) = -l := by omega
         simp only [lit, hn, hS, e, ↓reduceIte, Bool.false_eq_true]
@@ -185,7 +204,7 @@ theorem cover_core {cs : List (List Int)} {n S : Nat} {ws : List (List Int)} {ne
 theorem covered_ok {cs : List (List Int)} {n S O V K : Nat} {ws : List (List Int)} {reject : List Int} {some : Bool} {gs : List (List Int)}
     (hc : InScope n cs) (hSO : S &&& O = S) (hV : ∀ v, 1 ≤ v → v ≤ n → V.testBit v = true)
     (hj : ∀ g ∈ gs, Just cs n S ws (reject.map (- ·)) some g) (hu : ∀ ρ, cnf ρ gs = false)
-    (hw : ∀ w ∈ ws, ∀ l ∈ w, S.testBit l.natAbs = false ∧ -l ∉ w)
+    (hw : ∀ w ∈ ws, ∀ l ∈ w, S.testBit l.natAbs = false ∧ (l ≠ 0 → -l ∉ w))
     (hr : ∀ l ∈ reject, l ≠ 0 ∧ l.natAbs ≤ n ∧ S.testBit l.natAbs = true)
     (himp : some = true → ∀ σ, cnf σ cs = true → clause σ (reject.map (- ·)) = true)
     {xs : List Nat} (hxs : ∀ v, v ∈ xs ↔ In n S v) (hd : xs.Nodup) :

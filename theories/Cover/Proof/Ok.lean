@@ -87,6 +87,67 @@ theorem join_pow (a v : Nat) : Op2.eval .or (.int a) (.int (2 ^ v)) = some (.int
   have := op_join a (2 ^ v)
   simpa using this
 
+/-! A place in a list of lists -/
+
+theorem put_cons {v i : Value} {path : List Value} {t new : Value} (h : Value.put v (i :: path) t = some new) :
+    ∃ (k : Int) (a : Array Value) (old x : Value) (a' : Array Value), i = .int k ∧ t = .list a ∧ Value.get a k = some old ∧
+      Value.put v path old = some x ∧ Put a k x a' ∧ new = .list a' := by
+  match i, t with
+  | .bool _, _ => first | cases h | simp [Value.put] at h
+  | .list _, _ => first | cases h | simp [Value.put] at h
+  | .int _, .int _ => first | cases h | simp [Value.put] at h
+  | .int _, .bool _ => first | cases h | simp [Value.put] at h
+  | .int k, .list a =>
+    unfold Value.put at h
+    split at h <;> try contradiction
+    rename_i h0
+    have h0 : 0 ≤ k := by omega
+    obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le h0
+    rw [Int.toNat_natCast] at h
+    split at h <;> try contradiction
+    rename_i old ho
+    split at h <;> try contradiction
+    rename_i x hx
+    cases h
+    have hl := (Array.getElem?_eq_some_iff.mp ho).1
+    have neg {b : Array Value} {j : Int} (hj : j < 0) : Value.get b j = none := by simp [Value.get, hj]
+    refine ⟨_, a, old, x, _, rfl, rfl, by rw [get_nat]; exact ho, hx, ⟨h0, fun j => ?_⟩, rfl⟩
+    by_cases hj : j < 0
+    · rw [neg hj, neg hj, ite_eq_right (by omega)]
+    · obtain ⟨j, rfl⟩ := Int.eq_ofNat_of_zero_le (by omega : 0 ≤ j)
+      rw [get_nat, get_nat, Array.getElem?_setIfInBounds]
+      by_cases e : m = j
+      · subst e; simp [hl]
+      · rw [ite_eq_right e, ite_eq_right (by omega)]
+
+/-- `s[i1][i2] := e` -/
+theorem put2_some {p1 p2 : Expr} {s e env env'} {a : Array Value}
+    (h : (Stmt.set s (.op2 .push (.op2 .push (.const (.list #[])) p1) p2) e).exec C env = some env') (hs : env[s]? = some (.list a)) :
+    ∃ (v : Value) (i1 i2 : Int) (row b a' : Array Value), e.eval C env = some v ∧ p1.eval C env = some (.int i1) ∧
+      p2.eval C env = some (.int i2) ∧ Value.get a i1 = some (.list row) ∧ Put row i2 v b ∧ Put a i1 (.list b) a' ∧
+      env' = env.set s (.list a') := by
+  unfold Stmt.exec at h
+  split at h <;> try contradiction
+  rename_i v is hv hp
+  obtain ⟨x, j2, hx, hj2, h1⟩ := op2_some hp
+  obtain ⟨x0, j1, hx0, hj1, h0⟩ := op2_some hx
+  cases hx0
+  rw [op_push] at h0
+  cases h0
+  rw [op_push] at h1
+  cases h1
+  simp only [update, hs] at h
+  split at h <;> try contradiction
+  rename_i new hn
+  cases h
+  have hn : Value.put v [j1, j2] (.list a) = some new := hn
+  obtain ⟨k1, a1, old, x, a', rfl, e1, hg1, hput, hp1, rfl⟩ := put_cons hn
+  cases e1
+  obtain ⟨k2, row, old2, x2, b, rfl, rfl, hg2, hput2, hp2, rfl⟩ := put_cons hput
+  have : x2 = v := by simp [Value.put] at hput2; exact hput2.symm
+  subst this
+  exact ⟨_, k1, k2, row, b, a', hv, hj1, hj2, hg1, hp2, hp1, rfl⟩
+
 /-! Sets of clauses -/
 
 /-- A clause that is in the set leaves it. The others stay. -/
