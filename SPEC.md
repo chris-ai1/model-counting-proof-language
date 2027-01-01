@@ -351,7 +351,9 @@ variables of `x`. See `docs/ganak-emission-diagrams.md`.
 
 ## 14. The library `cover`
 
-It is for projected counts without a search over the shown variables. It imports `arjun`. **Not proven yet:** there is no `check-cover`.
+It is for projected counts without a search over the shown variables. It imports `arjun`. It is proven: `check-cover` says `PROVEN`. The proof is in `theories/Cover/Proof/`: `Math.lean` has what a blocked
+clause and a witness cover are as mathematics, and why the count is `2^shown`, or that minus the cube; `Ok.lean` the data of the
+library; and `Admitted.lean` that the loops of `hideBlocked` and `covered` check exactly this.
 
 | Function | Result |
 |---|---|

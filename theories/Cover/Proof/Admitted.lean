@@ -826,4 +826,36 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
   have en : ints [] = .list #[] := rfl
   ev [cover.covered, E, B, cnt, cnfValue, componentValue, len_cls, eb, bit_pow, e1, e2, en]
 
+theorem admitted : cover.lib.Admitted := by
+  intro i f run hf hr hc
+  match i with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 32 | 33 | 34
+  | 39 | 42 | 43 | 44 | 50 | 52 | 55 | 56 | 57 => cases hf; cases hc
+  | 25 => cases hf; cases hr; exact start_ok rfl
+  | 26 => cases hf; cases hr; exact learn_ok rfl
+  | 29 => cases hf; cases hr; exact index_ok rfl rfl
+  | 30 => cases hf; cases hr; exact empty_ok rfl rfl
+  | 31 => cases hf; cases hr; exact product_ok rfl
+  | 35 => cases hf; cases hr; exact imply_ok rfl rfl rfl
+  | 36 => cases hf; cases hr; exact split_ok rfl rfl rfl
+  | 37 => cases hf; cases hr; exact unsat_ok rfl rfl
+  | 38 => cases hf; cases hr; exact same_ok rfl
+  | 40 => cases hf; cases hr; exact whole_ok rfl rfl rfl
+  | 41 => cases hf; cases hr; exact formula_ok
+  | 45 => cases hf; cases hr; exact pick_ok
+  | 46 => cases hf; cases hr; exact follows_ok rfl rfl
+  | 47 => cases hf; cases hr; exact define_ok rfl
+  | 48 => cases hf; cases hr; exact big_ok rfl
+  | 49 => cases hf; cases hr; exact reduce_ok rfl rfl
+  | 51 => cases hf; cases hr; exact twice_ok
+  | 53 => cases hf; cases hr; exact determined_ok rfl rfl
+  | 54 => cases hf; cases hr; exact reproject_ok rfl rfl
+  | 58 => cases hf; cases hr; exact flips_ok rfl rfl
+  | 59 => cases hf; cases hr; exact left_ok rfl
+  | 60 => cases hf; cases hr; exact chain_ok rfl
+  | 61 => cases hf; cases hr; exact back_ok rfl rfl
+  | 62 => cases hf; cases hr; exact hideBlocked_keeps rfl rfl
+  | 63 => cases hf; cases hr; exact covered_keeps rfl rfl
+  | _ + 64 => cases hf
+
 end Cert.Cover

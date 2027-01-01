@@ -3,8 +3,8 @@
 `cover.lib` is for the routes of Ganak #194 that count a projected problem without a search over the shown variables: hidden blocked
 clauses, and witness covers with at most one rejected cube. This page says which lines Ganak has to write.
 
-**State:** the library runs and is tested against brute force, but it has no Lean proof yet. So there is no `check-cover`, and
-`check F.cert F.cnf` prints `ACCEPTED n`, not `PROVEN n`.
+**State:** the library is proven in Lean, and tested against brute force. `check-cover F.cert F.cnf` prints `PROVEN n`: then `n` is
+the projected count of `F.cnf`.
 
 ## The header
 
