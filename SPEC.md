@@ -519,8 +519,8 @@ variables, and what Arjun does to a weighted problem. It is proven (`CountsWeigh
     import arjun
     answer Weighted
 
-It has no record of its own. Each function but `wany` and `wunits` takes the answer for the problem after a step, and gives the answer for the
-problem before it. So a certificate has these lines after the search, in the opposite order, and the last one is for the input.
+It has no record of its own. Each function but `wany`, `wunits`, `unweighted`, `wover` and `keep` takes the answer for the problem after a step,
+and gives the answer for the problem before it. So a certificate has these lines after the search, in the opposite order, and the last one is for the input.
 
 | Function | Gives | If |
 |---|---|---|
@@ -531,6 +531,10 @@ problem before it. So a certificate has these lines after the search, in the opp
 | `wfree(c, v, show)` | the answer for the problem with `show`, times the sum of both weights of `v` | `v` is in no clause, and `show` is the shown variables of `c`, and `v` |
 | `wunits(P, lits)` | `P` with a unit clause `[-l]` for each literal `l` of `lits`, after its own clauses. Says nothing about its count | |
 | `wzero(c, P, lits)` | the answer for `P`, with the number of `c` | `c` is the answer for `wunits(P, lits)`, and each literal of `lits` has a shown variable and the weight 0 |
+| `unweighted(P)` | `Problem(P.formula, P.show)`. Says nothing about its count | |
+| `wover(F, show, P)` | `WProblem(F, show, P.weights)`. Says nothing about its count | |
+| `keep(D, ids)` | the `Implied` of `D.F` with the clauses `D.clauses[ids[i]]`, in this order | |
+| `wmove(r, E, c, P)` | the answer for `P`, with the number of `c` | `r` is a `Reduced` from `unweighted(P)` to `Q` with `k` 0, `E.F` is the formula of `P` and `Q` has the clauses of `E`, the variables of `P` and its shown variables, and `c` is the answer for `Q` with the weights of `P` |
 
 `D` is an `Implied`, so the clauses of a unit or of two equal variables can be learnt ones. `d` comes from `determined` of `arjun.lib`.
 
@@ -539,7 +543,23 @@ as well, and `wreproject` gives the count of the input. What is left of a compon
 counted by `components.lib`, or by a library that ends in a `Component`, with any `show` and `opt`: `wany` takes only whether the
 number is 0.
 
-`tools/warjun_cert.py` writes such certificates for small CNFs, for the tests.
+**Steps that change the clauses.** `arjun.lib` shows that the input `P` and Arjun's output `Q` have the same number of ways, with three
+bounds in a circle (`follows`, `define`, `follows`, then `reduce`). For weights that is not enough: `[[1]]` and `[[-1]]` have one way each. But
+the first `follows` also says that each model of `P` is one of `Q`. `keep` writes this down as an `Implied`, with the same arguments. So the
+ways of `P` are among those of `Q`, and as there are as many, they are the same ways: with the same weights, both have the same weighted
+count (`total_move`). Arjun's output has the variables and the shown variables of the input, so the weights of the input are those of the
+output. Ganak writes this, with `--unicert` on a weighted input:
+
+    1 := unweighted 0                  the input without weights, for the functions of arjun.lib
+    ..                                 Arjun's lines: Q := pick D ids show, a := follows 1 D Q ids
+    K := keep D ids                    the clauses of Q, as clauses that follow from the input
+    ..                                 Arjun's lines: define, follows, r := reduce a b c
+    W := wover (formula Q) decided 0   Q with the weights of the input, where all variables that the search decides are shown
+    ..                                 the search of weights.lib: c := wwhole p W
+    c := wreproject d c show           if it decides variables that the shown ones determine
+    wmove r K c 0
+
+`tools/warjun_cert.py` writes certificates for small CNFs, for the tests, without `wmove`.
 
 ## 19. Not specified yet
 

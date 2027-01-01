@@ -165,4 +165,10 @@ both "[3, 0, 14]" warjun examples/warjun-zero-plain.cert examples/warjun-zero.cn
 t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-units.cert examples/warjun-zero.cnf
 t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-weight.cert examples/warjun-zero.cnf
 t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-hidden.cert examples/warjun-zero.cnf
+# Arjun's steps that change the clauses (wmove), as Ganak writes them with --unicert: Arjun's certificate, one keep after the
+# first follows, the search for Arjun's output with the weights of the input, and wmove at the end.
+both "[21, 0, 8]" warjun examples/warjun-move.cert examples/warjun-move.cnf
+# keep without one of the clauses of Arjun's output, or with one clause twice: then the clauses are not those of the output.
+t "REJECTED 26 := wmove .. is refused" check-warjun tests/wmove-keep.cert examples/warjun-move.cnf
+t "REJECTED 26 := wmove .. is refused" check-warjun tests/wmove-more.cert examples/warjun-move.cnf
 exit $bad

@@ -572,6 +572,143 @@ theorem wzero_ok : Keeps C warjun.wzero warjun.wzero.call := by
   · refine Option.some.inj (hr.symm.trans ?_)
     simp [warjun.wzero, Expr.eval, op_get, op_push, get0, get1, wproblemValue, loc, List.replicate]
 
+/-! Steps that change the clauses -/
+
+/-- If `p` implies `q` on a list, and both hold as often, they agree on it. -/
+theorem countP_agree {α} {p q : α → Bool} : ∀ {L : List α}, (∀ x ∈ L, p x = true → q x = true) →
+    L.countP p = L.countP q → ∀ x ∈ L, p x = q x
+  | [], _, _, x, hx => by cases hx
+  | a :: L, hi, he, x, hx => by
+    have hi' : ∀ x ∈ L, p x = true → q x = true := fun x h => hi x (List.mem_cons_of_mem _ h)
+    have hle : L.countP p ≤ L.countP q := List.countP_mono_left hi'
+    have ha := hi a List.mem_cons_self
+    rw [List.countP_cons, List.countP_cons] at he
+    have key : p a = q a ∧ L.countP p = L.countP q := by
+      cases hp : p a <;> cases hq : q a <;> simp [hp, hq] at he ha ⊢ <;> omega
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact key.1
+    · exact countP_agree hi' key.2 x hx
+
+/-- Each model of `cs` is one of `ds`, over the same variables, with the same shown ones, and both have the same count. Then they have
+the same ways, and so the same weighted count. -/
+theorem total_move {cs ds : List (List Int)} {n S : Nat} (hsub : ∀ σ, cnf σ cs = true → cnf σ ds = true)
+    (he : projected n cs S = projected n ds S) (w : Nat → Bool → Num) :
+    total n S w (ext cs n S) = total n S w (ext ds n S) := by
+  have imp : ∀ b ∈ table n, extB cs n S [] b = true → extB ds n S [] b = true := by
+    intro b _ h
+    obtain ⟨r, hr, h1, h2⟩ := Arjun.extB_iff.mp h
+    exact Arjun.extB_iff.mpr ⟨r, hr, hsub _ h1, h2⟩
+  have eq := countP_agree imp he
+  exact total_congr w fun σ => eq _ (cut_mem n S σ)
+
+theorem wproblem_inj {n m : Int} {cs ds : List (List Int)} {vs ws : List Int} {wl wl' : List (List Frac)}
+    (h : wproblemValue n cs vs wl = wproblemValue m ds ws wl') : n = m ∧ cs = ds ∧ vs = ws ∧ wl = wl' := by
+  simp only [wproblemValue, Value.list.injEq, Array.mk.injEq, List.cons.injEq, and_true] at h
+  obtain ⟨h1, h2⟩ := cnf_inj h.1
+  exact ⟨h1, h2, ints_inj h.2.1, ws_inj h.2.2.1⟩
+
+include hF in
+theorem keep_ok : Keeps C warjun.keep warjun.keep.call := by
+  intro args v ha h
+  refine (implied_iff hF).mpr ?_
+  obtain ⟨x, y, rfl, hx, hy⟩ := promised2 ha
+  obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp hx
+  obtain ⟨ids, rfl⟩ := (ints_ok _).mp hy
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h2⟩ := seq_some h
+  cases h1
+  obtain ⟨es, w, rfl, hes⟩ := loop_inv (n := ids.length)
+    (fun _ e => ∃ es w, e = [.list #[cnfValue n cs, cls ds], ints ids, cls es, w] ∧ ∀ c ∈ es, c ∈ ds) h2 (by ev [])
+    ⟨[], _, rfl, fun c h => by cases h⟩ (by
+      rintro k e e' hk ⟨es, w, rfl, hes⟩ h
+      obtain ⟨u, hu, rfl⟩ := push_some h rfl
+      rw [eval_op2 (x := cls ds) (y := .int ids[k]) rfl (by ev [get_ints hk])] at hu
+      obtain ⟨d, hdm, rfl⟩ := get_cls_some hu
+      refine ⟨es ++ [d], .int k, by simp [cls], fun c hc => ?_⟩
+      rcases List.mem_append.mp hc with hc | hc
+      · exact hes c hc
+      · rw [List.mem_singleton.mp hc]; exact hdm)
+  refine ⟨n, cs, es, hc, fun c h => hd c (hes c h), fun σ hσ => ?_, (Option.some.inj hr).symm⟩
+  exact List.all_eq_true.mpr fun c h => List.all_eq_true.mp (hf σ hσ) c (hes c h)
+
+variable (hR : C[71]? = some warjun.Reduced.invariant.call)
+
+include hR in
+theorem reduced_of (v : Value) (h : warjun.Reduced.Ok C v) : Arjun.IsReduced v := by
+  have c2 : warjun.Reduced.invariant.calls[2]? = some cnf.wellFormed.call := rfl
+  have c17 : warjun.Reduced.invariant.calls[17]? = some components.projectedCount.call := rfl
+  obtain ⟨⟨x, _, rfl, hx, y, _, e, hy, z, _, e1, ⟨k, rfl⟩, e'⟩, _, _, hr, e'', h⟩ := h
+  cases e; cases e1; cases e'; cases e''
+  cases hR.symm.trans hr
+  obtain ⟨_, h1, h⟩ := call_some h
+  cases h1
+  obtain ⟨n, cs, vs, rfl⟩ := problem_ok.mp hx
+  obtain ⟨m, ds, ws, rfl⟩ := problem_ok.mp hy
+  obtain ⟨h, h3⟩ := and_true h
+  obtain ⟨h1, h2⟩ := and_true h
+  rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+  rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
+  obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
+  obtain ⟨m, rfl, hd⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h2))
+  obtain ⟨z, h4, h5⟩ := eq_true h3
+  obtain ⟨hv, rfl⟩ := projectedCount_some hc ((eval_call c17 (vs := [problemValue n cs vs]) rfl).symm.trans h4)
+  obtain ⟨a, b, ha, hb, h6⟩ := op2_some h5
+  obtain ⟨hw, rfl⟩ := projectedCount_some hd ((eval_call c17 (vs := [problemValue m ds ws]) rfl).symm.trans hb)
+  obtain ⟨x, hx, ha⟩ := op1_some ha
+  obtain ⟨k', rfl, rfl⟩ := Arjun.bit_some ha
+  cases hx
+  rw [op_mul] at h6
+  refine ⟨n, cs, vs, m, ds, ws, k', hc, hv, hd, hw, ?_, rfl⟩
+  have := Value.int.inj (Option.some.inj h6)
+  exact Int.ofNat.inj (this.symm.trans (Int.natCast_mul _ _).symm)
+
+include hF hN hR in
+theorem wmove_ok : Keeps C warjun.wmove warjun.wmove.call := by
+  intro args v ha h
+  refine (weighted_iff hN).mpr ?_
+  obtain ⟨a0, a1, a2, a3, rfl, hx, he, hy, hp⟩ := promised4 ha
+  obtain ⟨n, cs, vs, m, ds, ws, k, hc, hv, hd, hw, hk, rfl⟩ := reduced_of hR _ hx
+  obtain ⟨n2, cs2, es, hc2, hes, hsub, rfl⟩ := (implied_iff hF).mp he
+  obtain ⟨n3, cs3, vs3, wl3, x, hc3, hv3, hw3, hxd, ex, rfl⟩ := (weighted_iff hN).mp hy
+  obtain ⟨n4, cs4, vs4, wl4, rfl⟩ := wproblem_ok.mp hp
+  have loc : warjun.wmove.locals = 0 := rfl
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e3, h3, h⟩ := seq_some h
+  obtain ⟨e4, h4, h5⟩ := seq_some h
+  obtain ⟨q1, rfl⟩ := require_some h1
+  obtain ⟨q2, rfl⟩ := require_some h2
+  obtain ⟨q3, rfl⟩ := require_some h3
+  obtain ⟨q4, rfl⟩ := require_some h4
+  obtain ⟨q5, rfl⟩ := require_some h5
+  have k0 : (k : Int) = 0 := same_int q1 (by ev [loc, List.replicate]) (by ev [])
+  have k0 : k = 0 := by omega
+  subst k0
+  obtain ⟨e1, e2, e3⟩ := Arjun.same_problem (n := n) (cs := cs) (vs := vs) (m := n4) (ds := cs4) (ws := vs4) q2
+    (by ev [loc, List.replicate, problemValue]) (by ev [loc, List.replicate, wproblemValue, problemValue])
+  subst n4 cs4 vs4
+  obtain ⟨e1, e2⟩ := same_cnf (n := n2) (cs := cs2) (m := n) (ds := cs) q3 (by ev [loc, List.replicate])
+    (by ev [loc, List.replicate, wproblemValue])
+  have e : n2 = n := by omega
+  subst n2 cs2
+  obtain ⟨e1, e2, e3⟩ := Arjun.same_problem (n := m) (cs := ds) (vs := ws) (m := n) (ds := es) (ws := vs) q4
+    (by ev [loc, List.replicate, problemValue]) (by ev [loc, List.replicate, wproblemValue, problemValue, cnfValue])
+  have e : m = n := by omega
+  subst m ds ws
+  obtain ⟨z, z1, z2⟩ := eq_true q5
+  ev_at z1 [loc, List.replicate]
+  ev_at z2 [loc, List.replicate, problemValue, wproblemValue]
+  obtain ⟨e1, e2, e3, e4⟩ := wproblem_inj (z1.trans z2.symm)
+  have e : n3 = n := by omega
+  subst n3 cs3 vs3 wl4
+  have hcount : projected n cs (setN vs) = projected n es (setN vs) := by simpa using hk
+  refine ⟨n, cs, vs, wl3, x, hc, hv, hw3, hxd, ?_, ?_⟩
+  · rw [ex, (countF_num hw3 _ _).2, (countF_num hw3 _ _).2]
+    exact (total_move hsub hcount _).symm
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [warjun.wmove, Expr.eval, op_get, op_push, get0, get1, wproblemValue, loc, List.replicate]
+
 /-! All functions -/
 
 /-- Where function `i` of `arjun.lib` is in `warjun.lib`. -/
@@ -584,7 +721,7 @@ theorem has_arjun : Imports arjun.lib warjun.lib atArjun := Library.imports_ok (
 set_option maxRecDepth 100000 in
 theorem admitted : warjun.lib.Admitted := by
   refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 102 := hi
+  have hi : i < 106 := hi
   by_cases h1 : i < 70
   · exact has_weights.admitted Weights.admitted (i := i) h1
   · by_cases h2 : i < 90
@@ -592,8 +729,9 @@ theorem admitted : warjun.lib.Admitted := by
       rw [show atArjun (i - 28) = i by unfold atArjun; rw [if_neg (by omega)]; omega] at this
       exact this
     · intro f run hf hr hc
-      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 ∨ i = 97 ∨ i = 98 ∨ i = 99 ∨ i = 100 ∨ i = 101 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 ∨ i = 97 ∨ i = 98 ∨ i = 99 ∨ i = 100 ∨ i = 101 ∨
+        i = 102 ∨ i = 103 ∨ i = 104 ∨ i = 105 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · cases hf; cases hr; exact wany_ok rfl rfl
       · cases hf; cases hc
       · cases hf; cases hr; exact wreproject_ok rfl rfl
@@ -606,5 +744,9 @@ theorem admitted : warjun.lib.Admitted := by
       · cases hf; cases hc
       · cases hf; cases hc
       · cases hf; cases hr; exact wzero_ok rfl
+      · cases hf; cases hc
+      · cases hf; cases hc
+      · cases hf; cases hr; exact keep_ok rfl
+      · cases hf; cases hr; exact wmove_ok rfl rfl rfl
 
 end Cert.Warjun

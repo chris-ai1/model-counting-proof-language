@@ -42,9 +42,9 @@ a step and gives the answer for the problem before it. `D` is an `Implied`, so c
 | A shown variable that is in no clause. Arjun multiplies by the sum of its two weights | yes | `wfree(c, v, show)` | proven |
 | A shown variable that the others determine leaves the shown ones, or a hidden one joins them (minimal and extended independent set) | only if its weights are 1 and 1. Otherwise its weight is lost, or counted twice. Arjun keeps every variable with a weight shown | `wreproject(d, c, show)`, with `determined` of `arjun.lib` | proven |
 | A shown variable equal to a hidden one, where the hidden one stays | yes, in three steps: the hidden one becomes shown (`wreproject`), takes the weights (`wequal`), and the first one is hidden (`wreproject`) | as above | proven, by the three |
-| Clauses change, and the shown variables and their weights stay: a hidden variable is eliminated, clauses are subsumed, strengthened, added or taken away as blocked, new hidden variables are defined (SBVA), and all that CryptoMiniSat does to clauses | yes, if the set of ways stays the same. The same number of ways is not enough: `x` and `-x` have one way each | `wmove`, see below | missing |
+| Clauses change, and the shown variables and their weights stay: a hidden variable is eliminated, clauses are subsumed, strengthened, added or taken away as blocked, new hidden variables are defined (SBVA), and all that CryptoMiniSat does to clauses | yes, if the set of ways stays the same. The same number of ways is not enough: `x` and `-x` have one way each | `wmove(r, E, c, P)`, with `keep`, see below | proven |
 | A literal with the weight 0 gets a unit clause for its negation (`set_zero_weight_lits`) | yes, but the set of ways changes: the ways that go have the weight 0 | `wzero(c, P, lits)`, see below | proven |
-| A shown variable that can be flipped in each model, together with hidden ones (`flips` of `arjun.lib`) | yes, with the sum of its two weights in place of 2 | `wflips` | missing; after `wmove` it is `wfree` |
+| A shown variable that can be flipped in each model, together with hidden ones (`flips` of `arjun.lib`) | yes, with the sum of its two weights in place of 2 | `wflips` | missing. Ganak's certified runs do not minimize the shown variables, so this step does not happen there |
 | Variables get other numbers | yes | none: a certificate keeps the numbers of the input, as without weights | |
 
 **Why a variable that is shown cannot just go.** Without weights, `reproject` of `arjun.lib` lets determined variables come and
@@ -53,17 +53,21 @@ equal: to the other variable), and only then the variable is hidden. The certifi
 nothing is lost: all variables that go have 1 and 1.
 
 **`wmove`: steps that change clauses.** `arjun.lib` shows that two problems have the same count by three facts in a circle
-(`follows`, `define`, `follows`), each of the form "at most as many ways". For weights, two of its parts are enough:
+(`follows`, `define`, `follows`), each of the form "at most as many ways". For weights, one more fact is enough: the first `follows`
+checks that each clause of the output `Q` has all literals of a clause that follows from the input `P`. So each model of `P` is a
+model of `Q`, and the ways of `P` are among those of `Q`. As both have the same number of ways, and there are finitely many, they
+have the same ways, and, with the same weights, the same weighted count (`total_move` in `Proof/Admitted.lean`).
 
-    record Within(small, big)      # each way of small is one of big; they show the same variables
-    fn wfollows(P, D, Q, by) -> Within           # the checks of follows
-    fn wmove(r: Reduced, i: Within, c: Weighted, weights) -> Weighted
+    fn keep(D: Implied, ids: list(int)) -> Implied          # these clauses of D, which follow from D.F
+    fn wmove(r: Reduced, E: Implied, c: Weighted, P: WProblem) -> Weighted
 
-`Reduced(P, Q, 0)` says that both have the same number of ways, and `Within(P, Q)` that the ways of `P` are among those of `Q`.
-Both sets are finite, so they are equal, and then so are the weighted counts, if each shown variable has the same weights in
-both. So the certificate keeps Arjun's lines as they are, and adds one `wfollows` with the same arguments as its first `follows`.
-Work: the proof of `follows` gives a map from ways to ways already; what is new is the step from equal numbers to equal sets,
-and weights for two formulas with different numbers of variables. About 3 to 5 days.
+`keep` has the arguments of `pick`, so `E` has exactly the clauses of `Q`, and it needs no new record: the invariant of `Implied` is
+the inclusion of models. `wmove` checks that `r` goes from `unweighted(P)` to `Q` with `k` 0, that `E.F` is the formula of `P`, that
+`Q` has the clauses of `E` and the variables and shown variables of `P`, and that `c` is the answer for `Q` with the weights of `P`.
+Arjun's output keeps the variables and the shown variables of the input (a unit of a shown variable is a unit clause in it, two
+equal shown variables are two binary clauses), so the weights of the input are those of the output, and Arjun's own factor and
+folded weights are only for Ganak's search. So the certificate keeps Arjun's lines as they are, and adds `unweighted` first and one
+`keep` after the first `follows`. The earlier plan had a record `Within` and a function `wfollows`; `keep` does the same without them.
 
 **`wzero(c, P, lits)`: literals with the weight 0.** It takes the unit clauses away again: `c` is the answer for
 `wunits(P, lits)`, which is `P` with a unit clause against each of the literals after its own clauses, and the result is the
@@ -151,8 +155,8 @@ The rule: the checker computes what takes one pass, and gets a hint where it wou
 
 ## 6. What is built
 
-`theories/Warjun/warjun.lib`, with `answer Weighted`, imports `weights` and `arjun`. All six functions are proven in Lean without
-`sorry`, and `check-warjun` prints `PROVEN`. `theories/Warjun/Proof/Math.lean` has the mathematics, without the language:
+`theories/Warjun/warjun.lib`, with `answer Weighted`, imports `weights` and `arjun`. All its functions, with `keep` and `wmove`, are
+proven in Lean without `sorry`, and `check-warjun` prints `PROVEN`. `theories/Warjun/Proof/Math.lean` has the mathematics, without the language:
 
 | Lemma | Says |
 |---|---|
@@ -172,10 +176,10 @@ and changes one number in each certificate.
 
 | | Work | Gives |
 |---|---|---|
-| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | done in meelgroup/ganak#214 (draft). Weighted search runs are `PROVEN` with `--arjun 0`; with Arjun the run is uncertified |
+| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | done in meelgroup/ganak#214 (draft), with `--arjun 0` |
 | 2 | `wzero`: unit clauses against literals of weight 0 | done. Ganak's search with `--unicert` does not add these units, so it needs `wzero` only once Arjun's part is written |
-| 3 | Arjun writes `wunit`, `wequal`, `wfree` and `wreproject` at the places where it changes weights (`SimplifiedCNF::get_cnf` and around it) | 3 to 4 days |
-| 4 | `wmove`, for steps that change clauses | 3 to 5 days. With 3: weighted runs with Arjun are `PROVEN` |
+| 3 | Arjun writes `wunit`, `wequal`, `wfree` and `wreproject` at the places where it changes weights (`SimplifiedCNF::get_cnf` and around it) | not needed for Ganak's certified runs: its Arjun output keeps all shown variables, so `wmove` covers units and equal variables, too. Needed for Arjun's minimization of the shown variables (`wflips`, and `wreproject` with weights other than 1 and 1) |
+| 4 | `wmove`, for steps that change clauses | done: `keep` and `wmove`. Ganak with Arjun on weighted inputs is `PROVEN` (meelgroup/arjun#70 and the Ganak PR on `cert/weighted`) |
 | 5 | Weighted tables | 4 to 6 days. #178, weighted cases of #197, #198, #203 |
 | 6 | Weighted diagrams and covers | 6 to 10 days. #187, #194 with weights, #199 needs parity as well |
 | 7 | `crt`, if 5 is too slow in big numbers | 6 to 10 days |

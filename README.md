@@ -59,7 +59,8 @@ Run `check` in this directory.
   or complex number, written as three integers `[re, im, den]` for `(re + im i) / den`. Its functions are those of the search with weights
   (`wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`), and `scale` for a factor on both weights of a variable. See section 17 of [SPEC.md](SPEC.md).
 - `warjun.lib` imports `weights.lib` and `arjun.lib`, for weighted counts with projection as Arjun and Ganak do them: units, equal and
-  free shown variables with their weights, other shown variables, and parts below the shown variables that are counted without weights.
+  free shown variables with their weights, other shown variables, parts below the shown variables that are counted without weights,
+  and Arjun's steps that change the clauses (`wmove`: the proof of `arjun.lib` for the same number of ways, with one more line that gives the same ways).
   See section 18 of [SPEC.md](SPEC.md) and [docs/weighted-projected.md](docs/weighted-projected.md).
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
@@ -155,4 +156,7 @@ and say how they are written (`Formula.value` or `Formula.signed`, see `certifie
 
 ## Not there yet
 
-Ganak writes certificates for `warjun.lib` only for the search, without Arjun (`--unicert --arjun 0`, meelgroup/ganak#214); `tools/weighted_cert.py` and `tools/warjun_cert.py` make weighted certificates for small CNFs, for the tests. Arjun does not write its weighted steps yet, and a step that changes clauses (`wmove`) is not in the library. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.
+Ganak writes certificates for `warjun.lib` for the search (`--unicert`, meelgroup/ganak#214), and with Arjun's steps on weighted inputs, which
+end in `wmove` (Arjun's certificate as in meelgroup/arjun#70, with two more lines). `tools/weighted_cert.py` and `tools/warjun_cert.py` make weighted
+certificates for small CNFs, for the tests. The trusted reader still refuses `c MUST MULTIPLY BY` and weights of hidden variables, so such
+inputs are not certified. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

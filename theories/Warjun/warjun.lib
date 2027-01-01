@@ -131,3 +131,42 @@ fn wzero(c: Weighted, P: WProblem, lits: list(int)) -> Weighted:
   require Q.formula == Formula(P.formula.nvars, P.formula.clauses ++ against(lits)) and Q.show == P.show and Q.weights == P.weights
   require zeros(P.weights, setOf(P.formula.nvars, P.show), lits)
   return Weighted(P, c.n)
+
+# Steps that change the clauses.
+#
+# arjun.lib shows that the input P and Arjun's output Q have the same count, by three bounds in a circle (follows, define,
+# follows). For weights, the same number of ways is not enough: x and -x have one way each. But the first follows says more: each
+# model of P is one of Q. So the ways of P are among those of Q, and as there are as many of them, they are the same ways. Then the
+# weighted counts are the same, with the same weights. The certificate keeps Arjun's lines as they are, and adds two:
+#
+#     P := unweighted 0                  the input without weights, for the functions of arjun.lib
+#     ..                                 Arjun's lines: Q := pick D ids show, a := follows P D Q ids, .., r := reduce a b c
+#     E := keep D ids                    the clauses of Q, as clauses that follow from P
+#     W := wover (formula Q) show 0      Q with the weights of the input, for the search
+#     ..                                 the search: c := wwhole p W, then wreproject if it decides more variables
+#     wmove r E c 0
+
+# The problem without weights, for the functions of arjun.lib. This says nothing about its count.
+fn unweighted(P: WProblem) -> Problem:
+  return Problem(P.formula, P.show)
+
+# The weighted problem with the clauses F, these shown variables, and the weights of P. This says nothing about its count.
+fn wover(F: Formula, show: list(int), P: WProblem) -> WProblem:
+  return WProblem(F, show, P.weights)
+
+# These clauses of D, which follow from D.F as all of D's do.
+fn keep(D: Implied, ids: list(int)) -> Implied:
+  cs := []
+  for i < len(ids):
+    cs := push(cs, D.clauses[ids[i]])
+  return Implied(D.F, cs)
+
+# P, and Q with the clauses of E and the same variables, have the same count (r). Each model of P is one of Q (E). So they have the
+# same ways, and, with the same weights, the same weighted count: that of c.
+fn wmove(r: Reduced, E: Implied, c: Weighted, P: WProblem) -> Weighted:
+  require r.k == 0
+  require r.from == Problem(P.formula, P.show)
+  require E.F == P.formula
+  require r.to == Problem(Formula(P.formula.nvars, E.clauses), P.show)
+  require c.problem == WProblem(r.to.formula, P.show, P.weights)
+  return Weighted(P, c.n)
