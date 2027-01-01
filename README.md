@@ -10,6 +10,8 @@ Random tests, after `tests/run.sh`; each file says at its top what it takes:
 
     mkdir -p /tmp/r && python3 tests/random/gen_tables.py 1 300 /tmp/r ok .lake/build/bin/check-tables
     python3 tests/random/mut.py 1 300 /tmp/r gen_tables .lake/build/bin/check-tables
+    python3 tests/random/gen_dd.py 1 300 /tmp/r .lake/build/bin/check-diagrams
+    python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-diagrams
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
 The input is a file with data, or a CNF in DIMACS (`examples/projected.cnf`).
