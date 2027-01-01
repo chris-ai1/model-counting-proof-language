@@ -57,6 +57,12 @@ t "REJECTED 16 := ddAnd .. is refused" check-diagrams tests/diagrams-step.cert e
 t "REJECTED 30 := ddCount .. is refused" check-diagrams tests/diagrams-shown.cert examples/diagrams.input
 t "REJECTED 27 := ddAnd .. is refused" check-diagrams tests/diagrams-early.cert examples/diagrams.input
 t "REJECTED the library 'components' is not the one that is proven" check-diagrams examples/components.cert examples/components.input
+# Cover has no proof yet. A shown pivot; a reason that does not fit its clause; a cube that is not claimed.
+t "ACCEPTED 3" check --invariants examples/cover.cert examples/cover.cnf
+t "ACCEPTED 3" check examples/cover.cert examples/cover.input
+t "REJECTED 5 := hideBlocked .. is refused" check tests/cover-pivot.cert examples/cover.input
+t "REJECTED 22 := covered .. is refused" check tests/cover-why.cert examples/cover.input
+t "REJECTED 22 := covered .. is refused" check tests/cover-all.cert examples/cover.input
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input
 t "REJECTED 10 := whole .. is refused" check-components tests/helper.cert tests/helper.input
