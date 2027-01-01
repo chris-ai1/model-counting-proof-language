@@ -521,4 +521,30 @@ theorem scale_ok : Keeps C weights.scale weights.scale.call := by
     simp [weights.scale, Expr.eval, op_get, op_push, get0, get1, wproblemValue, CW, NP,
       show weights.scale.calls[43]? = some weights.numMul.call from rfl, numMul_run]
 
+theorem admitted : weights.lib.Admitted := by
+  intro i f run hf hr hc
+  match i with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 32 | 33 | 34
+  | 39 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 60 | 61 | 62 => cases hf; cases hc
+  | 25 => cases hf; cases hr; exact start_ok rfl
+  | 26 => cases hf; cases hr; exact learn_ok rfl
+  | 29 => cases hf; cases hr; exact index_ok rfl rfl
+  | 30 => cases hf; cases hr; exact empty_ok rfl rfl
+  | 31 => cases hf; cases hr; exact product_ok rfl
+  | 35 => cases hf; cases hr; exact imply_ok rfl rfl rfl
+  | 36 => cases hf; cases hr; exact split_ok rfl rfl rfl
+  | 37 => cases hf; cases hr; exact unsat_ok rfl rfl
+  | 38 => cases hf; cases hr; exact same_ok rfl
+  | 40 => cases hf; cases hr; exact whole_ok rfl rfl rfl
+  | 58 => cases hf; cases hr; exact wempty_ok rfl rfl
+  | 59 => cases hf; cases hr; exact wproduct_ok rfl
+  | 63 => cases hf; cases hr; exact wimply_ok rfl rfl rfl
+  | 64 => cases hf; cases hr; exact wsplit_ok rfl rfl rfl
+  | 65 => cases hf; cases hr; exact wsame_ok rfl
+  | 66 => cases hf; cases hr; exact wwhole_ok rfl rfl
+  | 67 => cases hf; cases hr; exact wunsat_ok rfl rfl
+  | 68 => cases hf; cases hr; exact renumber_ok rfl
+  | 69 => cases hf; cases hr; exact scale_ok rfl
+  | _ + 70 => cases hf
+
 end Cert.Weights
