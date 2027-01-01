@@ -26,3 +26,25 @@ fn wany(c: Component, show: int, weights: list(list(Num))) -> WComponent:
   require 0 <= show and okWeights(c.F.nvars, weights)
   require c.n == 0 or c.vars & show == 0
   return WComponent(c.F, show, weights, c.vars, c.assumedFalse, c.clauseSet, choose(c.n == 0, Num(0, 0, 1), Num(1, 0, 1)))
+
+# Other shown variables.
+
+# Has each variable that is in big but not in small the weights 1 and 1?
+fn plain(weights: list(list(Num)), small: int, big: int) -> bool:
+  all := true
+  for i < len(weights):
+    all := all and (has(small, i + 1) or not has(big, i + 1) or (numEqual(weights[i][0], Num(1, 0, 1)) and numEqual(weights[i][1], Num(1, 0, 1))))
+  return all
+
+# It does not matter if variables are shown that the other shown ones determine, if their weights are 1 and 1: one of the two
+# sets was shown, and the other one is now. As reproject of arjun.lib, with d from 'determined' there.
+#
+# This is how a search decides hidden variables that the shown ones determine: it counts the problem in which they are shown
+# too, and this gives the count of the input. It is also what Arjun does when it takes such a variable out of the shown ones.
+fn wreproject(d: Determined, c: Weighted, show: list(int)) -> Weighted:
+  require c.problem.formula == d.F
+  a := setOf(d.F.nvars, c.problem.show)
+  b := setOf(d.F.nvars, show)
+  require a == d.small and b == d.big or a == d.big and b == d.small
+  require plain(c.problem.weights, d.small, d.big)
+  return Weighted(WProblem(c.problem.formula, show, c.problem.weights), c.n)
