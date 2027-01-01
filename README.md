@@ -49,7 +49,7 @@ Run `check` in this directory.
 - `tables.lib` imports `arjun.lib`, and adds counting by tables: `leaf`, `join`, `sumOut`, `anyOut` and `close`, for formulas of small width. The
   certificate says where each variable is in a table, so the checker never searches. `check-tables F.cert F.cnf`.
 - `diagrams.lib` imports `components.lib`, and counts with decision diagrams: `ddClause`, `ddAnd`, `ddCofactor`, `ddExists` and `ddCount`. The
-  certificate has the new diagram and one step for each pair of nodes that the prover computed. It has no proof yet, so there is only `check`.
+  certificate has the new diagram and one step for each pair of nodes that the prover computed. `check-diagrams F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
@@ -61,7 +61,7 @@ down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
     cnf ── components ── arjun ── simplify
      │       │            └───── tables
-     │       └── diagrams                (no proof yet)
+     │       └── diagrams
      └──── sat
     count ── clauses                 small examples, with other literals
 

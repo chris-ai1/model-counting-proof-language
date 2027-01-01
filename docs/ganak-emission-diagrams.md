@@ -3,8 +3,8 @@
 `diagrams.lib` is for routes that build decision diagrams (BDDs) from the clauses, take hidden variables out, and count. This page says
 which lines Ganak has to write.
 
-**State:** the library runs and is tested against brute force, but it has no Lean proof yet. So there is no `check-diagrams`, and
-`check F.cert F.cnf` prints `ACCEPTED n`, not `PROVEN n`. The format below is what the proof is being written for.
+**State:** the library is proven in Lean, and tested against brute force. `check-diagrams F.cert F.cnf` prints `PROVEN n`: then `n` is
+the projected count of `F.cnf`.
 
 ## The header
 

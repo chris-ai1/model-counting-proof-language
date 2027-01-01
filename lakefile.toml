@@ -141,11 +141,16 @@ name = "diagrams.lib"
 path = "theories/Diagrams/diagrams.lib"
 text = true
 
-# Only a part of the proof so far: no Theorem.lean, and no check-diagrams.
 [[lean_lib]]
 name = "Diagrams"
 srcDir = "theories"
-globs = ["Diagrams.Proof.+"]
+globs = ["Diagrams.Theorem", "Diagrams.Proof.+"]
+needs = ["diagrams.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-diagrams"
+srcDir = "theories"
+root = "Diagrams.Check"
 needs = ["diagrams.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
