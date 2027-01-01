@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights Horn Layers || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-horn Layers || exit 1
 lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
@@ -88,19 +88,20 @@ t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-shown.cert exampl
 t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-both.cert examples/cover.input
 t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-question.cert examples/cover.input
 t "REJECTED the library 'cover' is not the one that is proven" check-cubes examples/cover.cert examples/cover.cnf
-# Horn and layers have no proof yet, so only 'check', with the invariant of every entry evaluated. Wrong: a fact with another node;
-# a fixed literal that is not; a gate that is not the one; a test whose part is not bad enough; a covered clause at another place; a
-# literal that is not true; an upper function that is too small; a relation with another root.
-t "ACCEPTED 4" check --invariants examples/horn.cert examples/horn.input
-t "ACCEPTED 4" check examples/horn.cert examples/horn.input
-t "REJECTED 13 := hornFacts .. is refused" check tests/horn-fact.cert examples/horn.input
-t "REJECTED 27 := hornFix .. is refused" check tests/horn-fix.cert examples/horn.input
-t "REJECTED 32 := hornForce .. is refused" check tests/horn-force.cert examples/horn.input
-t "REJECTED 20 := hornClause .. is refused" check tests/horn-clause.cert examples/horn.input
-t "REJECTED 63 := hornCovered .. is refused" check tests/horn-covered.cert examples/horn.input
-t "REJECTED 77 := hornTrue .. is refused" check tests/horn-true.cert examples/horn.input
-t "REJECTED 54 := hornUpper .. is refused" check tests/horn-upper.cert examples/horn.input
-t "REJECTED 86 := hornRelation .. is refused" check tests/horn-relation.cert examples/horn.input
+# Horn, with the invariant of every entry evaluated and without. Wrong: a fact with another node; a fixed literal that is not; a gate that
+# is not the one; a test whose part is not bad enough; a covered clause at another place; a literal that is not true; an upper function
+# that is too small; a relation with another root.
+both 4 horn --invariants examples/horn.cert examples/horn.input
+both 4 horn examples/horn.cert examples/horn.input
+t "REJECTED 13 := hornFacts .. is refused" check-horn tests/horn-fact.cert examples/horn.input
+t "REJECTED 27 := hornFix .. is refused" check-horn tests/horn-fix.cert examples/horn.input
+t "REJECTED 32 := hornForce .. is refused" check-horn tests/horn-force.cert examples/horn.input
+t "REJECTED 20 := hornClause .. is refused" check-horn tests/horn-clause.cert examples/horn.input
+t "REJECTED 63 := hornCovered .. is refused" check-horn tests/horn-covered.cert examples/horn.input
+t "REJECTED 77 := hornTrue .. is refused" check-horn tests/horn-true.cert examples/horn.input
+t "REJECTED 54 := hornUpper .. is refused" check-horn tests/horn-upper.cert examples/horn.input
+t "REJECTED 86 := hornRelation .. is refused" check-horn tests/horn-relation.cert examples/horn.input
+t "REJECTED the library 'diagrams' is not the one that is proven" check-horn examples/diagrams.cert examples/diagrams.input
 # Layers: a state at the place of another one; an order that is not that of the diagrams.
 t "ACCEPTED 3" check --invariants examples/layers.cert examples/layers.input
 t "ACCEPTED 3" check examples/layers.cert examples/layers.input

@@ -4,9 +4,10 @@
 force, the route computes the least value of each gate as a function of the shown variables, and counts the assignments of the
 shown variables under which no test fails. `horn.lib` is the part about the gates, `layers.lib` is the count.
 
-**State:** a draft. Both libraries have no Lean proof yet, so there is no `check-horn` and no `check-layers`, and `check` prints
-`ACCEPTED n`, which proves nothing. `tests/random/gen_horn.py` and `gen_layers.py` compare them with brute force, under
-`check --invariants`, which evaluates the invariant of every entry. The proof plan is at the end.
+**State:** `horn.lib` is proven: `check-horn` is the checker with its proof built in, and prints `PROVEN n`. `layers.lib` has
+no Lean proof yet, so there is no `check-layers`, and `check` prints `ACCEPTED n` for it, which proves nothing.
+`tests/random/gen_horn.py` and `gen_layers.py` compare them with brute force. The proof, and the plan for `layers.lib`, are at
+the end.
 
 The header of the certificate is `library layers`, which imports `horn`, which imports `diagrams`.
 
@@ -106,17 +107,17 @@ checker keeps the states of two layers. The prover numbers the states of a layer
 On the 24 inputs that the polarity route added (Ganak PR 187), the certificate has about 40 bytes for each node and fact and
 about 15 bytes for each state. See the Ganak pull request for the table.
 
-## Proof plan
+## The proof and the plan
 
-Both libraries are to be proven as the others are: `theories/Horn/Proof/*.lean` and `theories/Layers/Proof/*.lean`, then
-`check-horn`, `check-layers`, and the import into `ganak.lib`.
+`layers.lib` is to be proven as the others are: `theories/Layers/Proof/*.lean`, then `check-layers`, and the import into
+`ganak.lib`.
 
-`horn.lib`:
-
-What is proven so far, without `sorry` and with the standard axioms only, is the mathematics of steps 1 and 2 below and of the
-two rules without diagrams: `theories/Horn/Proof/Facts.lean` (`facts_sound`) and `theories/Horn/Proof/Math.lean` (`least_free`,
-`least_gate`, `least_below`, `forcing_true`, `covered_true`). They are about a model of the library in Lean (`Gates`, `FactOk`).
-That the text of the library computes the same, and steps 3 to 5, are not written, so the checker still says ACCEPTED.
+`horn.lib` is proven as the others are: `theories/Horn/Proof/*.lean`, `theories/Horn/Theorem.lean` (`Cert.Horn.certified`, with
+the standard axioms only), and the sealed checker `check-horn`. The mathematics is about a model of the library in Lean (`Gates`,
+`FactOk`, `HornD.Ok`): `Facts.lean` (`facts_sound`) and `Math.lean` (`least_free`, `least_gate`, `least_below`, `forcing_true`,
+`covered_true`). `Ok.lean` says what the invariant of `Horn` is (`horn_iff`), `Meaning.lean` and `Rows.lean` that the helper
+functions compute it, `Sem.lean` what it means row by row (`RowP`), and `Keeps.lean`, `Parts.lean`, `Sides.lean`, `Force.lean` and
+`Relation.lean` that each function keeps it. `Admitted.lean` puts them together. The steps:
 
 1. Facts. If `factsOk`, then for each fact the value of `r` is the 'and' or the 'or' of the values of `a` and `b`, under every
    assignment: by induction on the number of the fact, with `ev_below` of `Diagrams/Proof/Math.lean` for the step at `v`.

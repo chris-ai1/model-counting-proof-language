@@ -187,11 +187,22 @@ srcDir = "theories"
 root = "Cubes.Check"
 needs = ["cubes.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
-# The mathematics of horn.lib. The proof of the library itself is not written yet, so there is no check-horn.
+[[input_file]]
+name = "horn.lib"
+path = "theories/Horn/horn.lib"
+text = true
+
 [[lean_lib]]
 name = "Horn"
 srcDir = "theories"
-globs = ["Horn.Proof.+"]
+globs = ["Horn.Theorem", "Horn.Proof.+"]
+needs = ["horn.lib", "diagrams.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-horn"
+srcDir = "theories"
+root = "Horn.Check"
+needs = ["horn.lib", "diagrams.lib", "components.lib", "cnf.lib"]
 
 # The mathematics of layers.lib. The proof of the library itself is not written yet, so there is no check-layers.
 [[lean_lib]]
