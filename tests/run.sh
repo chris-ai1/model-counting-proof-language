@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-ganak check-sat || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -76,18 +76,32 @@ t "REJECTED 5 := hideBlocked .. is refused" check-cover tests/cover-pivot.cert e
 t "REJECTED 22 := covered .. is refused" check-cover tests/cover-why.cert examples/cover.input
 t "REJECTED 22 := covered .. is refused" check-cover tests/cover-all.cert examples/cover.input
 t "REJECTED the library 'arjun' is not the one that is proven" check-cover examples/arjun.cert examples/arjun.cnf
+# Cubes: a place that is not a literal of the base; a witness that leaves a clause false; a cube with a hidden variable; a witness
+# that sets a shown variable; one that is against its base; a question that has not all cubes.
+both 3 cubes --invariants examples/cubes.cert examples/cover.cnf
+both 3 cubes examples/cubes.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-place.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-open.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-hidden.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-shown.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-both.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-question.cert examples/cover.input
+t "REJECTED the library 'cover' is not the one that is proven" check-cubes examples/cover.cert examples/cover.cnf
 # ganak.lib has all of them: the same certificates under its name, and one that uses a table and a diagram for two parts of a formula.
 both 6 ganak --invariants examples/ganak.cert examples/ganak.cnf
 both 6 ganak examples/ganak.cert examples/ganak.input
 both 4 ganak tests/ganak-tables.cert examples/tables.cnf
 both 3 ganak tests/ganak-diagrams.cert examples/diagrams.cnf
 both 3 ganak tests/ganak-cover.cert examples/cover.cnf
-# Its proof is that of the three, carried over to new numbers of functions. So the wrong certificates are refused under its name too.
+both 3 ganak tests/ganak-cubes.cert examples/cover.cnf
+# Its proof is that of its imports, carried over to new numbers of functions. So the wrong certificates are refused under its name too.
 t "REJECTED 16 := close .. is refused" check-ganak tests/ganak-tables-open.cert examples/tables-projected.input
 t "REJECTED 16 := ddAnd .. is refused" check-ganak tests/ganak-diagrams-step.cert examples/diagrams.input
 t "REJECTED 30 := ddCount .. is refused" check-ganak tests/ganak-diagrams-count.cert examples/diagrams.input
 t "REJECTED 5 := hideBlocked .. is refused" check-ganak tests/ganak-cover-pivot.cert examples/cover.input
 t "REJECTED 22 := covered .. is refused" check-ganak tests/ganak-cover-why.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-ganak tests/ganak-cubes-open.cert examples/cover.input
+t "REJECTED 25 := cubes .. is refused" check-ganak tests/ganak-cubes-question.cert examples/cover.input
 t "REJECTED the library 'cover' is not the one that is proven" check-ganak examples/cover.cert examples/cover.cnf
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input
