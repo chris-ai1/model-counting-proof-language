@@ -104,7 +104,15 @@ also deleted. -/
 partial def arguments (b : ByteArray) (i k : Nat) (args : List Arg) (gone : List Nat) : R (List Arg × List Nat) :=
   let i := skip b i
   if h : i < b.size then
-    if b[i] == 91 then match value b i [] #[] .item with
+    let c := b[i]
+    if c == 61 then do
+      let (v, j) ← value b (i + 1) [] #[] .item
+      match v with
+      | .int _ =>
+        if (if h : j < b.size then isWord b[j] else false) then unexpected b j
+        else arguments b j k (.data v :: args) gone
+      | _ => .error "expected an integer after '='"
+    else if c == 91 || c == 116 || c == 102 then match value b i [] #[] .item with
       | .ok (v, i) => arguments b i k (.data v :: args) gone
       | .error e => .error e
     else match address b i k gone with
@@ -140,7 +148,7 @@ partial def type (n : Parse.Names) (b : ByteArray) (i : Nat) : R (Ty × Nat) := 
 
 inductive Line where
   | empty
-  | library (name : String)
+  | library (name : String) (bindInput : Bool)
   | cmds (l : List Cmd)
 
 /-- What is looked up in a library while reading -/
@@ -163,21 +171,27 @@ def line (n : Names) (k : Nat) (b : ByteArray) : R Line := do
       else pure i
     let (w, j) ← wordAt b i
     match w with
-    | "literal" =>
-      let (t, j) ← type n.names b j
-      let (v, j) ← value b j [] #[] .item
-      if skip b j < b.size then unexpected b (skip b j)
-      return .cmds [.literal t v]
+    | "literal" => typed j
     | "delete" => return .cmds ((← addresses b j k []).map .delete)
     | "library" =>
+      if (n.names.records.lookup w).isSome then return ← typed i
       let (l, j) ← wordAt b j
-      if skip b j < b.size then unexpected b (skip b j)
-      return .library l
+      if skip b j = b.size then return .library l false
+      let (mode, e) ← wordAt b j
+      if mode ≠ "input" then unexpected b (skip b j)
+      else if skip b e < b.size then unexpected b (skip b e)
+      else return .library l true
     | _ => match n.fns[w]? with
       | some f =>
         let (args, gone) ← arguments b j k [] []
         return .cmds (.call f args :: gone.map .delete)
-      | none => .error s!"unknown function '{w}'"
+      | none => typed i
   else return .empty
+where
+  typed (i : Nat) : R Line := do
+    let (t, j) ← type n.names b i
+    let (v, j) ← value b j [] #[] .item
+    if skip b j < b.size then unexpected b (skip b j)
+    return .cmds [.literal t v]
 
 end Cert.Read

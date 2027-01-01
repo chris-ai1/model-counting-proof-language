@@ -100,23 +100,26 @@ Only the parser knows these:
 
 ## 4. Certificate files
 
-    library NAME
-    [ADDRESS :=] literal TYPE VALUE
+    library NAME [input]
     [ADDRESS :=] FUNCTION ARGUMENT ...
     delete ENTRY ...
 
 - Addresses are 0, 1, 2, ... in this order, and are never used again. Writing them in front is optional, for people; a wrong one is an error.
+- With `input` in the header, address 0 holds the checker's input file, checked against the type of the first field of the library's
+  answer record. The first call then makes address 1.
 - An entry is an address, or `-n` for the `n`-th last entry before this line. That one is deleted after the line.
-- An argument is an entry, or a list written down there: `free 4`, `permute -1 [2, 3, 0, 1]`. This takes no address. The list is
-  checked for the type of the parameter, as for `literal`.
-- `literal`: the value must have the form of the type. A record with an invariant is refused.
+- An argument is an entry or an inline value. Write `=42` or `=-42` for an integer, `true` or `false` for a boolean, and
+  `[2, 3, 0, 1]` for a list. An inline value takes no address and is checked against the parameter's type. A value cannot supply
+  a record with an invariant.
 - Call: the type of each argument must be exactly that of the parameter. If the type of the result has no invariant inside, the result must
-  have the form of that type, as for `literal`.
+  have the form of that type.
 - `delete`: the entry must still exist.
 - The file can be compressed with `gzip` or `zstd`. The checker runs these programs for that; they need no trust, as nothing in a certificate does.
 - Each command is one line. A checker reads one line at a time, so long data is best cut into several entries.
 - At the end of the file, the last entry must be there, and have the type of the answer. Its first field must equal the input. Its
   second field is the answer.
+
+For older certificates, the checker accepts standalone data as `[ADDRESS :=] TYPE VALUE` or `[ADDRESS :=] literal TYPE VALUE`.
 
 The input is a file with one value. Or it is a CNF in DIMACS, which is read as the value `[[variables, clauses], shown]`:
 
@@ -192,10 +195,9 @@ The claim is what a reader has to trust, not the definitions in the library.
 
     library count
     0 := empty
-    1 := literal bool true
-    2 := forced 0 1        # x0 is true: 1 model
-    3 := free 0            # x0 is free: 2 models
-    4 := merge 2 3         # split on x1: 3 models
+    1 := forced 0 true     # x0 is true: 1 model
+    2 := free 0            # x0 is free: 2 models
+    3 := merge 1 2         # split on x1: 3 models
 
 The input is `[2, [[[1, true], [0, true]]]]`.
 

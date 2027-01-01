@@ -126,7 +126,7 @@ def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : Str
   let (handle, done) ← openText certFile
   let clock := if o.time then some <$> IO.mkRef 0 else pure none
   let s : Source := ⟨handle, certFile, ← IO.mkRef (.empty, 0), ← IO.mkRef 0, ← clock, ← clock⟩
-  let some (.library name) ← s.next {} 0 | throw s!"{certFile}: the first line has to be 'library' and a name"
+  let some (.library name bindInput) ← s.next {} 0 | throw s!"{certFile}: the first line has to be 'library' and a name"
   let d ← load name
   if d.answer.isNone then throw s!"{name}.lib: the library has no 'answer'"
   let lib := d.lib
@@ -136,7 +136,15 @@ def go (o : Options) (load : String → M Parse.Draft) (certFile inputFile : Str
   let input ← match r with
     | .ok v => pure v
     | .error e => throw s!"{inputFile}: {e}"
-  let r : Except String { a // Accepted lib input a } ← ExceptT.lift (runAll o (.of d.names) (ready lib) s input 0 (.start lib)).run
+  let C := ready lib
+  let start := Reached.start lib
+  let (k, start) ← if bindInput then do
+      let .record _ (.cons t _) _ := lib.answer | throw s!"{name}.lib: no input type"
+      let some start ← timed s.check (IO.lazyPure fun _ => start.step C (.literal t input))
+        | throw s!"{inputFile}: the input does not have the type {Parse.Ty.show t}"
+      pure (1, start)
+    else pure (0, start)
+  let r : Except String { a // Accepted lib input a } ← ExceptT.lift (runAll o (.of d.names) C s input k start).run
   if let (some x, some y) := (s.read, s.check) then
     IO.eprintln s!"read {(← x.get) / 1000000} ms, check {(← y.get) / 1000000} ms"
   let ⟨a, ha⟩ ← ExceptT.mk (pure r)
