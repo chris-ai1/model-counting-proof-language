@@ -332,4 +332,158 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
   refine Option.some.inj (hr.symm.trans ?_)
   ev [E, horn.hornClause, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
 
+theorem get_int_cls' {cs : List (List Int)} {k : Nat} (h : ¬ k < cs.length) : Op2.eval .get (cls cs) (.int k) = none :=
+  get_cls_none (by omega)
+
+include hH in
+theorem hornForce_keeps : Keeps C horn.hornForce horn.hornForce.call := by
+  intro args v ha h
+  obtain ⟨x, y, z, u, a, rfl, hx, ⟨y, rfl⟩, hat, hws, hors⟩ := promised5 ha
+  obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
+  obtain ⟨atoms, rfl⟩ := (cls_ok _).mp hat
+  obtain ⟨ws, rfl⟩ := (cls_ok _).mp hws
+  obtain ⟨ors, rfl⟩ := (ints_ok _).mp hors
+  have c79 : horn.hornForce.calls[79]? = some horn.look.call := rfl
+  have c83 : horn.hornForce.calls[83]? = some horn.sides.call := rfl
+  obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
+  obtain ⟨hfl, -, -, hcl⟩ := forcingOkB_facts ok.forcing
+  obtain ⟨-, hfx, hfn, hup, h2, hout, hv, -⟩ := gateShapedB_facts ok.shape
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = cnfValue H.n H.cs := Option.some.inj (hx.symm.trans (by ev [horn.hornForce, hornV, List.replicate]))
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  have hy : 0 < y ∧ y ≤ H.n := by ev_at hq [horn.hornForce, cnfValue, List.replicate]; omega
+  obtain ⟨Y, rfl⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ y by omega)
+  have hY : Y < H.lit.length := by omega
+  have hYf : Y < H.forcing.length := by omega
+  let E (a b c d : Value) : Env := [hornV H, .int Y, cls atoms, cls ws, ints ors, cnfValue H.n H.cs, a, b, c, d, .int 0]
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  obtain ⟨hq1, -⟩ := and_true hq
+  have hz : iget H.lit Y ≠ 0 := by ev_at hq1 [horn.hornForce, hornV, List.replicate, get_ints' hY]; exact hq1
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = ints (lget H.forcing Y) := Option.some.inj (hx.symm.trans (by
+    ev [horn.hornForce, hornV, List.replicate, get5, get_cls' hYf]))
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = .int 0 := Option.some.inj (hx.symm.trans (by ev []))
+  have eE : ((([hornV H, .int Y, cls atoms, cls ws, ints ors] ++ List.replicate horn.hornForce.locals (Value.int 0)).set 5
+      (cnfValue H.n H.cs)).set 6 (ints (lget H.forcing Y))).set 7 (.int 0) =
+      E (ints (lget H.forcing Y)) (.int 0) (.int 0) (.int 0) := by simp [E, horn.hornForce, List.replicate]
+  rw [eE] at h
+  generalize hcls : lget H.forcing Y = cl at *
+  have hJ : ∀ k < cl.length, 0 ≤ iget cl k ∧ iget cl k < H.cs.length := fun k hk =>
+    hcl Y (by omega) _ (by rw [hcls]; exact iget_mem hk)
+  let G := toGates H.cs H.lit H.forcing H.order H.place
+  let F (r : List Bool) (k : Nat) : Prop := ∃ j < k, G.fire (H.least (ofRow r)) Y (lget H.cs (iget cl j).toNat) = true
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨u, a8, a9, rfl, hu0, hu1, hu⟩ := loop_inv (n := cl.length)
+    (fun k e => ∃ u a b, e = E (ints cl) (.int u) a b ∧ 0 ≤ u ∧ u < H.ds.length ∧
+      ∀ r ∈ table H.n, ev (nds H.ds) (ofRow r) H.out = false → (H.E (ofRow r) u = true ↔ F r k))
+    h1 (by ev [E]) ⟨0, _, _, rfl, by omega, by omega, fun r _ _ => by
+      simp only [HornD.E, Int.toNat_zero, ok.ev_zero, Bool.false_eq_true, false_iff]
+      rintro ⟨j, hj, -⟩; omega⟩ (by
+      rintro k e e' hk ⟨u, a, b, rfl, hu0, hu1, hu⟩ h
+      obtain ⟨j0, j1⟩ := hJ k hk
+      have eE : (E (ints cl) (.int u) a b).set 8 (.int k) = E (ints cl) (.int u) (.int k) b := by simp [E]
+      rw [eE] at h
+      obtain ⟨e1, h1, h⟩ := seq_some h
+      obtain ⟨x, hx, rfl⟩ := set_some h1
+      have hka : k < atoms.length := by
+        apply Classical.byContradiction; intro hka
+        ev_at hx [E, hornV, cnfValue, get_ints' hk, get_int_cls j0 j1, get_ints' hY, get_int_cls' hka]
+      have hkw : k < ws.length := by
+        apply Classical.byContradiction; intro hkw
+        ev_at hx [E, hornV, cnfValue, get_ints' hk, get_int_cls j0 j1, get_ints' hY, get_cls' hka, get_int_cls' hkw]
+      have hsc := ok.scope _ (List.mem_of_getElem? (lget_get (show (iget cl k).toNat < H.cs.length by omega)))
+      obtain ⟨b', lo, up, hd, f, rfl, inv⟩ := sides_eval ok hsc (skip := iget H.lit Y) (atoms := lget atoms k) (ws := lget ws k)
+        c83 hx (by ev [E, hornV, cnfValue, get_ints' hk, get_int_cls j0 j1, get_ints' hY, get_cls' hka, get_cls' hkw])
+      obtain ⟨e1, h1, h⟩ := seq_some h
+      obtain ⟨hq, rfl⟩ := require_some h1
+      have hd0 : hd = 0 := by ev_at hq [E, sidesV]; exact hq
+      subst hd0
+      obtain ⟨x, hx, rfl⟩ := set_some h
+      have hko : k < ors.length := by
+        apply Classical.byContradiction; intro hko
+        ev_at hx [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (k : Int) ∧ (k : Int) < ors.length) by omega)]
+      obtain ⟨u', rfl, -, -, -, -, hu'0, hu'1, he⟩ := look_eval c79 ok.good (w := iget ors k) (both := false) (a := u) (b := b') hx
+        (by ev [E, hornV, get14, sidesV, get_ints' hko])
+      refine ⟨u', .int k, sidesV b' lo up 0 f, by simp [E], hu'0, hu'1, fun r hr ho => ?_⟩
+      have e := he (ofRow r)
+      simp only [op, Bool.false_eq_true, ite_false] at e
+      simp only [HornD.E] at hu ⊢
+      rw [e, Bool.or_eq_true, hu r hr ho]
+      have hb : H.E (ofRow r) b' = true ↔ G.fire (H.least (ofRow r)) Y (lget H.cs (iget cl k).toNat) = true := by
+        rw [inv.body r hr ho]
+        simp only [Gates.fire, G, toGates, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+        constructor
+        · intro a l hl
+          by_cases e : l = iget H.lit Y
+          · exact .inl e
+          · exact .inr (a l hl e (inv.heads rfl l hl e))
+        · intro a l hl hs _
+          exact (a l hl).resolve_left hs
+      simp only [HornD.E] at hb
+      rw [hb]
+      constructor
+      · rintro (⟨j, hj, hf⟩ | hf)
+        · exact ⟨j, by omega, hf⟩
+        · exact ⟨k, by omega, hf⟩
+      · rintro ⟨j, hj, hf⟩
+        by_cases e : j = k
+        · subst e; exact .inr hf
+        · exact .inl ⟨j, by omega, hf⟩)
+  -- the function of y
+  have hdef : ∀ r ∈ table H.n, ev (nds H.ds) (ofRow r) H.out = false →
+      H.E (ofRow r) u = Cnf.lit (H.least (ofRow r)) (iget H.lit Y) := by
+    intro r hr ho
+    have hg := least_gate (ok := toGates_ok ok.gates ok.forcing) (σ := ofRow r) (y := Y) hz
+    apply Bool.eq_iff_iff.mpr
+    rw [hu r hr ho]
+    show F r cl.length ↔ Cnf.lit (G.least (ofRow r)) (G.forced Y) = true
+    rw [hg]
+    simp only [F, G, toGates, hcls, List.mem_map]
+    constructor
+    · rintro ⟨j, hj, hf⟩
+      exact ⟨_, ⟨_, iget_mem hj, rfl⟩, hf⟩
+    · rintro ⟨_, ⟨j0, hj0, rfl⟩, hf⟩
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hj0
+      exact ⟨k, hk, by rw [iget_eq hk]; exact hf⟩
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = ints H.func := Option.some.inj (hx.symm.trans (by ev [E, hornV, get11]))
+  have hfY : Y < H.func.length := by omega
+  have := put_step h (old := ints H.func) (i := Y) (x := .int u) (by simp [E]) (by ev [E]) (by ev [E]) (ints_put hfY u)
+  subst this
+  obtain ⟨U, rfl⟩ := Int.eq_ofNat_of_zero_le hu0
+  refine (horn_iff hH).mpr ⟨{ H with K := H.K ||| 2 ^ Y, func := H.func.set Y U }, ?_, ?_⟩
+  · refine ⟨ok.scope, ok.so, ok.gates, ok.forcing, ok.nodes, ok.facts, ?_, ?_⟩
+    · refine gateShapedB_funcs ok.shape rfl (by simp) rfl fun v' hv' => ?_
+      have old := gateShapedB_func ok.shape hv'
+      dsimp only at old ⊢
+      simp only [funcB, iget_set hfY] at old ⊢
+      split
+      · simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at old ⊢
+        exact ⟨⟨⟨⟨by omega, by omega⟩, old.1.1.2⟩, old.1.2⟩, old.2⟩
+      · exact old
+    · refine hornedB_iff.mpr fun r hr => ?_
+      have row := hornedB_iff.mp ok.horned r hr
+      refine row.func fun ho v' hv' => ?_
+      have old := row.defined ho v' hv'
+      rw [iget_set hfY, Nat.testBit_or, Nat.testBit_two_pow]
+      by_cases e : v' = Y
+      · subst e
+        simp only [decide_true, Bool.or_true, ite_true]
+        have := hdef r hr ho
+        simp only [HornD.E, Int.toNat_natCast] at this
+        exact this
+      · have e' : decide (Y = v') = false := by simp; omega
+        simp only [e', Bool.or_false, ifn e]
+        exact old
+  · refine Option.some.inj (hr.symm.trans ?_)
+    ev [E, horn.hornForce, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15, join_pow]
+
 end Cert.Horn
