@@ -306,4 +306,138 @@ theorem wimply_ok : Keeps C weights.wimply weights.wimply.call := by
       show weights.wimply.calls[62]? = some weights.factor.call from rfl, factor_run hw S chosen hints hz' hfr, numMul_run]
     rfl
 
+include hF hI hP in
+theorem wsplit_ok : Keeps C weights.wsplit weights.wsplit.call := by
+  intro args v ha h
+  refine (wcomponent_iff hP).mpr ?_
+  obtain ⟨a0, a1, a2, a3, a4, rfl, hx, hy, hz, hw', hb⟩ := promised5 ha
+  obtain ⟨n, cs, ds, hc, hd, hf, rfl⟩ := (implied_iff hF).mp hx
+  obtain ⟨n1, cs1, occ, hocc, rfl⟩ := index_iff hI hy
+  obtain ⟨n2, cs2, S, V, wl, o, K, x, W, -, hw, ho, hdx, hW, ex, rfl⟩ := (wcomponent_iff hP).mp hz
+  obtain ⟨n3, cs3, S', V', wl', o', K', y, W', -, -, ho', hdy, hW', ey, rfl⟩ := (wcomponent_iff hP).mp hw'
+  obtain ⟨outer, on, l, c, f, hi, l', c', f', hi', rfl⟩ := split_some hb
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e21, h21, h⟩ := seq_some h
+  obtain ⟨e22, h22, h⟩ := seq_some h
+  obtain ⟨e23, h23, h⟩ := seq_some h
+  obtain ⟨ec, hcc, h⟩ := seq_some h
+  obtain ⟨ed, hdd, h⟩ := seq_some h
+  obtain ⟨e3, h3, h⟩ := seq_some h
+  obtain ⟨e4, h4, h⟩ := seq_some h
+  obtain ⟨e5, h5, h⟩ := seq_some h
+  obtain ⟨e6, h6, h⟩ := seq_some h
+  obtain ⟨e7, h7, h⟩ := seq_some h
+  obtain ⟨e8, h8, h⟩ := seq_some h
+  obtain ⟨e9, h9, h⟩ := seq_some h
+  obtain ⟨e10, h10, h⟩ := seq_some h
+  obtain ⟨e11, h11, h12⟩ := seq_some h
+  cases h1
+  obtain ⟨hq, rfl⟩ := require_some h2
+  obtain ⟨hq, hs⟩ := and_true hq
+  obtain ⟨hq, hq3⟩ := and_true hq
+  obtain ⟨hq1, hq2⟩ := and_true hq
+  obtain ⟨rfl, rfl⟩ := same_cnf hq1 rfl rfl
+  obtain ⟨e, rfl⟩ := same_cnf (n := n2) (cs := cs2) hq2 rfl rfl
+  cases Int.ofNat.inj e
+  obtain ⟨e, rfl⟩ := same_cnf (n := n3) (cs := cs3) hq3 rfl rfl
+  cases Int.ofNat.inj e
+  rw [eval_call (run := cnf.inScope.call) rfl (vs := [.int n, ints outer]) rfl, inScope_run] at hs
+  have hs := scopeB_iff.mp (Value.bool.inj (Option.some.inj hs))
+  obtain ⟨occ, rfl, hoc⟩ := occurrences_some hc hocc
+  let D : Value := impliedValue n cs1 ds
+  let X : Value := .list #[cnfValue n cs1, .list occ]
+  let P : Value := wcomponentValue n cs1 S wl V o K x
+  let Q : Value := wcomponentValue n cs1 S' wl' V' o' K' y
+  let T : Value := .list #[ints outer, .int on, branchValue l c f hi, branchValue l' c' f' hi']
+  cases h21
+  have h22 : some e22 = some [D, X, P, Q, T, .int n, .int on.natAbs, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0] := by
+    rw [← h22]
+    by_cases hneg : on < 0
+    · have e : (on.natAbs : Int) = -on := by omega
+      rw [e]
+      simp [Stmt.exec, Expr.eval, op_lt, hneg, op_mul, op_add, update, Value.put, noPath, weights.wsplit, List.replicate, op_get, get1, D, X, P, Q, T, impliedValue]
+    · have e : (on.natAbs : Int) = on := by omega
+      rw [e]
+      simp [Stmt.exec, Expr.eval, op_lt, hneg, update, Value.put, noPath, weights.wsplit, List.replicate, op_get, get1, D, X, P, Q, T, impliedValue]
+  cases h22
+  obtain ⟨hq, rfl⟩ := require_some h23
+  obtain ⟨hq, hO⟩ := and_true hq
+  obtain ⟨h7', h8'⟩ := and_true hq
+  cases Int.ofNat.inj (same_int (a := S) (b := S') h7' rfl rfl)
+  have ew := same_ws (a := wl) (b := wl') h8' rfl rfl
+  subst ew
+  have hO : S.testBit on.natAbs = true := by
+    obtain ⟨y, h5, h6⟩ := op1_some hO
+    have hand : Expr.eval weights.wsplit.calls [D, X, P, Q, T, .int n, .int on.natAbs, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0]
+        (.op2 .and (.op2 .get (.var 2) (.const (.int 1))) (.op1 .bit (.var 6))) = some (.int (S &&& 2 ^ on.natAbs : Nat)) :=
+      (eval_op2 rfl ((eval_op1 rfl).trans (op_bit _))).trans (op_meet S _)
+    have h5 := (eval_op2 hand rfl).symm.trans h5
+    rw [op_eq] at h5
+    cases h5
+    cases hO : S.testBit on.natAbs
+    · rw [(and_bit S _).mpr hO] at h6; cases h6
+    · rfl
+  let CV : Value := componentValue n cs1 S S V o K 0
+  let DV : Value := componentValue n cs1 S S V' o' K' 0
+  obtain ⟨cv, hcv, rfl⟩ := set_some hcc
+  obtain rfl : cv = CV := Option.some.inj (hcv.symm.trans rfl)
+  obtain ⟨dv, hdv, rfl⟩ := set_some hdd
+  obtain rfl : dv = DV := Option.some.inj (hdv.symm.trans rfl)
+  obtain ⟨hr1, rfl⟩ := require_some h3
+  obtain ⟨hr2, rfl⟩ := require_some h4
+  obtain ⟨a, b1', b2'⟩ := check_some rfl rfl hr1 rfl rfl rfl rfl rfl rfl rfl
+  obtain ⟨b, b1, b2⟩ := check_some (s := ints [-on]) rfl rfl hr2 rfl rfl
+    (by simp [Expr.eval, op_get, get1, op_mul, op_add, op_push, ints, T]) rfl rfl rfl rfl
+  cases h5
+  obtain ⟨va, u, rfl, hon⟩ := any_some (n := l.length) (s := 9) (i := 10)
+    (E := fun v w => [D, X, P, Q, T, .int n, .int on.natAbs, CV, DV, v, w, .int 0, .int 0, .int 0]) places h6 (by ev [T, branchValue])
+  cases h7
+  obtain ⟨vb, u, rfl, hoff⟩ := any_some (n := l'.length) (s := 11) (i := 10)
+    (E := fun v w => [D, X, P, Q, T, .int n, .int on.natAbs, CV, DV, va, w, v, .int 0, .int 0]) places h8 (by ev [T, branchValue])
+  obtain ⟨hab, rfl⟩ := require_some h9
+  obtain ⟨hva, hvb⟩ := and_true hab
+  have hon : on ∈ l := by
+    rcases hon (Option.some.inj hva) with e | ⟨j, u, hj, e⟩
+    · cases e
+    · ev_at e [T, branchValue, get_ints hj]
+      rw [← e]; exact List.getElem_mem hj
+  have hoff : -on ∈ l' := by
+    rcases hoff (Option.some.inj hvb) with e | ⟨j, u, hj, e⟩
+    · cases e
+    · ev_at e [T, branchValue, get_ints hj]
+      rw [← e]; exact List.getElem_mem hj
+  obtain ⟨xv, hxv, rfl⟩ := set_some h10
+  obtain ⟨yv, hyv, rfl⟩ := set_some h11
+  have hxv := (eval_call (run := components.extendBy.call) rfl rfl).symm.trans hxv
+  have hyv := (eval_call (run := components.extendBy.call) rfl rfl).symm.trans hyv
+  obtain ⟨V1, K1, j1, rfl, hz1, hf1, W1, hW1, t1⟩ := warm (start := [on]) hd hf hoc ho b1' b2' hxv (wfun wl) hW
+  obtain ⟨V2, K2, j2, rfl, hz2, hf2, W2, hW2, t2⟩ := warm (start := [-on]) hd hf hoc ho' b1 b2 hyv (wfun wl) hW'
+  obtain ⟨hv, rfl⟩ := require_some h12
+  obtain ⟨z, h1, h2⟩ := eq_true hv
+  cases h1
+  cases Int.ofNat.inj (Value.int.inj (Option.some.inj h2))
+  have h0 := (hz1 on hon).1
+  have hr' : ∀ σ, (cnf σ cs1 = true ∧ clause σ outer = false) →
+      ((cnf σ cs1 = true ∧ clause σ outer = false) ∧ ∀ m ∈ [on], lit σ m = true) ∨
+      ((cnf σ cs1 = true ∧ clause σ outer = false) ∧ ∀ m ∈ [-on], lit σ m = true) := fun σ hσ => by
+    cases e : lit σ on
+    · exact .inr ⟨hσ, by simp [lit_neg h0, e]⟩
+    · exact .inl ⟨hσ, by simp [e]⟩
+  obtain ⟨s1, s2⟩ := hW1.split hW2 h0 hon hoff hO hr' (wfun wl)
+  obtain ⟨f1, f2⟩ := factorF_num hw S l f
+  obtain ⟨g1, g2⟩ := factorF_num hw S l' f'
+  have d1 := fmul_den hdx f1
+  have d2 := fmul_den hdy g1
+  refine ⟨n, _, S, V1, wl, outer, K1 &&& K2, fadd (fmul x (factorF wl S l f)) (fmul y (factorF wl S l' f')), fun σ => W1 σ || W2 σ,
+    hc, hw, hs, fadd_den d1 d2, s1, ?_, ?_⟩
+  · rw [fadd_num (by omega) (by omega), fmul_num (by omega) (by omega), fmul_num (by omega) (by omega), ex, ey, f2, g2, s2, t1, t2]
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [weights.wsplit, Expr.eval, wfields, extendedValue, op_get, get0, get1, get2, get3, get4, op_push, op_meet, T, X, P, Q,
+      show weights.wsplit.calls[43]? = some weights.numMul.call from rfl, show weights.wsplit.calls[42]? = some weights.numAdd.call from rfl,
+      show weights.wsplit.calls[62]? = some weights.factor.call from rfl, factor_run hw S c hi hz1 hf1, factor_run hw S c' hi' hz2 hf2,
+      numMul_run, numAdd_run]
+    rfl
+
 end Cert.Weights
