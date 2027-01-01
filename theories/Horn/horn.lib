@@ -44,6 +44,41 @@ fn gatesOk(n: int, lit: list(int), gates: int) -> bool:
       all := all and (lit[v] == 0 or lit[v] == v or lit[v] == 0 - v) and has(gates, v) == (not lit[v] == 0)
   return all
 
+# Does clause c force gate v? It has the forced literal of v, no forced literal of another gate, and the gates with
+# forcing clauses that it reads come before v in 'order'.
+fn forces(lit: list(int), forcing: list(list(int)), place: list(int), v: int, c: list(int)) -> bool:
+  ok := true
+  found := false
+  for t < len(c):
+    l := c[t]
+    u := l
+    if l < 0:
+      u := 0 - l
+    if l == lit[v]:
+      found := true
+    else:
+      ok := ok and not lit[u] == l
+      if ok and not lit[u] == 0 and 0 < len(forcing[u]):
+        ok := place[u] < place[v]
+  return ok and found
+
+# Is gate v at its place in 'order' if it has forcing clauses, and does each of them force it?
+fn forcedBy(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int), place: list(int), v: int) -> bool:
+  cls := forcing[v]
+  all := true
+  if 0 < len(cls):
+    ok := 0 <= place[v] and place[v] < len(order)
+    if ok:
+      ok := order[place[v]] == v
+    all := ok
+    if all:
+      for j < len(cls):
+        ok := 0 <= cls[j] and cls[j] < len(F.clauses)
+        if ok:
+          ok := forces(lit, forcing, place, v, F.clauses[cls[j]])
+        all := all and ok
+  return all
+
 # forcing[v] has the clauses that force gate v: each has the forced literal of v and no other forced literal. 'order'
 # has each gate with such clauses once, at place[v], after the gates that these clauses read.
 fn forcingOk(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int), place: list(int)) -> bool:
@@ -57,32 +92,23 @@ fn forcingOk(F: Formula, lit: list(int), forcing: list(list(int)), order: list(i
         ok := place[v] == k and not lit[v] == 0
       all := all and ok
     for v < len(forcing):
-      cls := forcing[v]
-      if 0 < len(cls):
-        ok := 0 <= place[v] and place[v] < len(order)
-        if ok:
-          ok := order[place[v]] == v
-        all := all and ok
-        if all:
-          for j < len(cls):
-            ok := 0 <= cls[j] and cls[j] < len(F.clauses)
-            if ok:
-              c := F.clauses[cls[j]]
-              found := false
-              for t < len(c):
-                l := c[t]
-                u := l
-                if l < 0:
-                  u := 0 - l
-                if l == lit[v]:
-                  found := true
-                else:
-                  ok := ok and not lit[u] == l
-                  if ok and not lit[u] == 0 and 0 < len(forcing[u]):
-                    ok := place[u] < place[v]
-              ok := ok and found
-            all := all and ok
+      all := all and forcedBy(F, lit, forcing, order, place, v)
   return all
+
+# Are all literals of c false in b, but those that are l?
+fn fires(c: list(int), l: int, b: list(bool)) -> bool:
+  fire := true
+  for t < len(c):
+    if not c[t] == l:
+      fire := fire and not litHolds(c[t], b)
+  return fire
+
+# Gate v after its forcing clauses cls: its forced literal is true if one of them has all other literals false.
+fn stepGate(F: Formula, lit: list(int), cls: list(int), v: int, b: list(bool)) -> list(bool):
+  for j < len(cls):
+    if fires(F.clauses[cls[j]], lit[v], b):
+      b[v] := 0 < lit[v]
+  return b
 
 # The least assignment for a: the variables that are no gates as in a, and the forced literal of a gate true if one of
 # its forcing clauses has all other literals false.
@@ -95,15 +121,7 @@ fn least(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int),
       b[v] := true
   for k < len(order):
     v := order[k]
-    cls := forcing[v]
-    for j < len(cls):
-      c := F.clauses[cls[j]]
-      fire := true
-      for t < len(c):
-        if not c[t] == lit[v]:
-          fire := fire and not litHolds(c[t], b)
-      if fire:
-        b[v] := 0 < lit[v]
+    b := stepGate(F, lit, forcing[v], v, b)
   return b
 
 # The nodes from 'from' on: each tests a variable that is no gate, and names nodes before it.
@@ -478,6 +496,7 @@ fn hornJoin(h: Horn, p: int, q: int, w: int) -> Horn:
 #   w[1]  of the 'and' of r and that: it is node 0
 #   w[2]  of the 'or' of the two: it is node 1
 fn hornRelation(h: Horn, p: int, vs: list(int), r: int, w: list(int)) -> Relation:
+  require h.gates & (bit(h.F.nvars + 1) - 2) == h.gates
   q := h.parts[p]
   m := look(h.facts, w[0], false, q.bad, h.out)
   require look(h.facts, w[1], true, r, m) == 0
