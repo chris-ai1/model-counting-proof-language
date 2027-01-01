@@ -48,3 +48,18 @@ fn wreproject(d: Determined, c: Weighted, show: list(int)) -> Weighted:
   require a == d.small and b == d.big or a == d.big and b == d.small
   require plain(c.problem.weights, d.small, d.big)
   return Weighted(WProblem(c.problem.formula, show, c.problem.weights), c.n)
+
+# What Arjun does to a weighted problem. Each function takes the answer for the problem after the step, and gives the answer
+# for the problem before it, so a certificate has them after the search, in the opposite order.
+
+# A literal of a shown variable v that is true in all models: clause i of D is [v] (side 0) or [-v] (side 1).
+# c is the answer for the weights where this literal has the weight 1. With 'pair' as the weights of v, the weight of the literal
+# is a factor. The weights of the other literal do not matter, before or after: it is true in no model.
+fn wunit(D: Implied, i: int, c: Weighted, v: int, side: int, pair: list(Num)) -> Weighted:
+  require D.F == c.problem.formula and 0 < v and v <= D.F.nvars and okPair(pair)
+  require side == 0 and D.clauses[i] == [v] or side == 1 and D.clauses[i] == [0 - v]
+  require has(setOf(D.F.nvars, c.problem.show), v)
+  w := c.problem.weights
+  require numEqual(w[v - 1][side], Num(1, 0, 1))
+  w[v - 1] := pair
+  return Weighted(WProblem(c.problem.formula, c.problem.show, w), numMul(c.n, pair[side]))
