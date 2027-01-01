@@ -145,6 +145,76 @@ theorem look_eval (hC : C[79]? = some horn.look.call) {n : Nat} {ds : List Raw} 
   · rw [e1] at h1 h2; rw [e2] at h3 h4; rw [e1, e2] at he
     exact ⟨h3, h4, h1, h2, h5, h6, fun σ => by rw [he, op_comm]⟩
 
+/-! The gates are good -/
+
+theorem lget_ne {xs : List (List Int)} {v : Nat} (h : lget xs v ≠ []) : v < xs.length := by
+  apply Classical.byContradiction; intro hv
+  exact h (by simp [lget, List.getD_eq_getElem?_getD, List.getElem?_eq_none (show xs.length ≤ v by omega)])
+
+theorem toGates_ok {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {forcing : List (List Int)} {order place : List Int}
+    (hg : gatesOkB n lit G = true) (hf : forcingOkB n cs lit forcing order place = true) :
+    (toGates cs lit forcing order place).Ok := by
+  obtain ⟨hl, h0, hv⟩ := gatesOkB_facts hg
+  have hf' := hf
+  simp only [forcingOkB, Bool.and_eq_true, decide_eq_true_eq] at hf'
+  obtain ⟨⟨⟨⟨-, hfl⟩, hpl⟩, ho⟩, hb⟩ := hf'
+  have hby : ∀ v, lget forcing v ≠ [] → placedB order place v = true ∧ (lget forcing v).all (clauseOkB cs lit forcing place v) = true := by
+    intro v hne
+    have := all_range hb (lget_ne hne)
+    unfold forcedByB at this
+    rw [ite_eq_left (List.length_pos_iff.mpr hne), Bool.and_eq_true] at this
+    exact this
+  have hpos : ∀ v, lget forcing v ≠ [] → 0 ≤ iget place v ∧ iget place v < order.length ∧ iget order (iget place v).toNat = v := by
+    intro v hne
+    have := (hby v hne).1
+    unfold placedB at this
+    split at this
+    · rename_i h; exact ⟨h.1, h.2, by simpa using this⟩
+    · cases this
+  refine ⟨h0, fun v => ?_, fun k hk => ?_, fun v hne => ?_, fun v j hj => ?_⟩
+  · show iget lit v = 0 ∨ iget lit v = v ∨ iget lit v = -(v : Int)
+    by_cases hvn : v ≤ n
+    · exact (hv v hvn).1
+    · left; simp [iget, List.getD_eq_getElem?_getD, List.getElem?_eq_none (show lit.length ≤ v by omega)]
+  · simp only [toGates, List.length_map] at hk ⊢
+    have := all_range ho hk
+    unfold orderB at this
+    split at this
+    · rename_i hr
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at this
+      simp only [List.getElem_map, ← iget_eq hk]
+      exact ⟨this.2, by rw [this.1]; simp⟩
+    · cases this
+  · simp only [toGates, ne_eq, List.map_eq_nil_iff] at hne ⊢
+    obtain ⟨p0, p1, p2⟩ := hpos v hne
+    refine ⟨by simp; omega, ?_⟩
+    simp only [List.getElem_map]
+    rw [← iget_eq (by omega), p2]; simp
+  · simp only [toGates, List.mem_map] at hj
+    obtain ⟨j0, hj0, rfl⟩ := hj
+    have hne : lget forcing v ≠ [] := List.ne_nil_of_mem hj0
+    have := List.all_eq_true.mp (hby v hne).2 j0 hj0
+    unfold clauseOkB at this
+    split at this
+    · rename_i hr
+      simp only [forcesB, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, decide_eq_true_eq, Bool.or_eq_true] at this
+      have ecl : (toGates cs lit forcing order place).cl j0.toNat = lget cs j0.toNat := rfl
+      simp only [ecl, toGates]
+      obtain ⟨hall, l0, hl0, el0⟩ := this
+      refine ⟨el0 ▸ hl0, fun l hl hne' => ?_⟩
+      have := (hall l hl).resolve_left hne'
+      unfold otherB at this
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at this
+      refine ⟨this.1, fun hnz hfn => ?_⟩
+      have hfn' : lget forcing l.natAbs ≠ [] := by simpa [List.map_eq_nil_iff] using hfn
+      have hc := this.2
+      rw [ite_eq_left (by simp [hnz, List.length_pos_iff.mpr hfn'])] at hc
+      have a := hpos l.natAbs hfn'
+      have b := hpos v hne
+      simp only [decide_eq_true_eq] at hc
+      omega
+    · cases this
+
 /-! What `horned` says for one assignment -/
 
 /-- What `rowB` says, as a proposition. `L` is the list of forced literals. -/
