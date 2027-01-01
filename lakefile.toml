@@ -137,6 +137,18 @@ root = "Tables.Check"
 needs = ["tables.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "diagrams.lib"
+path = "theories/Diagrams/diagrams.lib"
+text = true
+
+# Only a part of the proof so far: no Theorem.lean, and no check-diagrams.
+[[lean_lib]]
+name = "Diagrams"
+srcDir = "theories"
+globs = ["Diagrams.Proof.+"]
+needs = ["diagrams.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "sat.lib"
 path = "theories/Sat/sat.lib"
 text = true

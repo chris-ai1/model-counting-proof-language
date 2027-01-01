@@ -313,7 +313,8 @@ parts of it that share no variable, but not a component below decisions of the s
 ## 13. The library `diagrams`
 
 It counts with decision diagrams: one for each clause, `and` of two, `exists` for a hidden variable, and the number of ways for which the
-result is true. It imports `components`. **Not proven yet:** there is no `check-diagrams`, and `check` says `ACCEPTED`.
+result is true. It imports `components`. **Not proven yet:** there is no `check-diagrams`, and `check` says `ACCEPTED`. Proven so far, in
+`theories/Diagrams/Proof/Math.lean`: the rules for the steps of `ddAnd`, `ddExists` and `ddCofactor` are right for diagrams as mathematics.
 
     import components
     record Node(var, lo, hi)
