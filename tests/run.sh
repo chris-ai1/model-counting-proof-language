@@ -49,6 +49,13 @@ t "REJECTED 14 := sumOut .. is refused" check-tables tests/tables-hidden.cert ex
 t "REJECTED 15 := anyOut .. is refused" check-tables tests/tables-order.cert examples/tables-projected.input
 t "REJECTED 16 := close .. is refused" check-tables tests/tables-open.cert examples/tables-projected.input
 t "REJECTED the library 'arjun' is not the one that is proven" check-tables examples/arjun.cert examples/arjun.input
+# Diagrams have no proof yet, so no PROVEN. A wrong count; a wrong step; a shown variable that was taken out; a variable taken out too early.
+t "ACCEPTED 3" check --invariants examples/diagrams.cert examples/diagrams.cnf
+t "ACCEPTED 3" check examples/diagrams.cert examples/diagrams.input
+t "REJECTED 30 := ddCount .. is refused" check tests/diagrams-count.cert examples/diagrams.input
+t "REJECTED 16 := ddAnd .. is refused" check tests/diagrams-step.cert examples/diagrams.input
+t "REJECTED 30 := ddCount .. is refused" check tests/diagrams-shown.cert examples/diagrams.input
+t "REJECTED 27 := ddAnd .. is refused" check tests/diagrams-early.cert examples/diagrams.input
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input
 t "REJECTED 10 := whole .. is refused" check-components tests/helper.cert tests/helper.input
