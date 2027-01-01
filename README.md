@@ -73,8 +73,9 @@ Run `check` in this directory.
   made of their proofs: `ProofKit/Import.lean` carries them over to the new numbers of the functions. `check-ganak F.cert F.cnf`.
 - `horn.lib` imports `diagrams.lib`, for projected counts where the hidden variables are gates that clauses force one way (the polarity
   route of Ganak): the gates get their least values, as functions of the other variables given by decision diagrams, and all gates are
-  taken out at once. All diagrams share one list of nodes and one list of facts about 'and' and 'or'. **No proof yet**, so no
-  `check-horn`: `check` says `ACCEPTED`, and `tests/random/gen_horn.py` compares it with brute force. See
+  taken out at once. All diagrams share one list of nodes and one list of facts about 'and' and 'or'. `layers.lib` imports `horn.lib` and
+  counts the result layer by layer through the shown variables, without a diagram of the whole. **No proof yet**, so no `check-horn` and
+  no `check-layers`: `check` says `ACCEPTED`, and `tests/random/gen_horn.py` and `gen_layers.py` compare them with brute force. See
   `docs/ganak-emission-horn.md`, which also has the proof plan.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.

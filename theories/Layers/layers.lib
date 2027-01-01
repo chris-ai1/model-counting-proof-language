@@ -1,0 +1,188 @@
+# The count of some parts of a Horn together, layer by layer, without a diagram for all of them.
+#
+# A state is a list of nodes: one for each part that is still open, which is true where the part is bad. The sweep starts
+# with one state, the bad nodes of the parts and the node 'out' of the Horn, and goes through the shown variables in the order of the diagrams. At each
+# variable, a state becomes two: its nodes once the variable is false, and once it is true. A state with node 1 is dead
+# and goes. Node 0 leaves the state: that part is done. States with the same nodes are one state, whose number is the sum.
+# At the end, the number of the state without nodes is the count.
+#
+# The checker keeps only the states of one layer, and the certificate has two numbers per state: where its two states of
+# the next layer are. A layer can be split, so that less is kept at once: the pieces are swept one after the other.
+import horn
+
+# Some states of one layer, with the number of each: in so many ways the variables before this layer lead to the state.
+#   level   so many variables are done: order[level] is the next one
+record Chunk(level: int, states: list(list(int)), counts: list(int))
+
+# Are all nodes of the state t false?
+fn allFalse(vals: list(bool), t: list(int)) -> bool:
+  all := true
+  for k < len(t):
+    all := all and not vals[t[k]]
+  return all
+
+# In how many ways can the variables order[level], order[level + 1], ... be set so that all nodes of t are false?
+fn waysFrom(n: int, nodes: list(Node), order: list(int), level: int, t: list(int)) -> int:
+  late := 0
+  for i < len(order) - level:
+    late := late | bit(order[level + i])
+  rows := assignments(n)
+  c := 0
+  for j < len(rows):
+    a := rows[j]
+    if restrict(a, late) == a:
+      if allFalse(values(nodes, a), t):
+        c := c + 1
+  return c
+
+# What is still to come: for each state, its number times the ways from it.
+fn pending(n: int, nodes: list(Node), order: list(int), chunks: list(Chunk)) -> int:
+  sum := 0
+  for c < len(chunks):
+    q := chunks[c]
+    for i < len(q.states):
+      sum := sum + q.counts[i] * waysFrom(n, nodes, order, q.level, q.states[i])
+  return sum
+
+# 'order' has each variable of 'set' once, and rank[v] is the place of v in it. Each node tests one of these variables,
+# and the nodes below it test later ones.
+fn ranked(n: int, set: int, nodes: list(Node), order: list(int), rank: list(int)) -> bool:
+  all := len(rank) == n + 1 and shaped(n, nodes) and 0 <= set
+  if all:
+    for i < len(order):
+      v := order[i]
+      ok := 0 < v and v <= n
+      if ok:
+        ok := has(set, v) and rank[v] == i
+      all := all and ok
+    for v < len(rank):
+      if has(set, v):
+        ok := 0 <= rank[v] and rank[v] < len(order)
+        if ok:
+          ok := order[rank[v]] == v
+        all := all and ok
+    for i < len(nodes):
+      if 2 <= i:
+        d := nodes[i]
+        ok := has(set, d.var)
+        if ok:
+          ok := (d.lo < 2 or rank[d.var] < rank[nodes[d.lo].var]) and (d.hi < 2 or rank[d.var] < rank[nodes[d.hi].var])
+        all := all and ok
+  return all
+
+# Each chunk is at a layer, has a number for each state, and its nodes test no variable that is done.
+fn chunksOk(nodes: list(Node), order: list(int), rank: list(int), chunks: list(Chunk)) -> bool:
+  all := true
+  for c < len(chunks):
+    q := chunks[c]
+    all := all and 0 <= q.level and q.level <= len(order) and len(q.counts) == len(q.states)
+    for i < len(q.states):
+      t := q.states[i]
+      for k < len(t):
+        a := t[k]
+        ok := 0 <= a and a < len(nodes)
+        if ok:
+          ok := a < 2 or q.level <= rank[nodes[a].var]
+        all := all and ok
+  return all
+
+# A sweep that is under way. Once no chunk is left, 'done' is the count: see sweepCount.
+#   vars, clauseSet  the variables and the clauses of the parts
+#   nodes            the diagrams of the Horn
+#   order, rank      the shown variables among vars, in the order in which the nodes test them
+#   chunks           the states that are still to be swept. The last chunk is the one at work.
+#   done             the sum of the numbers of the states that reached the end
+record Sweep(F: Formula, show: int, opt: int, vars: int, clauseSet: int, nodes: list(Node), order: list(int), rank: list(int), chunks: list(Chunk), done: int)
+  invariant wellFormed(F) and 0 <= show and 0 <= opt and show & opt == show and 0 <= vars and 0 <= clauseSet and ranked(F.nvars, vars & show, nodes, order, rank) and chunksOk(nodes, order, rank, chunks) and extendableCount(F, vars & show, []) <= done + pending(F.nvars, nodes, order, chunks) and done + pending(F.nvars, nodes, order, chunks) <= settledCount(F, vars, vars & opt, clauseSet)
+
+# The start: one state, with the node 'out' of the Horn and the bad nodes of the parts ps. No gate may be shown. vs: more variables, which the count takes in.
+fn sweepStart(h: Horn, ps: list(int), vs: list(int), order: list(int), rank: list(int)) -> Sweep:
+  vars := setOf(h.F.nvars, vs)
+  clauseSet := 0
+  roots := [h.out]
+  for i < len(ps):
+    q := h.parts[ps[i]]
+    vars := vars | q.vars
+    clauseSet := clauseSet | q.clauseSet
+    roots := push(roots, q.bad)
+  require h.gates & (vars & h.show) == 0
+  require ranked(h.F.nvars, vars & h.show, h.nodes, order, rank)
+  return Sweep(h.F, h.show, h.opt, vars, clauseSet, h.nodes, order, rank, [Chunk(0, [roots], [1])], 0)
+
+# The last chunk goes to the next layer, which has m states.
+#   succ  for each state, first with the variable false, then with it true, unless the next state is dead: 0 if the
+#         next state is new, and gets the next free place; else its place + 1. The prover numbers the states of a
+#         layer as it meets them, so most of these numbers are 0.
+fn sweepStep(s: Sweep, m: int, succ: list(int)) -> Sweep:
+  chunks := s.chunks
+  q := chunks[len(chunks) - 1]
+  x := s.order[q.level]
+  states := array(m, [1])
+  counts := array(m, 0)
+  free := 0
+  at := 0
+  for i < len(q.states):
+    t := q.states[i]
+    for side < 2:
+      next := []
+      dead := false
+      for k < len(t):
+        a := below(s.nodes, t[k], x, side == 1)
+        if a == 1:
+          dead := true
+        if 1 < a:
+          next := push(next, a)
+      if not dead:
+        j := succ[at] - 1
+        at := at + 1
+        if j < 0:
+          j := free
+          free := free + 1
+        if states[j] == [1]:
+          states[j] := next
+        else:
+          require states[j] == next
+        counts[j] := counts[j] + q.counts[i]
+  require at == len(succ)
+  chunks[len(chunks) - 1] := Chunk(q.level + 1, states, counts)
+  return Sweep(s.F, s.show, s.opt, s.vars, s.clauseSet, s.nodes, s.order, s.rank, chunks, s.done)
+
+# The last chunk becomes two: its states from 'at' on, and as the new last chunk, those before.
+fn sweepSplit(s: Sweep, at: int) -> Sweep:
+  chunks := s.chunks
+  q := chunks[len(chunks) - 1]
+  states := []
+  counts := []
+  rest := []
+  others := []
+  for i < len(q.states):
+    if i < at:
+      states := push(states, q.states[i])
+      counts := push(counts, q.counts[i])
+    else:
+      rest := push(rest, q.states[i])
+      others := push(others, q.counts[i])
+  chunks[len(chunks) - 1] := Chunk(q.level, rest, others)
+  return Sweep(s.F, s.show, s.opt, s.vars, s.clauseSet, s.nodes, s.order, s.rank, push(chunks, Chunk(q.level, states, counts)), s.done)
+
+# The last chunk is at the end: the numbers of its states without a true node go to 'done', and the chunk goes.
+fn sweepEnd(s: Sweep) -> Sweep:
+  q := s.chunks[len(s.chunks) - 1]
+  require q.level == len(s.order)
+  done := s.done
+  for i < len(q.states):
+    t := q.states[i]
+    ok := true
+    for k < len(t):
+      ok := ok and t[k] == 0
+    if ok:
+      done := done + q.counts[i]
+  chunks := []
+  for c < len(s.chunks) - 1:
+    chunks := push(chunks, s.chunks[c])
+  return Sweep(s.F, s.show, s.opt, s.vars, s.clauseSet, s.nodes, s.order, s.rank, chunks, done)
+
+# The count, once all chunks are done.
+fn sweepCount(s: Sweep) -> Component:
+  require len(s.chunks) == 0
+  return Component(s.F, s.show, s.opt, s.vars, [], s.clauseSet, s.done)

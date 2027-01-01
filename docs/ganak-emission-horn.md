@@ -1,14 +1,14 @@
-# What Ganak writes for `horn`
+# What Ganak writes for `horn` and `layers`
 
-`horn.lib` is for the polarity route of Ganak: the hidden variables are gates, each with a literal that clauses force, the route
-computes the least value of each gate as a function of the shown variables, and counts the assignments of the shown variables
-under which no test fails.
+`horn.lib` and `layers.lib` are for the polarity route of Ganak: the hidden variables are gates, each with a literal that clauses
+force, the route computes the least value of each gate as a function of the shown variables, and counts the assignments of the
+shown variables under which no test fails. `horn.lib` is the part about the gates, `layers.lib` is the count.
 
-**State:** a draft. The library has no Lean proof yet, so there is no `check-horn`, and `check` prints `ACCEPTED n`, which proves
-nothing. `tests/random/gen_horn.py` compares it with brute force, under `check --invariants`, which evaluates the invariant of
-every entry. The proof plan is at the end.
+**State:** a draft. Both libraries have no Lean proof yet, so there is no `check-horn` and no `check-layers`, and `check` prints
+`ACCEPTED n`, which proves nothing. `tests/random/gen_horn.py` and `gen_layers.py` compare them with brute force, under
+`check --invariants`, which evaluates the invariant of every entry. The proof plan is at the end.
 
-The header of the certificate is `library horn`, which imports `diagrams`.
+The header of the certificate is `library layers`, which imports `horn`, which imports `diagrams`.
 
 ## The idea
 
@@ -31,6 +31,8 @@ of the clauses that force `y` has all other literals false. The certificate give
   there (`hornFix`) is a constant in all later diagrams.
 
 So the count of the formula is the number of assignments of the shown variables where `out` and all bad nodes are false.
+`layers.lib` counts them without ever building the diagram of this 'and': it goes through the shown variables in the order of the
+diagrams, and keeps the set of states of one layer, a state being the list of the nodes that are not yet decided.
 
 ## Nodes and facts
 
@@ -79,13 +81,37 @@ function (`hornUpper`), and `x` is the body outside these.
 
 ## The count
 
-All parts are joined (`hornJoin`), and the one that is left becomes a `Relation` of `diagrams.lib`, which `ddCount` counts:
+Either one part becomes a `Relation` of `diagrams.lib`, which `ddCount` counts:
 
     x := hornRelation h p vs r w              r: the node that is true where part p is not bad and 'out' is false
 
+or, without a diagram for all parts together:
+
+    s := sweepStart h ps vs order rank        one state: 'out' and the bad nodes of the parts ps. order: the shown variables
+                                              in the order of the diagrams; rank[v]: the place of v in it
+    s := sweepStep s m succ                   the last chunk goes to the next layer, which has m states. succ has a number
+                                              for each next state that is not dead, first with the variable false: 0 if
+                                              the state is new, else its place + 1
+    s := sweepSplit s at                      the last chunk becomes two: less is kept at once
+    s := sweepEnd s                           the last chunk is at the end: its states without nodes are counted
+    c := sweepCount s                         a Component, once no chunk is left; then `whole` as for any other count
+
+A state is the list of the nodes that are neither 0 nor 1: node 0 leaves it, and a state with node 1 is dead. The checker makes
+the states of the next layer itself, from `succ`: two states that are given the same place must have the same nodes. So the
+checker keeps the states of two layers. The prover numbers the states of a layer as it meets them, so a new state needs only a
+`0`, and a dead one nothing: the certificate has a place only where two states meet.
+
+## Sizes
+
+On the 24 inputs that the polarity route added (Ganak PR 187), the certificate has about 40 bytes for each node and fact and
+about 15 bytes for each state. See the Ganak pull request for the table.
+
 ## Proof plan
 
-The library is to be proven as the others are: `theories/Horn/Proof/*.lean`, then `check-horn`, and the import into `ganak.lib`.
+Both libraries are to be proven as the others are: `theories/Horn/Proof/*.lean` and `theories/Layers/Proof/*.lean`, then
+`check-horn`, `check-layers`, and the import into `ganak.lib`.
+
+`horn.lib`:
 
 What is proven so far, without `sorry` and with the standard axioms only, is the mathematics of steps 1 and 2 below and of the
 two rules without diagrams: `theories/Horn/Proof/Facts.lean` (`facts_sound`) and `theories/Horn/Proof/Math.lean` (`least_free`,
@@ -105,3 +131,16 @@ That the text of the library computes the same, and steps 3 to 5, are not writte
    that fires; `hornTrue` and `hornClause` by 3 and 2c; `hornUpper` by 3 and 2c; `hornExclude` and `hornFix` because all that is
    said is said where `out` is false, and `out` only grows.
 5. `hornRelation`: the least assignment is the value of the hidden variables that `RelOk.ways` asks for.
+
+`layers.lib`:
+
+What is proven so far is the step for one state under one assignment, `alive_step` in `theories/Layers/Proof/Math.lean`: a state
+is alive exactly if its next state, for the value that the variable of the layer has, is not dead and alive. The sums of step 1,
+and all that follows, are not written.
+
+1. `waysFrom` at level `L` of a state is the sum of `waysFrom` at level `L + 1` of its two next states: with `ev_rank` of
+   `Diagrams/Proof/Rel.lean`, since `ranked` puts each node before those below it and `chunksOk` keeps the nodes of a chunk at or
+   after its level. Node 0 can leave a state, and a state with node 1 has no ways.
+2. So `sweepStep`, `sweepSplit` and `sweepEnd` keep `done + pending` as it is.
+3. `sweepStart`: `pending` of the one state is the number of assignments of the shown variables where `out` and all bad nodes are
+   false. By `horned` this is between the two bounds of a `Component`, as in `count_ok`, with the least assignment as the way.

@@ -260,10 +260,11 @@ def cert(n, show, cls, lit, forcing, rnd, layers=False):
             for t, c in zip(states, counts):
                 for side in (False, True):
                     nt = [dd.below(a, x, side) for a in t]
-                    if 1 in nt: succ.append(0); continue
+                    if 1 in nt: continue
                     nt = tuple(a for a in nt if a > 1)
-                    if nt not in index: index[nt] = len(nstates); nstates.append(nt); ncounts.append(0)
-                    ncounts[index[nt]] += c; succ.append(index[nt])
+                    if nt not in index: index[nt] = len(nstates); nstates.append(nt); ncounts.append(0); succ.append(0)
+                    else: succ.append(index[nt] + 1)
+                    ncounts[index[nt]] += c
             sw = add(f"sweepStep {sw} " + lists(("int", len(nstates)), ("list(int)", succ)))
             stack[-1] = (level + 1, nstates, ncounts)
         c = add(f"sweepCount {sw}")

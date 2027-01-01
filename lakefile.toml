@@ -193,6 +193,12 @@ name = "Horn"
 srcDir = "theories"
 globs = ["Horn.Proof.+"]
 
+# The mathematics of layers.lib. The proof of the library itself is not written yet, so there is no check-layers.
+[[lean_lib]]
+name = "Layers"
+srcDir = "theories"
+globs = ["Layers.Proof.+"]
+
 [[input_file]]
 name = "ganak.lib"
 path = "theories/Ganak/ganak.lib"
