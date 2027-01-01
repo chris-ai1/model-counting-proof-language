@@ -40,4 +40,34 @@ theorem plain_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (A B : Nat) 
   · rw [exec_put]; ev [warjun.plain, List.replicate]
   · simp [warjun.plain, Expr.eval, plainB]
 
+/-! `unused` -/
+
+def withoutB (c : List Int) (v : Int) : Bool := c.all fun l => !(decide (l = v) || decide (l = -v))
+def unusedB (cs : List (List Int)) (v : Int) : Bool := cs.all fun c => withoutB c v
+
+theorem without_run (c : List Int) (v : Int) : warjun.without.call [ints c, .int v] = some (.bool (withoutB c v)) := by
+  refine (all_loop c (fun l => !(decide (l = v) || decide (l = -v))) (E := fun a w => [ints c, .int v, a, w]) (b := true) (w := .int 0)
+    ?_ ?_ ?_).elim fun w h => call_run (seq_run rfl h) ?_
+  · exact places
+  · ev []
+  · intro k h b
+    have e : (0 : Int) + -1 * v = -v := by omega
+    simp [Expr.eval, op_get, op_push, op_add, op_mul, op_eq, op_or, op_not, get_ints h, e]
+  · simp [warjun.without, Expr.eval, withoutB]
+
+theorem unused_run (cs : List (List Int)) (v : Int) : warjun.unused.call [cls cs, .int v] = some (.bool (unusedB cs v)) := by
+  refine (all_loop cs (fun c => withoutB c v) (E := fun a w => [cls cs, .int v, a, w]) (b := true) (w := .int 0)
+    ?_ ?_ ?_).elim fun w h => call_run (seq_run rfl h) ?_
+  · exact places
+  · ev []
+  · intro k h b
+    ev [get_cls h, show warjun.unused.calls[94]? = some warjun.without.call from rfl, without_run]
+  · simp [warjun.unused, Expr.eval, unusedB]
+
+theorem unused_iff {cs : List (List Int)} {x : Nat} (h : unusedB cs x = true) : ∀ c ∈ cs, ∀ l ∈ c, l.natAbs ≠ x := by
+  intro c hc l hl
+  have := List.all_eq_true.mp (List.all_eq_true.mp h c hc) l hl
+  simp at this
+  omega
+
 end Cert.Warjun

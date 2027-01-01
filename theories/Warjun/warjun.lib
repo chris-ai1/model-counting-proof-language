@@ -63,3 +63,26 @@ fn wunit(D: Implied, i: int, c: Weighted, v: int, side: int, pair: list(Num)) ->
   require numEqual(w[v - 1][side], Num(1, 0, 1))
   w[v - 1] := pair
   return Weighted(WProblem(c.problem.formula, c.problem.show, w), numMul(c.n, pair[side]))
+
+# Is v the variable of no literal of c?
+fn without(c: list(int), v: int) -> bool:
+  all := true
+  for k < len(c):
+    all := all and not (c[k] == v or c[k] == 0 - v)
+  return all
+
+# Is v in no clause?
+fn unused(clauses: list(list(int)), v: int) -> bool:
+  all := true
+  for k < len(clauses):
+    all := all and without(clauses[k], v)
+  return all
+
+# A shown variable v that is in no clause: it has both values in each way to set the others, so the sum of its two weights is a
+# factor. c is the answer for the problem where v is not shown, and 'show' has the shown variables of c, and v.
+fn wfree(c: Weighted, v: int, show: list(int)) -> Weighted:
+  require 0 < v and v <= c.problem.formula.nvars and unused(c.problem.formula.clauses, v)
+  a := setOf(c.problem.formula.nvars, c.problem.show)
+  b := setOf(c.problem.formula.nvars, show)
+  require a & bit(v) == 0 and b == a | bit(v)
+  return Weighted(WProblem(c.problem.formula, show, c.problem.weights), numMul(c.n, numAdd(c.problem.weights[v - 1][0], c.problem.weights[v - 1][1])))

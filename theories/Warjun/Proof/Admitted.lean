@@ -246,6 +246,71 @@ theorem wunit_ok : Keeps C warjun.wunit warjun.wunit.call := by
     · refine Option.some.inj (hr.symm.trans ?_)
       simp [warjun.wunit, Expr.eval, op_get, op_push, get0, get1, wproblemValue, c43, n1, numMul_run]
 
+/-! `wfree` -/
+
+include hN in
+theorem wfree_ok : Keeps C warjun.wfree warjun.wfree.call := by
+  intro args r ha h
+  refine (weighted_iff hN).mpr ?_
+  obtain ⟨a0, a1, a2, rfl, hy, ⟨v, rfl⟩, hz⟩ := promised3 ha
+  obtain ⟨n, cs, vs, wl, x, hc, hv, hw, hd, ex, rfl⟩ := (weighted_iff hN).mp hy
+  obtain ⟨ws, rfl⟩ := (ints_ok _).mp hz
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e3, h3, h4⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  obtain ⟨hq, q3⟩ := and_true hq
+  obtain ⟨q1, q2⟩ := and_true hq
+  ev_at q1 []
+  have q2 : v ≤ n := not_lt_some (x := n) (y := v) q2 rfl rfl
+  rw [eval_call (run := warjun.unused.call) rfl (vs := [cls cs, .int v]) rfl, unused_run] at q3
+  obtain ⟨m, rfl⟩ : ∃ m : Nat, v = (m : Int) + 1 := ⟨(v - 1).toNat, by omega⟩
+  have hun : unusedB cs ((m + 1 : Nat) : Int) = true := by
+    have := Value.bool.inj (Option.some.inj q3)
+    rw [← this]; congr 1
+  have hx := unused_iff hun
+  obtain ⟨y, hy', rfl⟩ := set_some h2
+  obtain ⟨-, rfl⟩ := setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints vs]) rfl).symm.trans hy')
+  obtain ⟨y, hy', rfl⟩ := set_some h3
+  obtain ⟨hws, rfl⟩ := setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints ws]) rfl).symm.trans hy')
+  obtain ⟨hq, rfl⟩ := require_some h4
+  obtain ⟨q4, q5⟩ := and_true hq
+  have b1 : Op1.eval .bit (.int ((m : Int) + 1)) = some (.int ((2 ^ (m + 1) : Nat) : Int)) := by
+    have h := op_bit (m + 1)
+    rw [show ((m + 1 : Nat) : Int) = (m : Int) + 1 from by omega] at h
+    exact h
+  obtain ⟨z, z1, z2⟩ := eq_true q4
+  cases z2
+  rw [eval_op2 (x := .int (setN vs)) (y := .int ((2 ^ (m + 1) : Nat) : Int)) rfl (by rw [eval_op1 (x := .int ((m : Int) + 1)) rfl, b1]),
+    op_meet] at z1
+  have hS : (setN vs).testBit (m + 1) = false := (and_bit _ _).mp (Int.ofNat.inj (Value.int.inj (Option.some.inj z1)))
+  obtain ⟨z, z1, z2⟩ := eq_true q5
+  rw [eval_op2 (x := .int (setN vs)) (y := .int ((2 ^ (m + 1) : Nat) : Int)) rfl (by rw [eval_op1 (x := .int ((m : Int) + 1)) rfl, b1]),
+    op_join] at z2
+  have z1 : some (Value.int (setN ws)) = some z := z1
+  have hb : setN ws = setN vs ||| 2 ^ (m + 1) :=
+    Int.ofNat.inj (Value.int.inj (Option.some.inj (z1.trans z2.symm)))
+  obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := m) (by omega)
+  have g0 : Op2.eval .get (pairValue wl[m]) (.int 0) = some wl[m][0].value := get_pair (l := wl[m]) (k := 0) i0
+  have g1 : Op2.eval .get (pairValue wl[m]) (.int 1) = some wl[m][1].value := get_pair (l := wl[m]) (k := 1) i1
+  have a2 : (m : Int) + 1 + -1 = m := by omega
+  have dm := hw.2 _ (List.getElem_mem hi)
+  have d0 := dm.2 _ (List.getElem_mem i0)
+  have d1 := dm.2 _ (List.getElem_mem i1)
+  have k0 : wfun wl (m + 1) true = wl[m][0].num := by show (fw _ _ _).num = _; rw [e0]
+  have k1 : wfun wl (m + 1) false = wl[m][1].num := by show (fw _ _ _).num = _; rw [e1]
+  have key := total_unused hc (by omega) (by omega) hS hx (wfun wl)
+  rw [k0, k1] at key
+  have dsum := fadd_den d0 d1
+  refine ⟨n, cs, ws, wl, fmul x (fadd wl[m][0] wl[m][1]), hc, hws, hw, fmul_den hd dsum, ?_, ?_⟩
+  · rw [fmul_num (by omega) (by omega), fadd_num (by omega) (by omega), ex, (countF_num hw cs _).2, (countF_num hw cs _).2, hb]
+    exact key.symm
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [warjun.wfree, Expr.eval, op_get, op_push, op_add, op_mul, get0, get1, get2, wproblemValue, a2, get_ws hi, g0, g1,
+      show warjun.wfree.calls[43]? = some weights.numMul.call from rfl, show warjun.wfree.calls[42]? = some weights.numAdd.call from rfl,
+      numMul_run, numAdd_run]
+
 /-! All functions -/
 
 /-- Where function `i` of `arjun.lib` is in `warjun.lib`. -/
@@ -255,9 +320,10 @@ theorem has_weights : Imports weights.lib warjun.lib id := Library.imports_ok (b
 
 theorem has_arjun : Imports arjun.lib warjun.lib atArjun := Library.imports_ok (by decide +kernel)
 
+set_option maxRecDepth 100000 in
 theorem admitted : warjun.lib.Admitted := by
   refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 94 := hi
+  have hi : i < 97 := hi
   by_cases h1 : i < 70
   · exact has_weights.admitted Weights.admitted (i := i) h1
   · by_cases h2 : i < 90
@@ -265,10 +331,14 @@ theorem admitted : warjun.lib.Admitted := by
       rw [show atArjun (i - 28) = i by unfold atArjun; rw [if_neg (by omega)]; omega] at this
       exact this
     · intro f run hf hr hc
-      match i, hi, h2 with
-      | 90, _, _ => cases hf; cases hr; exact wany_ok rfl rfl
-      | 91, _, _ => cases hf; cases hc
-      | 92, _, _ => cases hf; cases hr; exact wreproject_ok rfl rfl
-      | 93, _, _ => cases hf; cases hr; exact wunit_ok rfl rfl
+      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · cases hf; cases hr; exact wany_ok rfl rfl
+      · cases hf; cases hc
+      · cases hf; cases hr; exact wreproject_ok rfl rfl
+      · cases hf; cases hr; exact wunit_ok rfl rfl
+      · cases hf; cases hc
+      · cases hf; cases hc
+      · cases hf; cases hr; exact wfree_ok rfl
 
 end Cert.Warjun
