@@ -496,9 +496,8 @@ fn hornJoin(h: Horn, p: int, q: int, w: int) -> Horn:
 #   w[1]  of the 'and' of r and that: it is node 0
 #   w[2]  of the 'or' of the two: it is node 1
 fn hornRelation(h: Horn, p: int, vs: list(int), r: int, w: list(int)) -> Relation:
-  require h.gates & (bit(h.F.nvars + 1) - 2) == h.gates
   q := h.parts[p]
   m := look(h.facts, w[0], false, q.bad, h.out)
   require look(h.facts, w[1], true, r, m) == 0
   require look(h.facts, w[2], false, r, m) == 1
-  return Relation(h.F, h.show, h.opt, q.vars | setOf(h.F.nvars, vs), q.clauseSet, h.gates, h.nodes, r)
+  return Relation(h.F, h.show, h.opt, q.vars | setOf(h.F.nvars, vs), q.clauseSet, h.gates & (bit(h.F.nvars + 1) - 2), h.nodes, r)

@@ -11,7 +11,7 @@ set_option linter.unusedSimpArgs false
 theorem HornD.Ok.rel {H : HornD} (ok : H.Ok) {P : Nat} (hP : P < H.ps.length) {VP KP : Nat}
     (eV : (pget H.ps P).vars = VP) (eK : (pget H.ps P).clauseSet = KP) {R : Nat}
     (hR : ∀ σ, ev (nds H.ds) σ R = !(ev (nds H.ds) σ (pget H.ps P).bad.toNat || ev (nds H.ds) σ H.out)) (W : Nat) :
-    RelOk H.cs H.n (VP ||| W) KP H.G (nds H.ds) R := by
+    RelOk H.cs H.n (VP ||| W) KP (H.G &&& full H.n) (nds H.ds) R := by
   have agree : ∀ σ, ∃ r ∈ table H.n, (∀ i, ev (nds H.ds) (ofRow r) i = ev (nds H.ds) σ i) ∧ cnf (ofRow r) H.cs = cnf σ H.cs ∧
       ∀ v, 1 ≤ v → v ≤ H.n → ofRow r v = σ v := by
     intro σ
@@ -31,6 +31,7 @@ theorem HornD.Ok.rel {H : HornD} (ok : H.Ok) {P : Nat} (hP : P < H.ps.length) {V
     rw [eV, eK, Int.toNat_natCast, Int.toNat_natCast, settledB_iff ok.scope] at hs
     refine ⟨_, hs.keep fun v hv => ⟨in_or.mpr (.inl hv), rfl⟩, fun v h1 h2 hv => ?_⟩
     have hg := ((gatesOkB_facts ok.gates).2.2 v h2).2
+    rw [Nat.testBit_and, full_bit, show (decide (1 ≤ v) && decide (v ≤ H.n)) = true by simp [h1, h2], Bool.and_true] at hv
     rw [hv] at hg
     have h0 : iget H.lit v = 0 := by
       apply Classical.byContradiction; intro h0; simp [h0] at hg
@@ -53,9 +54,6 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   have eE : [hornV H, .int p, ints vs, .int R, ints w] ++ List.replicate horn.hornRelation.locals (Value.int 0) =
       E (.int 0) (.int 0) := by simp [E, horn.hornRelation, List.replicate]
   rw [eE] at h
-  obtain ⟨e1, h1, h⟩ := seq_some h
-  obtain ⟨hq, rfl⟩ := require_some h1
-  have hG : H.G &&& full H.n = H.G := subset_some hq (by ev [E, hornV]) (full_eval (by ev [E, hornV, cnfValue]))
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
   have hP : 0 ≤ p ∧ p < H.ps.length := by
@@ -108,10 +106,17 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   | none => ev_at hr [E, horn.hornRelation, c16, hset, hornV, cnfValue, partV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
   | some s =>
     obtain ⟨-, rfl⟩ := setOf_some hset
-    refine ⟨H.n, H.cs, H.S, H.O, VP ||| setN vs, KP, H.G, H.ds, RN, ok.scope, ok.so, hG, ok.shaped, by omega,
-      ok.rel hP eVP eKP eR _, ?_⟩
+    refine ⟨H.n, H.cs, H.S, H.O, VP ||| setN vs, KP, H.G &&& full H.n, H.ds, RN, ok.scope, ok.so,
+      by rw [Nat.and_assoc, Nat.and_self], ok.shaped, by omega, ok.rel hP eVP eKP eR _, ?_⟩
     refine Option.some.inj (hr.symm.trans ?_)
-    ev [E, horn.hornRelation, c16, hset, hornV, cnfValue, relV, partV, eVP, eKP, op_join, get15, get5, get6, get7, get8, get9, get10, get11, get12,
+    have eb : Op1.eval .bit (.int ((H.n : Int) + 1)) = some (.int ((2 : Int) ^ (H.n + 1))) := by
+      have := op_bit (H.n + 1)
+      simpa using this
+    have e2 : (2 : Int) ^ (H.n + 1) + -2 = ((full H.n : Nat) : Int) := by
+      have : ((2 ^ (H.n + 1) : Nat) : Int) = (2 : Int) ^ (H.n + 1) := by simp
+      have := Nat.one_lt_two_pow (show H.n + 1 ≠ 0 by omega)
+      unfold full; omega
+    ev [eb, e2, op_meet, E, horn.hornRelation, c16, hset, hornV, cnfValue, relV, partV, eVP, eKP, op_join, get15, get5, get6, get7, get8, get9, get10, get11, get12,
       get13, get14]
 
 end Cert.Horn
