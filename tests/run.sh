@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-sat || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-sat || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -21,11 +21,17 @@ both 22 arjun examples/arjun.cert examples/arjun.input
 both 22 arjun --invariants examples/arjun.cert examples/arjun.input
 both 8 arjun examples/projected.cert examples/projected.input
 both "[[[6, [[1, -3], [4, 3]]], [1, 3, 4]], 1]" simplify --invariants examples/simplify.cert examples/simplify.input
+both 4 tables examples/tables.cert examples/tables.input
+both 4 tables --invariants examples/tables.cert examples/tables.input
+both 3 tables examples/tables-projected.cert examples/tables-projected.input
+both 3 tables --invariants examples/tables-projected.cert examples/tables-projected.input
 # The same inputs as DIMACS files
 both 21 components examples/components.cert examples/parts.cnf
 both 22 arjun examples/arjun.cert examples/arjun.cnf
 both 8 arjun examples/projected.cert examples/projected.cnf
 both "[[[6, [[1, -3], [4, 3]]], [1, 3, 4]], 1]" simplify examples/simplify.cert examples/simplify.cnf
+both 4 tables examples/tables.cert examples/tables.cnf
+both 3 tables examples/tables-projected.cert examples/tables-projected.cnf
 both "[true, [1, 2, 3, 4]]" sat examples/sat.cert examples/sat.input
 both "[true, [1, 2, 3, 4]]" sat --invariants examples/sat.cert examples/sat.input
 both "[false, []]" sat examples/unsat.cert examples/unsat.input
@@ -49,6 +55,12 @@ both 22 arjun "$tmp/a" examples/arjun.cnf
 (cat examples/arjun.cert; echo '# cut off'; seq 99999) | gzip -c | head -c 9000 > "$tmp/b"
 .lake/build/bin/check-arjun "$tmp/b" examples/arjun.cnf 2> /dev/null | grep -q '^REJECTED' && echo "ok    cut off" || { echo "WRONG cut off"; bad=1; }
 rm -r "$tmp"
+# Tables: a wrong place for a variable; a hidden variable that is added up; a shown variable that left too early; a table that is not done.
+t "REJECTED 7 := leaf .. is refused" check-tables tests/tables-place.cert examples/tables.input
+t "REJECTED 14 := sumOut .. is refused" check-tables tests/tables-hidden.cert examples/tables-projected.input
+t "REJECTED 15 := anyOut .. is refused" check-tables tests/tables-order.cert examples/tables-projected.input
+t "REJECTED 16 := close .. is refused" check-tables tests/tables-open.cert examples/tables-projected.input
+t "REJECTED the library 'arjun' is not the one that is proven" check-tables examples/arjun.cert examples/arjun.input
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input
 t "REJECTED 10 := whole .. is refused" check-components tests/helper.cert tests/helper.input

@@ -120,6 +120,23 @@ root = "Simplify.Check"
 needs = ["simplify.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "tables.lib"
+path = "theories/Tables/tables.lib"
+text = true
+
+[[lean_lib]]
+name = "Tables"
+srcDir = "theories"
+globs = ["Tables.Theorem", "Tables.Proof.+"]
+needs = ["tables.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-tables"
+srcDir = "theories"
+root = "Tables.Check"
+needs = ["tables.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "sat.lib"
 path = "theories/Sat/sat.lib"
 text = true
