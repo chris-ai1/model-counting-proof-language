@@ -38,6 +38,9 @@ Run `check` in this directory.
 - `arjun.lib` is for what Arjun does before the search. It imports `components.lib`, whose proofs are used again as they are. So one
   certificate has both. Ganak writes it: `ganak --unicert F.cert F.cnf`, then `check-arjun F.cert F.cnf`. That also has the steps of
   CryptoMiniSat, which runs inside of Arjun.
+- `weights.lib` imports `components.lib`, and has another answer: the weighted count. Each literal of a shown variable has a weight, a rational
+  or complex number, written as three integers `[re, im, den]` for `(re + im i) / den`. Its functions are those of the search with weights
+  (`wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`), and `scale` for a factor on both weights of a variable. See section 14 of [SPEC.md](SPEC.md).
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
@@ -50,6 +53,7 @@ need no proof: the checker only looks if the result has the form of its type. It
 down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
 
     cnf ── components ── arjun ── simplify
+     │         └──────── weights
      └──── sat
     count ── clauses                 small examples, with other literals
 
@@ -97,7 +101,7 @@ It compares the library that it runs with the proven one. With `check` and `lake
 To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
-2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`.
+2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `CountsWeighted`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`.
 3. For `check-foo`, write `Check.lean`, like that of `Arjun`. This also compiles the library; nothing has to be proven for it.
 4. Add a block for it to `lakefile.toml`.
 
@@ -106,10 +110,13 @@ To add a library `foo`, without a change to the checker:
 For `PROVEN`: Lean and its compiler, the reading of the input, and the printing of the answer. And one statement has to be
 read in `Meaning/Claim.lean`. `IsCount`: the input is a CNF, and the answer is its number of models. `IsProjectedCount`, for `components.lib` and
 `arjun.lib`: the input also has a list of variables, and the answer is the number of ways to set these that are part of a model. `IsReduction`, for `simplify.lib`: the
-answer is another problem and k, and the count is 2^k times as large. `IsDecided`, for `sat.lib`: the answer is a model, or that there is none. They use the CNFs of `Meaning/Model.lean`,
+answer is another problem and k, and the count is 2^k times as large. `IsDecided`, for `sat.lib`: the answer is a model, or that there is none.
+`IsWeightedCount`, for `weights.lib`, is in `Meaning/Weighted.lean`: the input also has a pair of weights for each variable, and the answer is the sum,
+over the ways to set the shown variables that are part of a model, of the product of the weights of their literals. They use the CNFs of `Meaning/Model.lean`,
 and say how they are written (`Formula.value` or `Formula.signed`, see `certified` of the library). The libraries, their invariants, their parser and
 `Admitted` are not trusted: they are steps of the proof.
 
 ## Not there yet
 
-Weights. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.
+Ganak does not write certificates for `weights.lib` yet; `tools/weighted_cert.py` makes them for small CNFs, for the tests. A weighted certificate
+starts from the formula of the input: the steps of Arjun (`arjun.lib`) have no weighted version yet. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

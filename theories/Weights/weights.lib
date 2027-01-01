@@ -226,15 +226,16 @@ fn renumber(c: Weighted, n: Num) -> Weighted:
   require 0 < n.den and numEqual(c.n, n)
   return Weighted(c.problem, n)
 
-# Both weights of the shown variable v times f: the weighted count is f times as large.
-fn scale(c: Weighted, v: int, f: Num) -> Weighted:
+# Both weights of the shown variable v times f: the weighted count is f times as large. The certificate gives the new pair of
+# weights, so that it can write them in lowest terms, as an input has them.
+fn scale(c: Weighted, v: int, f: Num, pair: list(Num)) -> Weighted:
   P := c.problem
-  require 0 < f.den and 0 < v and v <= P.formula.nvars
+  require 0 < f.den and 0 < v and v <= P.formula.nvars and okPair(pair)
   shown := false
   for k < len(P.show):
     shown := shown or P.show[k] == v
   require shown
   w := P.weights
-  pair := [numMul(w[v - 1][0], f), numMul(w[v - 1][1], f)]
+  require numEqual(pair[0], numMul(w[v - 1][0], f)) and numEqual(pair[1], numMul(w[v - 1][1], f))
   w[v - 1] := pair
   return Weighted(WProblem(P.formula, P.show, w), numMul(c.n, f))
