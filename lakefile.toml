@@ -254,3 +254,20 @@ name = "check-warjun"
 srcDir = "theories"
 root = "Warjun.Check"
 needs = ["warjun.lib", "weights.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
+name = "scaled.lib"
+path = "theories/Scaled/scaled.lib"
+text = true
+
+[[lean_lib]]
+name = "Scaled"
+srcDir = "theories"
+globs = ["Scaled.Theorem", "Scaled.Proof.+"]
+needs = ["scaled.lib", "warjun.lib", "weights.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-scaled"
+srcDir = "theories"
+root = "Scaled.Check"
+needs = ["scaled.lib", "warjun.lib", "weights.lib", "arjun.lib", "components.lib", "cnf.lib"]

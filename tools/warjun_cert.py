@@ -3,6 +3,9 @@
 
     tools/warjun_cert.py [--any] [--opt] [--plain] F.cnf F.cert        prints: [re, im, den]
 
+If the CNF has a line 'c MUST MULTIPLY BY FACTOR 0', the certificate is for the library `scaled`, and ends in `scaled`: the count is
+the factor times the weighted count.
+
 It does to the problem what Arjun does to a weighted one, then searches, and then takes the steps back, in one certificate:
 
     a unit clause of a shown variable          its weight is a factor (wunit)
@@ -26,7 +29,7 @@ import sys
 from fractions import Fraction
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from weighted_cert import ONE, ZERO, add, brute, data, mul, read, triple  # noqa: E402
+from weighted_cert import ONE, ZERO, add, brute, data, mul, read, read_factor, triple  # noqa: E402
 
 
 def pair(p):
@@ -34,11 +37,11 @@ def pair(p):
 
 
 class Writer:
-    def __init__(self, n, clauses, shown, weights, out, any_=False, opt=False, plain=False):
+    def __init__(self, n, clauses, shown, weights, out, any_=False, opt=False, plain=False, factor=None):
         self.n, self.F0, self.S0, self.w0, self.out = n, [list(c) for c in clauses], list(shown), list(weights), out
-        self.any, self.opt, self.plain = any_, opt, plain
+        self.any, self.opt, self.plain, self.factor = any_, opt, plain, factor
         self.next = 0
-        self.out.write('library warjun\n')
+        self.out.write('library scaled\n' if factor is not None else 'library warjun\n')
 
     # Lines
 
@@ -302,7 +305,11 @@ class Writer:
                 x = mul(x, p[side])
             c = self.call('renumber', c, self.literal('Num', triple(x)))
         if zero:
-            self.call('wzero', c, P0, self.ints(zero))
+            c = self.call('wzero', c, P0, self.ints(zero))
+        if self.factor is not None:
+            S = self.literal('SProblem', [[[n, before], self.S0, [pair(p) for p in self.w0]], triple(self.factor)])
+            self.call('scaled', c, S)
+            x = mul(self.factor, x)
         return x
 
 
@@ -310,9 +317,11 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     flags = set(a for a in sys.argv[1:] if a.startswith('--'))
     n, clauses, shown, weights = read(args[0])
+    factor = read_factor(args[0])
     with open(args[1], 'w') as out:
-        x = Writer(n, clauses, shown, weights, out, '--any' in flags, '--opt' in flags, '--plain' in flags).run()
-    assert x == brute(n, clauses, shown, weights), 'the search and the brute force differ'
+        x = Writer(n, clauses, shown, weights, out, '--any' in flags, '--opt' in flags, '--plain' in flags, factor).run()
+    want = brute(n, clauses, shown, weights)
+    assert x == (want if factor is None else mul(factor, want)), 'the search and the brute force differ'
     t = triple(x)
     print(f'[{t[0]}, {t[1]}, {t[2]}]')
 

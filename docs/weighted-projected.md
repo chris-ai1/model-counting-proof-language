@@ -5,7 +5,9 @@ certifies each, what is proven today, and what is missing. The first part of it 
 
 **The count.** Some variables are shown, the others hidden. Each literal of a shown variable has a weight, a rational or complex
 number. The weighted count is the sum, over the ways to set the shown variables that are part of a model, of the product of the
-weights of the literals that are true. Hidden variables have no weight. `Meaning/Weighted.lean` says this without a library.
+weights of the literals that are true. Hidden variables have no weight. `Meaning/Weighted.lean` says this without a library. A weight
+that the input gives a hidden variable does not count: Ganak drops it, and the trusted reader takes it as 1 and 1. A line
+`c MUST MULTIPLY BY F 0` is a factor: the count is `F` times the weighted count (`IsScaledCount`, `scaled.lib`, section 19 of SPEC.md).
 
 **What was there.** `weights.lib` has the search: `wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`. A `WComponent` has a
 number `x` that is the sum of the weights of a set of ways, and this set is between two bounds: it has all ways that can be part

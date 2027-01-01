@@ -53,12 +53,26 @@ def Formula.weightedProblem (F : Formula) (S : List Nat) (ws : List (Frac × Fra
   .list #[F.signed, .list (S.map fun v : Nat => .int (v + 1)).toArray, .list (ws.map fun p => .list #[p.1.value, p.2.value]).toArray]
 
 /-- `input` is a CNF `F` with a list `S` of its variables and a pair of weights for each variable, and `answer` is the weighted count,
-as three integers. No denominator is 0. -/
+as three integers. No denominator is 0. Only the weights of the variables in `S` count: the reader of DIMACS gives the others 1 and
+1, whatever the file says, as Ganak does. -/
 def IsWeightedCount (input answer : Value) : Prop :=
   ∃ (F : Formula) (S : List Nat) (ws : List (Frac × Frac)) (a : Frac), F.InScope ∧ (∀ v ∈ S, v < F.size) ∧ ws.length = F.size ∧
     (∀ p ∈ ws, p.1.den ≠ 0 ∧ p.2.den ≠ 0) ∧ a.den ≠ 0 ∧ input = F.weightedProblem S ws ∧ answer = a.value ∧
     a.num = F.weighted S (weightOf ws)
 
 def CountsWeighted (lib : Library) : Prop := Certifies lib IsWeightedCount
+
+/-- A weighted problem, and a factor: a line `c MUST MULTIPLY BY`. -/
+def Formula.scaledProblem (F : Formula) (S : List Nat) (ws : List (Frac × Frac)) (f : Frac) : Value :=
+  .list #[F.weightedProblem S ws, f.value]
+
+/-- `input` is a weighted problem as in `IsWeightedCount` and a factor `f` from the input, and `answer` is `f` times the weighted
+count. -/
+def IsScaledCount (input answer : Value) : Prop :=
+  ∃ (F : Formula) (S : List Nat) (ws : List (Frac × Frac)) (f a : Frac), F.InScope ∧ (∀ v ∈ S, v < F.size) ∧ ws.length = F.size ∧
+    (∀ p ∈ ws, p.1.den ≠ 0 ∧ p.2.den ≠ 0) ∧ f.den ≠ 0 ∧ a.den ≠ 0 ∧ input = F.scaledProblem S ws f ∧ answer = a.value ∧
+    a.num = f.num.mul (F.weighted S (weightOf ws))
+
+def CountsScaled (lib : Library) : Prop := Certifies lib IsScaledCount
 
 end Cert
