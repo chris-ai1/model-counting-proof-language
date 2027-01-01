@@ -440,4 +440,85 @@ theorem wsplit_ok : Keeps C weights.wsplit weights.wsplit.call := by
       numMul_run, numAdd_run]
     rfl
 
+include hN in
+theorem scale_ok : Keeps C weights.scale weights.scale.call := by
+  intro args r ha h
+  refine (weighted_iff hN).mpr ?_
+  obtain ⟨a0, a1, a2, rfl, hx, ⟨v, rfl⟩, hy⟩ := promised3 ha
+  obtain ⟨n, cs, vs, wl, x, hc, hv, hw, hd, ex, rfl⟩ := (weighted_iff hN).mp hx
+  obtain ⟨f, rfl⟩ := (num_ok _).mp hy
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e3, h3, h⟩ := seq_some h
+  obtain ⟨e4, h4, h⟩ := seq_some h
+  obtain ⟨e5, h5, h⟩ := seq_some h
+  obtain ⟨e6, h6, h⟩ := seq_some h
+  obtain ⟨e7, h7, h8⟩ := seq_some h
+  cases h1
+  obtain ⟨hq, rfl⟩ := require_some h2
+  obtain ⟨hq, q3⟩ := and_true hq
+  obtain ⟨q1, q2⟩ := and_true hq
+  have hfd := den_some q1 rfl
+  ev_at q2 []
+  have q3 : v ≤ n := not_lt_some (x := n) (y := v) q3 rfl rfl
+  cases h3
+  let CW : Value := .list #[wproblemValue n cs vs wl, x.value]
+  obtain ⟨sh, u, rfl, hsh⟩ := any_some (n := vs.length) (s := 4) (i := 5)
+    (E := fun a w => [CW, .int v, f.value, wproblemValue n cs vs wl, a, w, .int 0, .int 0]) places h4 (by ev [wproblemValue])
+  obtain ⟨hq, rfl⟩ := require_some h5
+  have hmem : v ∈ vs := by
+    rcases hsh (Option.some.inj hq) with e | ⟨j, u, hj, e⟩
+    · cases e
+    · ev_at e [wproblemValue, get_ints hj]
+      rw [← e]; exact List.getElem_mem hj
+  cases h6
+  obtain ⟨m, rfl⟩ : ∃ m : Nat, v = (m : Int) + 1 := ⟨(v - 1).toNat, by omega⟩
+  obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := m) (by omega)
+  have g0 : Op2.eval .get (pairValue wl[m]) (.int 0) = some wl[m][0].value := get_pair (l := wl[m]) (k := 0) i0
+  have g1 : Op2.eval .get (pairValue wl[m]) (.int 1) = some wl[m][1].value := get_pair (l := wl[m]) (k := 1) i1
+  have a2 : (m : Int) + 1 + -1 = m := by omega
+  obtain ⟨pv, hpv, rfl⟩ := set_some h7
+  have hpv : pv = pairValue [fmul wl[m][0] f, fmul wl[m][1] f] := by
+    refine Option.some.inj (hpv.symm.trans ?_)
+    simp [Expr.eval, op_get, op_push, op_add, op_mul, a2, get_ws hi, g0, g1, wproblemValue, get2,
+      show weights.scale.calls[43]? = some weights.numMul.call from rfl, numMul_run]
+    rfl
+  subst hpv
+  let NP : List Frac := [fmul wl[m][0] f, fmul wl[m][1] f]
+  have hput : Value.put (pairValue NP) [.int m] (wsValue wl) = some (wsValue (wl.set m NP)) := put_map pairValue wl hi rfl
+  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, a2, update, hput, NP] at h8
+  have hw' : OkW n (wl.set m NP) := ⟨by rw [List.length_set]; exact hw.1, fun l hl => by
+    rcases List.mem_or_eq_of_mem_set hl with hl | rfl
+    · exact hw.2 l hl
+    · refine ⟨rfl, fun q hq => ?_⟩
+      have := hw.2 _ (List.getElem_mem hi)
+      simp only [NP, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact fmul_den (this.2 _ (List.getElem_mem i0)) hfd
+      · exact fmul_den (this.2 _ (List.getElem_mem i1)) hfd⟩
+  have hs : ∀ b, wfun (wl.set m NP) (m + 1) b = wfun wl (m + 1) b * f.num := by
+    intro b
+    have : fw (wl.set m NP) (m + 1) b = fmul (fw wl (m + 1) b) f := by
+      cases b
+      · rw [e1]; simp [fw, NP, List.getD_eq_getElem?_getD, hi]
+      · rw [e0]; simp [fw, NP, List.getD_eq_getElem?_getD, hi]
+    have := fw_den hw (m + 1) b
+    unfold wfun
+    rw [‹fw (wl.set m NP) (m + 1) b = _›, fmul_num (by omega) (by omega)]
+  have ho : ∀ u b, 1 ≤ u → u ≠ m + 1 → wfun (wl.set m NP) u b = wfun wl u b := by
+    intro u b h1 hne
+    have : (wl.set m NP).getD (u - 1) [] = wl.getD (u - 1) [] := by
+      simp only [List.getD_eq_getElem?_getD]
+      rw [List.getElem?_set_ne (by omega)]
+    unfold wfun fw
+    rw [this]
+  have hbit : (setN vs).testBit (m + 1) = true := setN_bit.mpr ⟨_, hmem, by omega⟩
+  subst h8
+  refine ⟨n, cs, vs, wl.set m NP, fmul x f, hc, hv, hw', fmul_den hd hfd, ?_, ?_⟩
+  · rw [fmul_num (by omega) (by omega), ex, (countF_num hw cs _).2, (countF_num hw' cs _).2, total_scale hbit (by omega) (by omega) hs ho]
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [weights.scale, Expr.eval, op_get, op_push, get0, get1, wproblemValue, CW, NP,
+      show weights.scale.calls[43]? = some weights.numMul.call from rfl, numMul_run]
+
 end Cert.Weights

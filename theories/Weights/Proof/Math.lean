@@ -329,4 +329,40 @@ theorem Ways.free_step {cs n S V Q K A W} {v : Nat} (h : Ways cs n S V Q K A W) 
     simp only [Nat.testBit_and, Nat.testBit_two_pow_self, Bool.and_true, Nat.zero_testBit] at this
     rw [Nat.testBit_and, this]; rfl
 
+/-! Both weights of one variable times `c` -/
+
+theorem wt_scale {w w' : Nat → Bool → Num} {P x : Nat} {c : Num} (hx : P.testBit x = true) (hs : ∀ b, w' x b = w x b * c)
+    (ho : ∀ u b, 1 ≤ u → u ≠ x → w' u b = w u b) (σ : Assignment) :
+    ∀ k, (x ≤ k → 1 ≤ x → wt w' P k σ = wt w P k σ * c) ∧ (k < x → wt w' P k σ = wt w P k σ)
+  | 0 => ⟨fun h h1 => by omega, fun _ => rfl⟩
+  | k + 1 => by
+    obtain ⟨a, b⟩ := wt_scale hx hs ho σ k
+    by_cases e : k + 1 = x
+    · subst e
+      refine ⟨fun _ _ => ?_, fun h => by omega⟩
+      show (if P.testBit (k + 1) = true then _ else _) = (if P.testBit (k + 1) = true then _ else _) * c
+      rw [if_pos hx, if_pos hx, b (Nat.lt_succ_self k), hs, mul_assoc]
+    · have same := ho (k + 1) (σ (k + 1)) (by omega) e
+      constructor
+      · intro h h1
+        show (if P.testBit (k + 1) = true then _ else _) = (if P.testBit (k + 1) = true then _ else _) * c
+        cases P.testBit (k + 1)
+        · exact a (by omega) h1
+        · simp only [ite_true]
+          rw [a (by omega) h1, same]; ac_rfl
+      · intro h
+        show (if P.testBit (k + 1) = true then _ else _) = (if P.testBit (k + 1) = true then _ else _)
+        rw [b (by omega), same]
+
+theorem total_scale {w w' : Nat → Bool → Num} {n P x : Nat} {c : Num} (hx : P.testBit x = true) (h1 : 1 ≤ x) (hn : x ≤ n)
+    (hs : ∀ b, w' x b = w x b * c) (ho : ∀ u b, 1 ≤ u → u ≠ x → w' u b = w u b) (W : Assignment → Bool) :
+    total n P w' W = total n P w W * c := by
+  unfold total
+  rw [mul_comm, ← sumOn_scale]
+  refine sumOn_congr (fun σ => ?_) _
+  rw [(wt_scale hx hs ho σ n).1 hn h1]
+  cases W σ
+  · simp only [Bool.false_eq_true, ite_false]; exact (mul_zero c).symm
+  · simp only [ite_true]; exact mul_comm _ _
+
 end Cert.Weights
