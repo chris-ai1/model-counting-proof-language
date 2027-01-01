@@ -7,6 +7,7 @@
     .lake/build/bin/check examples/five.cert examples/five.input
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
+It can be compressed with `gzip` or `zstd`; that costs almost no time, and makes it 4 to 6 times smaller.
 The input is a file with data, or a CNF in DIMACS (`examples/projected.cnf`).
 Its first line, such as `library count`, names the library, and `check` finds that in `theories/Count/count.lib`. So a certificate can be anywhere.
 Run `check` in this directory.
@@ -47,7 +48,8 @@ Run `check` in this directory.
 A certificate can call any function. If the function returns a type with an invariant, such as `Counted`, the Lean proof shows: if the
 invariants hold for the arguments, they hold for the result. All others are helpers, or say what something means, such as `count`, and
 need no proof: the checker only looks if the result has the form of its type. It never looks at an invariant. A certificate can write data
-down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
+down inside a call (`permute 6 [2,0,1]`) if its parameter type has no invariant. The optional `input` in the library header makes the
+input file available at address 0.
 
     cnf ── components ── arjun ── simplify
      └──── sat

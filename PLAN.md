@@ -56,8 +56,8 @@ Random 3-CNFs, times in seconds on one core:
 
 | Variables, clauses | `ganak`, only the count | `ganak --unicert` | our `check-arjun` | upstream's `certify` | certificate |
 |---|---|---|---|---|---|
-| 70, 210 | 1.2 | 1.2 | 0.6 | 0.8 | 12 MB |
-| 110, 374 | 3.5 | 17.9 | 30.0 | 53.0 | 604 MB |
+| 70, 210 | 1.2 | 1.2 | 0.6 | 0.8 | 8 MB |
+| 110, 374 | 3.5 | 17.9 | 23.6 | 53.0 | 377 MB, 88 MB with `gzip` |
 
 ## What is missing
 
@@ -91,12 +91,18 @@ another count.
 | 3 | Runs that only count: log cache hits, restarts and lemmas in Ganak | all solved runs without direct counters are `PROVEN` |
 | 4 | Weights, SBVA | default flags for all four kinds of counting |
 | 5 | Direct counters | all solved runs |
-| 6 | Libraries compiled to Lean code: done, 3 to 10 times faster. A binary format: reading is now a third of the time | check at most 3 times the solve time |
+| 6 | Libraries compiled to Lean code: done, 3 to 10 times faster. A binary format: not worth it, see below | check at most 3 times the solve time |
+
+### Text or binary
+
+Measured on the certificate with 110 variables, only reading, all giving the same commands: the old text 9.9 s, the text of today 4.1 s, the same without brackets 3.4 s,
+the same in binary 3.0 s. So binary would save about 1 s of 24 s. Numbers in place of the names of functions save nothing that can be measured.
+Compressed, text and binary have about the same size (65 and 60 MB with `gzip -6`).
 
 ## Risks
 
-1. Large runs. Measured on random 3-CNFs: checking takes at most 1.7 times as long as `ganak --unicert`, and is faster than upstream's own checker
-   (table above). On the large one, only counting is another 5 times faster than `--unicert`, as it may use everything: 9 times as fast as checking.
+1. Large runs. Measured on random 3-CNFs: checking takes at most 1.3 times as long as `ganak --unicert`, and is faster than upstream's own checker
+   (table above). On the large one, only counting is another 5 times faster than `--unicert`, as it may use everything: 7 times as fast as checking.
 2. Logs of runs that only count can be 1 to 10 GB per hour (guess).
 ## To decide
 

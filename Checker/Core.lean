@@ -8,9 +8,14 @@ namespace Cert
 
 abbrev Entry := Ty × Value
 
+inductive Arg where
+  | entry (addr : Nat)
+  /-- Written down in the call. The parameter says of which type. -/
+  | data (v : Value)
+
 inductive Cmd where
   | literal (t : Ty) (v : Value)
-  | call (fn : Nat) (args : List Nat)
+  | call (fn : Nat) (args : List Arg)
   | delete (addr : Nat)
 
 /-- `none`: deleted -/
@@ -18,11 +23,14 @@ abbrev Table := Array (Option Entry)
 
 def fetch (t : Table) (i : Nat) : Option Entry := (t[i]?).join
 
-def fetchArgs (t : Table) : List Ty → List Nat → Option (List Value)
+def fetchArgs (t : Table) : List Ty → List Arg → Option (List Value)
   | [], [] => some []
-  | k :: ks, i :: is => match fetch t i, fetchArgs t ks is with
+  | k :: ks, .entry i :: is => match fetch t i, fetchArgs t ks is with
     | some (k', v), some vs => if k = k' then some (v :: vs) else none
     | _, _ => none
+  | k :: ks, .data v :: is => match fetchArgs t ks is with
+    | some vs => if k.check v then some (v :: vs) else none
+    | none => none
   | _, _ => none
 
 /-- `C` is `lib.calls`, computed once. -/
@@ -82,7 +90,7 @@ theorem fetchArgs_ok {C : Calls} {t : Table} (ht : t.Ok C) :
   | [], [], _, h => by cases h; trivial
   | [], _ :: _, _, h => by cases h
   | _ :: _, [], _, h => by cases h
-  | k :: ks, i :: is, vs, h => by
+  | k :: ks, .entry i :: is, vs, h => by
     unfold fetchArgs at h
     split at h <;> try contradiction
     rename_i k' v vs' h1 h2
@@ -91,6 +99,14 @@ theorem fetchArgs_ok {C : Calls} {t : Table} (ht : t.Ok C) :
     cases h
     subst e
     exact ⟨ht _ _ _ h1, fetchArgs_ok ht h2⟩
+  | k :: ks, .data v :: is, vs, h => by
+    unfold fetchArgs at h
+    split at h <;> try contradiction
+    rename_i vs' h2
+    split at h <;> try contradiction
+    rename_i hc
+    cases h
+    exact ⟨Ty.check_ok hc, fetchArgs_ok ht h2⟩
 
 theorem push_ok {C : Calls} {t : Table} (ht : t.Ok C) {k : Ty} {v} (h : k.Ok C v) :
     Table.Ok C (t.push (some (k, v))) := by
