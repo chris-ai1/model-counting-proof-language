@@ -1,0 +1,11 @@
+library count
+# examples/five.cert without addresses: -1 is the last entry, -2 the one before it, .. , and it is deleted after that line.
+empty
+forced 0 true
+free -2
+merge -2 -1
+free -1
+free -1
+permute 5 [2, 3, 0, 1]
+merge -2 -1
+permute -1 [0, 2, 3, 4, 1]

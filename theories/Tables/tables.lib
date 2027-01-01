@@ -1,0 +1,197 @@
+# Counts with tables, as dynamic programming over a tree decomposition does: no search, but one table for each bag of variables.
+#
+# A table has a list of variables, its scope, and one number for each way to set them. Entry j is for the way in which variable
+# scope[k] is true exactly if bit k of j is set. Its number counts the ways to set the variables that the table has taken in so far.
+#
+#     t := leaf D show opt i scope at     the table of clause i
+#     t := join t u scope at au           two tables together: the numbers multiply
+#     t := sumOut t k                     a variable leaves the scope: the two numbers add up
+#     t := anyOut t k                     the same for a hidden variable: one way is enough
+#     p := close t                        no variable is left in the scope: a component, as the search makes them
+#
+# Then whole turns the component with all variables and all clauses into the count of the problem, as in components.
+#
+# What a table says is what a Component says, once for each entry: its number is at least the number of ways that can still be part of
+# a model of F, and at most the number of ways that make its clauses true. For both, the variables of the scope have the values of that
+# entry. So all entries share one set of variables and one set of clauses, and a table is not much more than its numbers.
+#
+# The scope is in ascending order. Where a function needs to know at which place of one list a variable of another is, the certificate
+# says so (at), and the function only checks it.
+import arjun
+
+# 1 if bit k of j is set, and -1 otherwise.
+fn sign(j: int, k: int) -> int:
+  if has(j, k):
+    s := 1
+  else:
+    s := 0 - 1
+  return s
+
+# The literals that are true in entry j: scope[k], or its negation.
+fn pattern(scope: list(int), j: int) -> list(int):
+  lits := []
+  for k < len(scope):
+    lits := push(lits, sign(j, k) * scope[k])
+  return lits
+
+# All literals negated.
+fn negated(c: list(int)) -> list(int):
+  d := []
+  for k < len(c):
+    d := push(d, 0 - c[k])
+  return d
+
+# Are all these literals true, with their variables in vars?
+fn allFixed(lits: list(int), vars: int, a: list(bool)) -> bool:
+  all := true
+  for k < len(lits):
+    all := all and fixes(lits[k], vars, a)
+  return all
+
+# As settledWay of components, where these literals are true as well.
+fn fixedWay(F: Formula, vars: int, part: int, clauses: int, lits: list(int), rows: list(list(bool)), b: list(bool)) -> bool:
+  some := false
+  for j < len(rows):
+    some := some or (settled(F, vars, clauses, rows[j]) and allFixed(lits, vars, rows[j]) and restrict(rows[j], part) == b)
+  return some
+
+# As settledCount of components, where these literals are true as well. The upper bound for the number of an entry.
+fn fixedCount(F: Formula, vars: int, part: int, clauses: int, lits: list(int)) -> int:
+  rows := assignments(F.nvars)
+  n := 0
+  for j < len(rows):
+    if fixedWay(F, vars, part, clauses, lits, rows, rows[j]):
+      n := n + 1
+  return n
+
+# Are the two bounds right for the number n of entry j?
+fn entryHolds(F: Formula, show: int, opt: int, vars: int, scope: list(int), clauseSet: int, j: int, n: int) -> bool:
+  lits := pattern(scope, j)
+  return extendableCount(F, vars & show, negated(lits)) <= n and n <= fixedCount(F, vars, vars & opt, clauseSet, lits)
+
+fn entriesHold(F: Formula, show: int, opt: int, vars: int, scope: list(int), clauseSet: int, ns: list(int)) -> bool:
+  all := true
+  for j < len(ns):
+    all := all and entryHolds(F, show, opt, vars, scope, clauseSet, j, ns[j])
+  return all
+
+# The element before place k, or 0 at the start.
+fn before(vs: list(int), k: int) -> int:
+  if k == 0:
+    v := 0
+  else:
+    v := vs[k - 1]
+  return v
+
+# Are these variables of 1 .. n, in ascending order? Then each is there once.
+fn ascending(n: int, vs: list(int)) -> bool:
+  all := true
+  for k < len(vs):
+    all := all and (before(vs, k) < vs[k] and vs[k] <= n)
+  return all
+
+# A table.
+#   show, opt   as in a Component
+#   vars        the variables that it has taken in, those of the scope among them
+#   scope       the variables that an entry gives values to, in ascending order
+#   clauseSet   the clauses of F that are true in each of the counted ways
+#   ns          the number of each entry
+record Table(F: Formula, show: int, opt: int, vars: int, scope: list(int), clauseSet: int, ns: list(int))
+  invariant wellFormed(F) and 0 <= show and 0 <= opt and show & opt == show and 0 <= vars and 0 <= clauseSet and ascending(F.nvars, scope) and len(ns) == bit(len(scope)) and entriesHold(F, show, opt, vars, scope, clauseSet, ns)
+
+# 1 for true, 0 for false.
+fn truth(b: bool) -> int:
+  if b:
+    n := 1
+  else:
+    n := 0
+  return n
+
+# Is the variable of lits[t] at place at[t] of the scope, for all t?
+fn placed(scope: list(int), lits: list(int), at: list(int)) -> bool:
+  all := len(at) == len(lits)
+  for t < len(lits):
+    all := all and scope[at[t]] == variable(lits[t])
+  return all
+
+# Is the clause true in entry j? The variable of c[t] is at place at[t] of the scope.
+fn clauseTrue(c: list(int), at: list(int), j: int) -> bool:
+  some := false
+  for t < len(c):
+    some := some or has(j, at[t]) == (0 < c[t])
+  return some
+
+# The table of clause i of F: 1 where the clause is true, and 0 where it is not. The scope has the variables of the clause, and may
+# have more; these can have any value.
+fn leaf(D: Implied, show: int, opt: int, i: int, scope: list(int), at: list(int)) -> Table:
+  F := D.F
+  c := F.clauses[i]
+  require 0 <= show and 0 <= opt and show & opt == show
+  require ascending(F.nvars, scope) and placed(scope, c, at)
+  ns := []
+  for j < bit(len(scope)):
+    ns := push(ns, truth(clauseTrue(c, at, j)))
+  return Table(F, show, opt, setOf(F.nvars, scope), scope, bit(i), ns)
+
+# The entry of a smaller table that entry j belongs to: its bit p is bit at[p] of j.
+fn narrow(j: int, at: list(int)) -> int:
+  i := 0
+  for p < len(at):
+    i := i + truth(has(j, at[p])) * bit(p)
+  return i
+
+# Two tables together. The new scope has the variables of both, and what else the two have in common must be nothing: a variable
+# that both have taken in is in both scopes. ax and ay say where the variables of the two scopes are in the new one.
+fn join(x: Table, y: Table, scope: list(int), ax: list(int), ay: list(int)) -> Table:
+  n := x.F.nvars
+  require x.F == y.F and x.show == y.show and x.opt == y.opt
+  sx := setOf(n, x.scope)
+  sy := setOf(n, y.scope)
+  require x.vars & y.vars & (sx & sy) == x.vars & y.vars
+  require ascending(n, scope) and setOf(n, scope) == sx | sy
+  require placed(scope, x.scope, ax) and placed(scope, y.scope, ay)
+  ns := []
+  for j < bit(len(scope)):
+    ns := push(ns, x.ns[narrow(j, ax)] * y.ns[narrow(j, ay)])
+  return Table(x.F, x.show, x.opt, x.vars | y.vars, scope, x.clauseSet | y.clauseSet, ns)
+
+# j with one more bit b, put in at place k.
+fn widen(j: int, k: int, b: int) -> int:
+  low := j & (bit(k) - 1)
+  return low + b * bit(k) + 2 * (j - low)
+
+# The list without the element at place k.
+fn without(vs: list(int), k: int) -> list(int):
+  a := []
+  for p < k:
+    a := push(a, vs[p])
+  b := []
+  for p < len(vs) - k - 1:
+    b := push(b, vs[k + 1 + p])
+  return a ++ b
+
+# The variable at place k of the scope leaves it. It is one that the search may decide, so the ways where it is true and those where
+# it is false are different ones: their numbers add up.
+fn sumOut(x: Table, k: int) -> Table:
+  require 0 <= k and k < len(x.scope) and has(x.opt, x.scope[k])
+  scope := without(x.scope, k)
+  ns := []
+  for j < bit(len(scope)):
+    ns := push(ns, x.ns[widen(j, k, 0)] + x.ns[widen(j, k, 1)])
+  return Table(x.F, x.show, x.opt, x.vars, scope, x.clauseSet, ns)
+
+# The same for a variable that is not shown, as long as all shown variables of the table are still in its scope. Then an entry
+# stands for one way to set the shown variables, and what counts is whether it can be part of a model at all: 1 or 0.
+fn anyOut(x: Table, k: int) -> Table:
+  require 0 <= k and k < len(x.scope) and not has(x.show, x.scope[k])
+  require x.vars & x.show & setOf(x.F.nvars, x.scope) == x.vars & x.show
+  scope := without(x.scope, k)
+  ns := []
+  for j < bit(len(scope)):
+    ns := push(ns, truth(0 < x.ns[widen(j, k, 0)] + x.ns[widen(j, k, 1)]))
+  return Table(x.F, x.show, x.opt, x.vars, scope, x.clauseSet, ns)
+
+# A table without a scope has one number, and is a component that assumes nothing.
+fn close(x: Table) -> Component:
+  require len(x.scope) == 0
+  return Component(x.F, x.show, x.opt, x.vars, [], x.clauseSet, x.ns[0])

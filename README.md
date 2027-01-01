@@ -6,7 +6,23 @@
 
     .lake/build/bin/check examples/five.cert examples/five.input
 
+Random tests, after `tests/run.sh`; each file says at its top what it takes:
+
+    mkdir -p /tmp/r && python3 tests/random/gen_tables.py 1 300 /tmp/r ok .lake/build/bin/check-tables
+    python3 tests/random/mut.py 1 300 /tmp/r gen_tables .lake/build/bin/check-tables
+    python3 tests/random/gen_dd.py 1 300 /tmp/r .lake/build/bin/check-diagrams
+    python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-diagrams
+    python3 tests/random/gen_cover.py 1 300 /tmp/r .lake/build/bin/check-cover
+    python3 tests/random/mut.py 1 300 /tmp/r gen_cover .lake/build/bin/check-cover
+    python3 tests/random/gen_cubes.py 1 300 /tmp/r .lake/build/bin/check-cubes
+    MAXN=5 python3 tests/random/gen_cubes.py 1 300 /tmp/r
+    python3 tests/random/mut.py 1 300 /tmp/r gen_cubes .lake/build/bin/check-cubes
+    python3 tests/random/gen_cover.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
+    python3 tests/random/gen_cubes.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
+    LIB=ganak python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-ganak
+
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
+It can be compressed with `gzip` or `zstd`; that costs almost no time, and makes it 4 to 6 times smaller.
 The input is a file with data, or a CNF in DIMACS (`examples/projected.cnf`).
 Its first line, such as `library count`, names the library, and `check` finds that in `theories/Count/count.lib`. So a certificate can be anywhere.
 Run `check` in this directory.
@@ -19,6 +35,7 @@ Run `check` in this directory.
 | `theories/Foo/` | `foo.lib`, its proof (`Theorem.lean`, `Proof/`), the program `check-foo` (`Check.lean`) | all of these, and the theories that it imports |
 | `examples/` | certificates and their inputs | |
 | `tests/` | `run.sh`, a wrong library, certificates that are refused | |
+| `tests/random/` | random formulas with certificates that must give the count of brute force, and certificates with one change | |
 | `tools/` | makes certificates from what SAT solvers write | |
 
 | Part | Where | Who relies on it |
@@ -40,9 +57,20 @@ Run `check` in this directory.
   CryptoMiniSat, which runs inside of Arjun.
 - `weights.lib` imports `components.lib`, and has another answer: the weighted count. Each literal of a shown variable has a weight, a rational
   or complex number, written as three integers `[re, im, den]` for `(re + im i) / den`. Its functions are those of the search with weights
-  (`wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`), and `scale` for a factor on both weights of a variable. See section 14 of [SPEC.md](SPEC.md).
+  (`wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`), and `scale` for a factor on both weights of a variable. See section 17 of [SPEC.md](SPEC.md).
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
+- `tables.lib` imports `arjun.lib`, and adds counting by tables: `leaf`, `join`, `sumOut`, `anyOut` and `close`, for formulas of small width. The
+  certificate says where each variable is in a table, so the checker never searches. `check-tables F.cert F.cnf`.
+- `diagrams.lib` imports `components.lib`, and counts with decision diagrams: `ddClause`, `ddAnd`, `ddCofactor`, `ddExists` and `ddCount`. The
+  certificate has the new diagram and one step for each pair of nodes that the prover computed. `check-diagrams F.cert F.cnf`.
+- `cover.lib` imports `arjun.lib`, for projected counts without a search over the shown variables: `hideBlocked` takes out clauses that are blocked on a
+  hidden variable, and `covered` is for a problem where all ways to set the shown variables, or all outside of one cube, are part of a model.
+  `check-cover F.cert F.cnf`.
+- `cubes.lib` imports `cover.lib`, and adds `cubes`: witnesses that are each for a cube of the shown variables, in families that
+  share a part. The count is then at most that of the clauses that rule out what is in no cube. `check-cubes F.cert F.cnf`.
+- `ganak.lib` imports `tables.lib`, `diagrams.lib`, `cover.lib` and `cubes.lib`, and adds nothing: one certificate can use all of them. Its proof is
+  made of their proofs: `ProofKit/Import.lean` carries them over to the new numbers of the functions. `check-ganak F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.
@@ -50,10 +78,14 @@ Run `check` in this directory.
 A certificate can call any function. If the function returns a type with an invariant, such as `Counted`, the Lean proof shows: if the
 invariants hold for the arguments, they hold for the result. All others are helpers, or say what something means, such as `count`, and
 need no proof: the checker only looks if the result has the form of its type. It never looks at an invariant. A certificate can write data
-down (`literal list(int) [2,0,1]`), but not of a type with an invariant.
+down inside a call (`permute 6 [2,0,1]`) if its parameter type has no invariant. The optional `input` in the library header makes the
+input file available at address 0.
 
     cnf ── components ── arjun ── simplify
-     │         └──────── weights
+     │       │            ├───── tables ──────┐
+     │       │            └── cover ── cubes ─┼── ganak
+     │       ├── diagrams ────────────────────┘
+     │       └── weights
      └──── sat
     count ── clauses                 small examples, with other literals
 

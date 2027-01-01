@@ -111,19 +111,26 @@ Only the parser knows these:
 
 ## 4. Certificate files
 
-    library NAME
-    ADDRESS := literal TYPE VALUE
-    ADDRESS := FUNCTION ADDRESS ...
-    delete ADDRESS ...
+    library NAME [input]
+    [ADDRESS :=] FUNCTION ARGUMENT ...
+    delete ENTRY ...
 
-- Addresses are 0, 1, 2, ... in this order, and are never used again.
-- `literal`: the value must have the form of the type. A record with an invariant is refused.
+- Addresses are 0, 1, 2, ... in this order, and are never used again. Writing them in front is optional, for people; a wrong one is an error.
+- With `input` in the header, address 0 holds the checker's input file, checked against the type of the first field of the library's
+  answer record. The first call then makes address 1.
+- An entry is an address, or `-n` for the `n`-th last entry before this line. That one is deleted after the line.
+- An argument is an entry or an inline value. Write `=42` or `=-42` for an integer, `true` or `false` for a boolean, and
+  `[2, 3, 0, 1]` for a list. An inline value takes no address and is checked against the parameter's type. A value cannot supply
+  a record with an invariant.
 - Call: the type of each argument must be exactly that of the parameter. If the type of the result has no invariant inside, the result must
-  have the form of that type, as for `literal`.
+  have the form of that type.
 - `delete`: the entry must still exist.
+- The file can be compressed with `gzip` or `zstd`. The checker runs these programs for that; they need no trust, as nothing in a certificate does.
 - Each command is one line. A checker reads one line at a time, so long data is best cut into several entries.
 - At the end of the file, the last entry must be there, and have the type of the answer. Its first field must equal the input. Its
   second field is the answer.
+
+For older certificates, the checker accepts standalone data as `[ADDRESS :=] TYPE VALUE` or `[ADDRESS :=] literal TYPE VALUE`.
 
 The input is a file with one value. Or it is a CNF in DIMACS, which is read as the value `[[variables, clauses], shown]`:
 
@@ -163,7 +170,7 @@ when the functions get other numbers.
 | Claim | Libraries | The answer |
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
-| `CountsProjected` | `components`, `arjun` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
 | `CountsWeighted` | `weights` | is `[re, im, den]`, and `(re + im i) / den` is the weighted count: the sum, over the ways to set the shown variables that are part of a model, of the product of the weights of the literals that are true. The input is the CNF with the shown variables and a pair of weights for each variable. See `Meaning/Weighted.lean` |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
@@ -215,16 +222,15 @@ The claim is what a reader has to trust, not the definitions in the library.
 
     library count
     0 := empty
-    1 := literal bool true
-    2 := forced 0 1        # x0 is true: 1 model
-    3 := free 0            # x0 is free: 2 models
-    4 := merge 2 3         # split on x1: 3 models
+    1 := forced 0 true     # x0 is true: 1 model
+    2 := free 0            # x0 is free: 2 models
+    3 := merge 1 2         # split on x1: 3 models
 
 The input is `[2, [[[1, true], [0, true]]]]`.
 
 ## 10. The libraries `cnf` and `components`
 
-`cnf` is the base of `components`, `arjun`, `simplify` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
+`cnf` is the base of `components`, `arjun`, `simplify`, `tables` and `sat`. It defines `Formula(nvars, clauses)`, `wellFormed`, `holds`, `count` and
 `entails(F, clauses)`, and has no `answer`. So no certificate can name it.
 
 `count` builds formulas, so each step costs as much as the whole formula. `components` keeps the formula `F` fixed, and makes statements
@@ -291,7 +297,144 @@ So one certificate has Arjun's part, the search on what is left, and `back` as i
 
 `ganak --unicert F.cert F.cnf` writes certificates for `arjun`, and `arjun --unicert F.cert F.cnf` those for `simplify`.
 
-## 12. The library `sat`
+## 12. The library `tables`
+
+It counts by tables instead of a search, for formulas of small width: dynamic programming over a tree decomposition, or any other order
+in which variables are taken in and leave again. It imports `arjun`, so one certificate can have Arjun's part, tables and the search. It is proven.
+
+    import arjun
+    record Table(F, show, opt, vars, scope, clauseSet, ns)
+      invariant .. and ascending(F.nvars, scope) and len(ns) == bit(len(scope)) and
+                entriesHold(F, show, opt, vars, scope, clauseSet, ns)
+
+`scope` lists the variables that the table still knows, in ascending order. It has one number for each way to set them: in entry `j`,
+`scope[k]` is true if bit `k` of `j` is set. `vars` are the variables that were taken in, and `clauseSet` the clauses. The invariant says
+for each entry what `Component` says for its one number, with the entry as what is assumed: the number is at least the number of ways to
+set the shown variables of `vars` that can be part of a model with this entry, and at most the number of ways to set the variables of
+`vars & opt` so that all clauses of `clauseSet` are true.
+
+| Function | Result |
+|---|---|
+| `leaf(D, show, opt, i, scope, at)` | the table of clause `i`: 1 where it is true, 0 where not. `scope` has its variables, and may have more |
+| `join(x, y, scope, ax, ay)` | both together. Each entry is the product of one entry of `x` and one of `y` |
+| `sumOut(x, k)` | `scope[k]` leaves. It is a variable of `opt`: the entries where it is true and false add up |
+| `anyOut(x, k)` | the same for a variable that is not shown: the entry is 1 if the sum is not 0. All shown variables of the table must still be in the scope |
+| `close(x)` | a table without scope is a `Component` that assumes nothing, for `whole`, `product` and all other functions |
+
+The certificate says where things are, and the checker only looks there: `at[t]` is the place in `scope` of the variable of literal `t`
+of the clause, and `ax[p]` the place in the new scope of `x.scope[p]`. So each entry of a new table takes a fixed number of steps for
+each variable of the scope, and a table of `w` variables `2^w` of these. What two tables that are joined have both taken in must be in
+both scopes. A variable that is in no clause is counted if it is in the scope of a leaf. See `docs/ganak-emission-tables.md`.
+
+Open: a table is for clauses of the formula as it is, and `close` gives a component without assumptions. So tables count the formula, or
+parts of it that share no variable, but not a component below decisions of the search.
+
+## 13. The library `diagrams`
+
+It counts with decision diagrams: one for each clause, `and` of two, `exists` for a hidden variable, and the number of ways for which the
+result is true. It imports `components`. It is proven: `check-diagrams` says `PROVEN`. The proof is in `theories/Diagrams/Proof/`:
+`Math.lean` has the rules for the steps of `ddAnd`, `ddExists` and `ddCofactor`, for diagrams as mathematics; `Rel.lean` what a `Relation`
+means, and why the counts of `ddCount` are the number of ways; `Meaning.lean` and `Ok.lean` that the invariants say this; and `Admitted.lean`
+that the loops of the library check exactly these rules, for each function that returns a `Relation`, a `Cofactor` or a `Component`.
+
+    import components
+    record Node(var, lo, hi)
+    record Relation(F, show, opt, vars, clauseSet, hidden, nodes, root)
+      invariant .. and shaped(F.nvars, nodes) and relates(F, vars, clauseSet, hidden, nodes, root)
+    record Cofactor(n, from, at, v, hi, nodes, root)
+      invariant .. and cofactors(n, from, at, v, hi, nodes, root)
+
+A diagram is a list of nodes. Node 0 is false and node 1 is true. Each other node tests a variable and names two nodes before it. So the
+value of a node follows from those before it, and no function walks a diagram from the top. `Relation` says, for each assignment: if it
+is a model of `F`, node `root` is true; and if the node is true, the variables in `hidden` can be set in another way so that the clauses
+of `clauseSet` are true.
+
+| Function | Result |
+|---|---|
+| `ddClause(D, show, opt, i, order, inv)` | clause `i` as a chain, with its literals in this order |
+| `ddTrue(D, show, opt, vs)` | the diagram that is always true; it takes in variables that are in no clause |
+| `ddAnd(x, y, nodes, steps)` | both. A variable that is hidden in one may not be a variable of the other |
+| `ddCofactor(x, v, hi, nodes, steps)` | `Cofactor`: `x` with `v` set to `hi` |
+| `ddExists(x, lo, hi, nodes, steps)` | `v` is hidden now: the `or` of the two cofactors of `x` |
+| `ddCount(x, rank, counts)` | a `Component` that assumes nothing, as for `whole` and `product`. No hidden variable of `x` is shown |
+
+The prover writes the new diagram down, and a list of steps. A step of `ddAnd` is `[a, b, v, r, lo, hi]`: node `r` of the new diagram
+stands for node `a` of `x` and node `b` of `y`. With `v == 0`, one of them decides it, and `r` is 0 or 1. Else `lo` and `hi` are
+earlier steps, for what `a`, `b` and `r` become once `v` is false or true: the node below, if the node tests `v`, and else the node
+itself. The last step is for the two roots. A prover has one step for each pair of nodes that it computed, so a certificate is as long
+as the prover's work, and the new diagram can be reduced. A step of `ddCofactor` is `[a, r, lo, hi]`.
+
+Only `ddCount` needs an order of the variables: `rank` has a number for each, which grows along each edge. Then the two nodes below a
+node do not depend on its variable, and `2 * counts[i] == counts[lo] + counts[hi]`, where `counts[1]` is 2 to the number of shown
+variables of `x`. See `docs/ganak-emission-diagrams.md`.
+
+## 14. The library `cover`
+
+It is for projected counts without a search over the shown variables. It imports `arjun`. It is proven: `check-cover` says `PROVEN`. The proof is in `theories/Cover/Proof/`: `Math.lean` has what a blocked
+clause and a witness cover are as mathematics, and why the count is `2^shown`, or that minus the cube; `Ok.lean` the data of the
+library; and `Admitted.lean` that the loops of `hideBlocked` and `covered` check exactly this.
+
+| Function | Result |
+|---|---|
+| `hideBlocked(X, P, drops)` | `Reduced(P, Q, 0)`: `Q` is `P` without clauses that are blocked on a hidden variable, one after the other |
+| `covered(D, show, opt, some, reject, at, witnesses, U, why, e)` | the `Component` of the whole formula, with the number `2^shown`, or that minus the cube `reject` |
+
+A drop is `[clause, place, others]`: the literal at `place` is the pivot. `others` has `[clause, place]` for each clause that is still there
+and has the negated pivot: its literal at `place` is another one that is negated in the dropped clause. `X` is the `Index` of the formula,
+which says which clauses have the negated pivot.
+
+For `covered`, `witnesses` are ways to set hidden variables. The claim is that for each way to set the shown variables, outside of the
+cube, one witness gives a model. The prover shows it with a second formula, the question, over the variables of `F` and one more for each
+witness `j` and clause `c`: "`j` leaves `c` false". `why` says for each clause of the question why it may be there:
+
+| Kind | Clause of the question | Condition |
+|---|---|---|
+| 0 | the negation of `reject` | `some` |
+| 1 | the variables of witness `j`, for all clauses | |
+| 2 | not the variable of `j` and `c` | a literal of `c` is true in witness `j` |
+| 3 | not the variable of `j` and `c`, or not `l` | `l` is a literal of `c`, of a shown variable |
+
+`U` is the question with what was learnt from it, as for any formula, and its clause `e` is empty: the question has no answer. Clause `at`
+of `D` is the negation of `reject`, so no model is in the cube. See `docs/ganak-emission-cover.md`.
+
+### The library `cubes`
+
+It imports `cover`, and adds one function. It is proven: `check-cubes` says `PROVEN`, and the proof is in `theories/Cubes/Proof/`,
+with the same three files.
+
+| Function | Gives |
+|---|---|
+| `cubes(Q, P, families, U, e)` | `AtMost(Q, P)`: the count of `Q` is at most that of `P` |
+
+`Q` and `P` have the same number of variables and the same shown variables. A `Witness(cube, lits)` is for the ways to set the shown
+variables that make the literals of `cube` true: with the hidden literals `lits`, and those of the `base` of its `Family(base,
+places, witnesses)`, each clause of `P` has a true literal. `places` names, for each clause, a literal of the base in it, or is
+negative; the clauses with a place are looked at once for the family, the others once for each witness. `U` is a formula with what
+was learnt from it: the clauses of `Q`, then the negation of each cube, and its clause `e` is empty. So each model of `Q` is in a
+cube, and the witness of that cube makes it a model of `P` with the same shown variables.
+
+With `follows` for the other direction and `reduce`, the counts are the same. See `docs/ganak-emission-cover.md`.
+
+## 15. The library `ganak`
+
+    import tables
+    import diagrams
+    import cover
+    import cubes
+
+It has no function of its own. A certificate that names it can use all of the above: Arjun's part, the search, tables, diagrams,
+covers and cubes, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
+imported by several of them and read once. It is proven: `check-ganak` says `PROVEN`.
+
+The proof has no step of its own (`theories/Ganak/Proof/Admitted.lean`). `tables` is the first import, so its 84 functions keep their
+numbers. The 16 functions that `diagrams` adds to `components` come after them, and the two of `cover` and the one of `cubes` at the end, so the numbers in
+their calls and in the invariants of their types are moved. `ProofKit/Import.lean` shows that a function does the same at its new
+place, and keeps the invariants there if it does in its own library. That `ganak.lib` has each of them in this way is computed
+by Lean's kernel (`Library.imports`), so a change of one of the libraries is seen when `ganak` is built.
+
+Weights are not in it. See `docs/ganak-emission.md` for what a weighted `ganak.lib` needs.
+
+## 16. The library `sat`
 
 It says whether there is a model, for the results of SAT solvers. It is proven.
 
@@ -322,11 +465,7 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 `tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
 
-## 13. Not specified yet
-
-SBVA, hashes of libraries, limits on time and memory.
-
-## 14. The library `weights`
+## 17. The library `weights`
 
 It is for weighted counts, also projected ones, with rational or complex weights. It is proven (`CountsWeighted`).
 
@@ -371,3 +510,7 @@ Different from `components.lib`: the search may only decide shown variables (the
 Arjun yet, so a certificate starts from the formula of the input.
 
 Open: `between` is the meaning and is never run by the checker, but with `--invariants` it takes `2^(2^n)` steps, so that is for a few variables only.
+
+## 18. Not specified yet
+
+SBVA, hashes of libraries, limits on time and memory.

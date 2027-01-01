@@ -1,0 +1,112 @@
+# Projected counts without a search over the shown variables.
+#
+# hideBlocked takes clauses out that are blocked on a hidden variable. That does not change which ways to set the shown variables
+# are part of a model, so the problem that is left has the same count.
+#
+# covered is for a problem where almost every way to set the shown variables is part of a model: all of them, or all outside of
+# one cube. The prover has a few witnesses, which are ways to set hidden variables, and claims that for each way to set the shown
+# ones, one of the witnesses gives a model. It proves this with a second formula, the question: is there a way to set the shown
+# variables for which each witness leaves some clause false? The prover writes the question down, says for each of its clauses
+# why it may be there, and refutes it with learn, as any formula. Then the count is 2^shown, minus the cube.
+import arjun
+
+# Clause 'clause' of F is different from the dropped clause in the literal at 'place', which is not the pivot.
+record Hit(clause: int, place: int)
+
+# Clause 'clause' goes. Its literal at 'place' is the pivot, of a hidden variable. 'others' has all clauses that are still there
+# and have the negated pivot, each with a second literal that is negated in the dropped clause.
+record Drop(clause: int, place: int, others: list(Hit))
+
+# Takes the clauses out, one after the other. Each is blocked by those that are still there: a model of the others that makes it
+# false becomes a model of all once the pivot is flipped, and that does not change the shown variables.
+fn hideBlocked(X: Index, P: Problem, drops: list(Drop)) -> Reduced:
+  F := P.formula
+  n := F.nvars
+  require X.F == F and wellFormed(F)
+  show := setOf(n, P.show)
+  alive := bit(len(F.clauses)) - 1
+  mark := array(2 * n + 1, 0 - 1)                        # mark[n+l] is s: literal l is in the clause of drop s
+  for s < len(drops):
+    i := drops[s].clause
+    c := F.clauses[i]
+    l := c[drops[s].place]
+    require has(alive, i) and not has(show, variable(l))
+    for t < len(c):
+      mark[n + c[t]] := s
+    set := 0
+    os := drops[s].others
+    for k < len(os):
+      d := F.clauses[os[k].clause]
+      x := d[os[k].place]
+      require mark[n - x] == s and not x == 0 - l
+      set := set | bit(os[k].clause)
+    need := X.occ[n - l] & alive
+    require need & set == need
+    alive := alive - bit(i)
+  rest := []
+  for i < len(F.clauses):
+    if has(alive, i):
+      rest := push(rest, F.clauses[i])
+  return Reduced(P, Problem(Formula(n, rest), P.show), 0)
+
+# Why a clause of the question may be there. With m clauses in F, witness j has the variables nvars + 1 + j * m + c, one for
+# each clause c of F: 'witness j leaves clause c false'.
+#   kind 0  the shown variables are not in the rejected cube: its negation
+#   kind 1  witness j leaves some clause false: all its variables, in their order
+#   kind 2  not clause c, as its literal at 'place' is true in witness j
+#   kind 3  if clause c, then its literal at 'place' is false. It is a literal of a shown variable
+record Why(kind: int, witness: int, clause: int, place: int)
+
+# The root of a count: all variables, all clauses, nothing assumed. The number is 2^shown, or that minus the ways in the cube
+# 'reject', if 'some' is true. The cube has shown variables, ascending, and clause 'at' of D is its negation, so there is no
+# model in it. U is the refuted question: its formula has only clauses of the four kinds, and its clause e is empty.
+fn covered(D: Implied, show: int, opt: int, some: bool, reject: list(int), at: int, witnesses: list(list(int)), U: Implied, why: list(Why), e: int) -> Component:
+  F := D.F
+  n := F.nvars
+  m := len(F.clauses)
+  r := len(witnesses)
+  G := U.F
+  require 0 <= show and 0 <= opt and show & opt == show
+  size := 0
+  for v < n:
+    if has(show, v + 1):
+      size := size + 1
+  negated := []
+  count := bit(size)
+  if some:
+    last := 0
+    for t < len(reject):
+      v := variable(reject[t])
+      require last < v and v <= n and has(show, v)
+      last := v
+      negated := push(negated, 0 - reject[t])
+    require D.clauses[at] == negated
+    count := count - bit(size - len(reject))
+  yes := array(r, array(2 * n + 1, false))               # yes[j][n+l]: literal l is true in witness j
+  for j < r:
+    w := witnesses[j]
+    for t < len(w):
+      require not has(show, variable(w[t])) and not yes[j][n - w[t]]
+      yes[j][n + w[t]] := true
+  require G.nvars == n + r * m and len(why) == len(G.clauses) and len(U.clauses[e]) == 0
+  for k < len(G.clauses):
+    g := G.clauses[k]
+    y := why[k]
+    if y.kind == 0:
+      require some and g == negated
+    else:
+      j := y.witness
+      require 0 <= j and j < r
+      first := n + 1 + j * m
+      if y.kind == 1:
+        require len(g) == m
+        for c < m:
+          require g[c] == first + c
+      else:
+        c := y.clause
+        l := F.clauses[c][y.place]
+        if y.kind == 2:
+          require len(g) == 1 and g[0] == 0 - (first + c) and yes[j][n + l]
+        else:
+          require y.kind == 3 and len(g) == 2 and g[0] == 0 - (first + c) and g[1] == 0 - l and has(show, variable(l))
+  return Component(F, show, opt, bit(n + 1) - 2, [], bit(m) - 1, count)
