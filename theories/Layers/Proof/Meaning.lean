@@ -270,4 +270,177 @@ theorem chunksOk_run {n : Nat} {ds : List Raw} {order rank : List Int} {ch : Lis
   exact call_run (seq_run (e := E (.bool true) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)) rfl h1)
     (by ev [E, layers.chunksOk])
 
+/-! `ranked` -/
+
+/-- What `ranked` says, if it says true. -/
+structure RankedF (n S : Nat) (ds : List Raw) (order rank : List Int) : Prop where
+  len : rank.length = n + 1
+  shaped : shapedB n ds = true
+  ord : ∀ i (h : i < order.length), 0 < order[i] ∧ order[i] ≤ n ∧ S.testBit order[i].toNat = true ∧ iget rank order[i].toNat = i
+  inv : ∀ v, v ≤ n → S.testBit v = true → 0 ≤ iget rank v ∧ iget rank v < order.length ∧ iget order (iget rank v).toNat = v
+  nodes : ∀ i (h : i < ds.length), 2 ≤ i → S.testBit ds[i].1.toNat = true ∧
+    (ds[i].2.1 < 2 ∨ iget rank ds[i].1.toNat < iget rank (rget ds ds[i].2.1.toNat).1.toNat) ∧
+    (ds[i].2.2 < 2 ∨ iget rank ds[i].1.toNat < iget rank (rget ds ds[i].2.2.toNat).1.toNat)
+
+theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List Int}
+    (h : layers.ranked.call [.int n, .int set, nodesV ds, ints order, ints rank] = some (.bool true)) :
+    ∃ S : Nat, set = S ∧ RankedF n S ds order rank := by
+  have c9 : layers.ranked.calls[9]? = some components.has.call := rfl
+  have c42 : layers.ranked.calls[42]? = some diagrams.shaped.call := rfl
+  let E (a5 a6 a7 a8 a9 : Value) : Env := [.int n, .int set, nodesV ds, ints order, ints rank, a5, a6, a7, a8, a9]
+  obtain ⟨env, h, hr⟩ := call_some h
+  have e0 : [.int n, .int set, nodesV ds, ints order, ints rank] ++ List.replicate layers.ranked.locals (Value.int 0) =
+      E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) := by simp [E, layers.ranked, List.replicate]
+  rw [e0] at h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = .bool (decide (rank.length = n + 1) && shapedB n ds && !decide (set < 0)) :=
+    Option.some.inj (hx.symm.trans (by
+      ev [E, c42, shaped_run]
+      have : ((rank.length : Int) = (n : Int) + 1) ↔ rank.length = n + 1 := by omega
+      simp only [this]))
+  rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
+  rotate_left
+  · cases h
+    ev_at hr [E, layers.ranked]
+    ev_at hc [E]
+    exact absurd (hc hr.1.1 hr.1.2) (by omega)
+  ev_at hc [E]
+  obtain ⟨⟨hlen, hs⟩, hset⟩ := hc
+  obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ set by omega)
+  have eE : (E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)).set 5
+      (.bool (decide (rank.length = n + 1) && shapedB n ds && !decide ((S : Int) < 0))) = E (.bool true) (.int 0) (.int 0) (.int 0) (.int 0) := by
+    simp [E, hlen, hs]
+  rw [eE] at h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e3, h3, h4⟩ := seq_some h
+  -- the order
+  obtain ⟨b1, w6, w7, w8, w9, rfl, f1⟩ := loop_inv (n := order.length)
+    (fun j e => ∃ b w6 w7 w8 w9, e = E (.bool b) w6 w7 w8 w9 ∧ (b = true → ∀ i (hi : i < order.length), i < j →
+      0 < order[i] ∧ order[i] ≤ n ∧ S.testBit order[i].toNat = true ∧ iget rank order[i].toNat = i)) h2 (by ev [E])
+    ⟨true, _, _, _, _, rfl, fun _ i _ hi => absurd hi (by omega)⟩ (by
+      rintro j e e' hj ⟨b, w6, w7, w8, w9, rfl, ih⟩ h
+      rw [show (E (.bool b) w6 w7 w8 w9).set 6 (.int j) = E (.bool b) (.int j) w7 w8 w9 by simp [E]] at h
+      obtain ⟨e1, h1, h⟩ := seq_some h
+      obtain ⟨x, hx, rfl⟩ := set_some h1
+      obtain rfl : x = .int order[j] := Option.some.inj (hx.symm.trans (by ev [E, get_ints hj]))
+      obtain ⟨e1, h1, h⟩ := seq_some h
+      obtain ⟨y, hy, rfl⟩ := set_some h1
+      obtain rfl : y = .bool (decide (0 < order[j]) && !decide ((n : Int) < order[j])) := Option.some.inj (hy.symm.trans (by ev [E]))
+      obtain ⟨e1, h1, h⟩ := seq_some h
+      obtain ⟨z, hz, rfl⟩ := set_some h
+      rcases ite_some h1 with ⟨hc, h1⟩ | ⟨hc, h1⟩
+      · ev_at hc [E]
+        obtain ⟨m, em⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ order[j] by omega)
+        obtain ⟨u, hu, rfl⟩ := set_some h1
+        have gr := get_ints' (c := rank) (k := m) (by omega)
+        obtain rfl : u = .bool (S.testBit m && decide (iget rank m = j)) :=
+          Option.some.inj (hu.symm.trans (by ev [E, em, c9, has_run, gr]))
+        obtain rfl : z = .bool (b && (S.testBit m && decide (iget rank m = j))) := Option.some.inj (hz.symm.trans (by ev [E]))
+        refine ⟨b && (S.testBit m && decide (iget rank m = j)), .int j, .int order[j], .bool (S.testBit m && decide (iget rank m = j)),
+          w9, by simp [E], fun hb i hi hij => ?_⟩
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+        by_cases e : i = j
+        · subst e
+          rw [em] at hc ⊢
+          exact ⟨hc.1, hc.2, by simpa using hb.2.1, by simpa using hb.2.2⟩
+        · exact ih hb.1 i hi (by omega)
+      · cases h1
+        obtain rfl : z = .bool (b && (decide (0 < order[j]) && !decide ((n : Int) < order[j]))) := Option.some.inj (hz.symm.trans (by ev [E]))
+        refine ⟨b && (decide (0 < order[j]) && !decide ((n : Int) < order[j])), .int j, .int order[j],
+          .bool (decide (0 < order[j]) && !decide ((n : Int) < order[j])), w9, by simp [E], fun hb i hi hij => ?_⟩
+        ev_at hc [E]
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at hb
+        exact absurd (hc hb.2.1) (by omega))
+  replace f1 : b1 = true → ∀ i (hi : i < order.length), 0 < order[i] ∧ order[i] ≤ n ∧ S.testBit order[i].toNat = true ∧ iget rank order[i].toNat = i := fun hb i hi => f1 hb i hi hi
+  -- the places
+  obtain ⟨b2, v6, v7, v8, v9, rfl, f2, g1⟩ := loop_inv (n := rank.length)
+    (fun j e => ∃ b v6 v7 v8 v9, e = E (.bool b) v6 v7 v8 v9 ∧ (b = true → ∀ v, v < j → v ≤ n → S.testBit v = true →
+      0 ≤ iget rank v ∧ iget rank v < order.length ∧ iget order (iget rank v).toNat = v) ∧ (b = true → ∀ i (hi : i < order.length), 0 < order[i] ∧ order[i] ≤ n ∧ S.testBit order[i].toNat = true ∧ iget rank order[i].toNat = i)) h3 (by ev [E])
+    ⟨b1, w6, w7, w8, w9, rfl, fun _ v hv => absurd hv (by omega), f1⟩ (by
+      rintro j e e' hj ⟨b, v6, v7, v8, v9, rfl, ih, ih1⟩ h
+      rw [show (E (.bool b) v6 v7 v8 v9).set 7 (.int j) = E (.bool b) v6 (.int j) v8 v9 by simp [E]] at h
+      rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
+      · have hb : S.testBit j = true := by ev_at hc [E, c9, has_run]; exact hc
+        have gr := get_ints' (c := rank) (k := j) hj
+        obtain ⟨e1, h1, h⟩ := seq_some h
+        obtain ⟨x, hx, rfl⟩ := set_some h1
+        obtain rfl : x = .bool (!decide (iget rank j < 0) && decide (iget rank j < order.length)) :=
+          Option.some.inj (hx.symm.trans (by ev [E, gr]))
+        obtain ⟨e1, h1, h⟩ := seq_some h
+        obtain ⟨z, hz, rfl⟩ := set_some h
+        rcases ite_some h1 with ⟨hc2, h1⟩ | ⟨hc2, h1⟩
+        · ev_at hc2 [E]
+          obtain ⟨r, er⟩ := Int.eq_ofNat_of_zero_le hc2.1
+          have go := get_ints' (c := order) (k := r) (by omega)
+          obtain ⟨u, hu, rfl⟩ := set_some h1
+          obtain rfl : u = .bool (decide (iget order r = j)) := Option.some.inj (hu.symm.trans (by ev [E, gr, er, go]))
+          obtain rfl : z = .bool (b && decide (iget order r = j)) := Option.some.inj (hz.symm.trans (by ev [E]))
+          refine ⟨b && decide (iget order r = j), v6, .int j, .bool (decide (iget order r = j)), v9, by simp [E], fun hb' v hv hvn hvb => ?_,
+            fun hb' => ih1 (by simp at hb'; exact hb'.1)⟩
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hb'
+          by_cases e : v = j
+          · subst e
+            refine ⟨hc2.1, hc2.2, ?_⟩
+            rw [er]; simpa using hb'.2
+          · exact ih hb'.1 v (by omega) hvn hvb
+        · cases h1
+          obtain rfl : z = .bool (b && (!decide (iget rank j < 0) && decide (iget rank j < order.length))) :=
+            Option.some.inj (hz.symm.trans (by ev [E]))
+          refine ⟨b && (!decide (iget rank j < 0) && decide (iget rank j < order.length)), v6, .int j,
+            .bool (!decide (iget rank j < 0) && decide (iget rank j < order.length)), v9, by simp [E],
+            fun hb' => ?_, fun hb' => ?_⟩
+          · ev_at hc2 [E]
+            simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at hb'
+            exact absurd (hc2 (by omega)) (by omega)
+          · exact ih1 (by simp at hb'; exact hb'.1)
+      · cases h
+        have hb : S.testBit j = false := by ev_at hc [E, c9, has_run]; exact hc
+        refine ⟨b, v6, .int j, v8, v9, by simp [E], fun hb' v hv hvn hvb => ?_, ih1⟩
+        by_cases e : v = j
+        · subst e; rw [hb] at hvb; cases hvb
+        · exact ih hb' v (by omega) hvn hvb)
+  replace f2 : b2 = true → ∀ v, v ≤ n → S.testBit v = true →
+      0 ≤ iget rank v ∧ iget rank v < order.length ∧ iget order (iget rank v).toNat = v := fun hb v hvn => f2 hb v (by omega) hvn
+  obtain ⟨b3, u6, u7, u8, u9, rfl, f3, g3⟩ := loop_inv (n := ds.length)
+    (fun j e => ∃ b u6 u7 u8 u9, e = E (.bool b) u6 u7 u8 u9 ∧ (b = true → ∀ i (hi : i < ds.length), i < j → (2 ≤ i → S.testBit ds[i].1.toNat = true ∧ (ds[i].2.1 < 2 ∨ iget rank ds[i].1.toNat < iget rank (rget ds ds[i].2.1.toNat).1.toNat) ∧ (ds[i].2.2 < 2 ∨ iget rank ds[i].1.toNat < iget rank (rget ds ds[i].2.2.toNat).1.toNat))) ∧
+      (b = true → b2 = true)) h4 (by ev [E, len_nodes])
+    ⟨b2, v6, v7, v8, v9, rfl, fun _ i _ hi => absurd hi (by omega), id⟩ (by
+      rintro j e e' hj ⟨b, u6, u7, u8, u9, rfl, ih, ih1⟩ h
+      rw [show (E (.bool b) u6 u7 u8 u9).set 6 (.int j) = E (.bool b) (.int j) u7 u8 u9 by simp [E]] at h
+      rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
+      · have hj2 : 2 ≤ j := by ev_at hc [E]; omega
+        obtain ⟨v, lo, hi', hd, v0, v1, hlo, hhi⟩ := shapedB_inner hs hj hj2
+        have gd := get_nodes hj
+        rw [hd] at gd
+        have glo := get_nodes (show lo < ds.length by omega)
+        have ghi := get_nodes (show hi' < ds.length by omega)
+        obtain ⟨l0, l1⟩ := shapedB_var hs (show lo < ds.length by omega)
+        obtain ⟨k0, k1⟩ := shapedB_var hs (show hi' < ds.length by omega)
+        have gv := get_int_ints (cs := rank) (j := (v : Int)) (by omega) (by omega)
+        have gl := get_int_ints (cs := rank) (j := ds[lo].1) l0 (by omega)
+        have gh := get_int_ints (cs := rank) (j := ds[hi'].1) k0 (by omega)
+        have er1 : rget ds lo = ds[lo] := getD_eq (by omega)
+        have er2 : rget ds hi' = ds[hi'] := getD_eq (by omega)
+        by_cases hv : S.testBit v = true
+        · ev_at h [E, Stmt.exec, noPath, update, Value.put, c9, has_run, gd, node0, node1, node2, glo, ghi, gv, gl, gh, hv]
+          subst h
+          refine ⟨_, .int j, u7, _, nodeV (↑v, ↑lo, ↑hi'), rfl, fun hb i hi hij hi2 => ?_, fun hb => ih1 (by simp at hb; exact hb.1)⟩
+          simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hb
+          by_cases e : i = j
+          · subst e
+            rw [hd]
+            simp only [Int.toNat_natCast, er1, er2]
+            exact ⟨hv, hb.2.1, hb.2.2⟩
+          · exact ih hb.1 i hi (by omega) hi2
+        · ev_at h [E, Stmt.exec, noPath, update, Value.put, c9, has_run, gd, node0, node1, node2, glo, ghi, gv, gl, gh, hv]
+          subst h
+          exact ⟨false, .int j, u7, .bool false, nodeV (↑v, ↑lo, ↑hi'), rfl, fun hb => absurd hb (by simp),
+            fun hb => absurd hb (by simp)⟩
+      · cases h
+        have hj2 : j < 2 := by ev_at hc [E]; omega
+        refine ⟨b, .int j, u7, u8, u9, by simp [E], fun hb i hi hij hi2 => ih hb i hi (by omega) hi2, ih1⟩)
+  have hb3 : b3 = true := by ev_at hr [E, layers.ranked]; exact hr
+  exact ⟨S, rfl, hlen, hs, g1 (g3 hb3), f2 (g3 hb3), fun i hi hi2 => f3 hb3 i hi hi hi2⟩
+
 end Cert.Layers
