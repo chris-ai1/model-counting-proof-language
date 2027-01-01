@@ -136,8 +136,20 @@ The input is a file with one value. Or it is a CNF in DIMACS, which is read as t
 
 - The clauses and literals are as in the file, in its order, also tautologies, repeated literals and repeated clauses. Lines do not matter for them.
 - `shown` has the variables of the line `c p show .. 0`, ascending and each once. Without this line, all.
-- Strict: a missing header, a wrong number of clauses, a variable that is too large, a last clause without 0, two lines `c p show`, weights and `c ind` are errors.
+- Strict: a missing header, a wrong number of clauses, a variable that is too large, a last clause without 0, two lines `c p show`, and `c ind` are errors.
   Other lines that start with `c` are comments.
+
+With weights, as Ganak and the model counting competition write them, the value is `[[variables, clauses], shown, weights]`:
+
+- `c p weight L W 0` gives the literal `L` the weight `W`. `W` is a number: digits with an optional sign, then an optional `.digits` or `/digits`,
+  and after a decimal an optional exponent (`1.5e-3`). Or it is complex: `A+Bi` or `A-Bi`, where `A` and `B` are such numbers, with or without
+  spaces around the sign in the middle. Nothing is rounded.
+- `weights` has, for each variable `v`, at place `v - 1`, the pair of the weights of `v` and of `-v`. A weight is `[re, im, den]`, for
+  `(re + im i) / den`, in lowest terms, with `den > 0`.
+- If only one literal of a variable has a weight `W`, the other has `1 - W`. If none has, both have 1. This is what Ganak does.
+- A file is weighted if it has a line `c p weight`, or a line `c t wmc`, `c t pwmc` or `c t wpmc`. Otherwise the value is as above, without `weights`.
+- More errors: a weight for a variable that is not shown (Ganak ignores these; here the file has to say what it means), two weights for one
+  literal, a denominator 0, weights together with `c t mc` or `c t pmc`, two lines `c t` that differ, and `c MUST MULTIPLY BY`.
 
 This reader, `Checker/Dimacs.lean`, is trusted. It is not part of the core and knows no library. So `sat`, whose input has no list `shown`, does not take CNFs yet.
 
@@ -159,6 +171,7 @@ when the functions get other numbers.
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
 | `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsWeighted` | `weights` | is `[re, im, den]`, and `(re + im i) / den` is the weighted count: the sum, over the ways to set the shown variables that are part of a model, of the product of the weights of the literals that are true. The input is the CNF with the shown variables and a pair of weights for each variable. See `Meaning/Weighted.lean` |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
@@ -452,6 +465,52 @@ RAT can define new variables. It keeps whether there is a model, not the number 
 
 `tools/from_sat.py` makes certificates from the model that a solver prints, or from a text LRAT proof.
 
-## 17. Not specified yet
+## 17. The library `weights`
 
-SBVA, weights, hashes of libraries, limits on time and memory.
+It is for weighted counts, also projected ones, with rational or complex weights. It is proven (`CountsWeighted`).
+
+    import components
+
+A number is a record `Num(re, im, den)`, for `(re + im i) / den`. A rational has `im = 0`. There is one format for both, so there is one
+library and one proof. `numAdd` and `numMul` do not reduce. `numEqual` compares by cross-multiplication, so a certificate can give a
+number in lowest terms wherever one is taken from it (`wsame`, `renumber`, `scale`). No function gives a number with `den <= 0`, and
+those that take one from the certificate check `0 < den`.
+
+| Record | Fields | Invariant |
+|---|---|---|
+| `WProblem` | `formula`, `show`, `weights` | none. This is the input |
+| `Weighted` | `problem`, `n` | the formula is well formed, there is a pair of weights with `den > 0` for each variable, and `n` equals `weightedCount(problem)`. This is the answer |
+| `WComponent` | `F`, `show`, `weights`, `vars`, `assumedFalse`, `clauseSet`, `x` | `between(..)`: see below |
+
+`weightedCount` is the meaning: it goes through all assignments and adds the weights of those ways to set the shown variables that are
+part of a model. The weight of a way is the product of the weights of its literals (`weightOf`).
+
+A `Component` of `components.lib` has two bounds for its count. Weights are not ordered, so a `WComponent` has a set instead: `x` is the
+sum of the weights of a set of ways to set the shown variables of `vars`. The set has all ways that can be part of a model of `F` in which the literals of
+`assumedFalse` are false, and only ways that make the clauses of `clauseSet` true with the variables of `vars`. `between` looks for such a set
+among all sets of rows. At the root, these two are the same set, so `x` is the weighted count.
+
+| Function | Gives | If |
+|---|---|---|
+| `wempty(D, show, weights)` | the component without variables, with 1 | the weights are well formed |
+| `wproduct(x, y)` | both together, with the product | they have no common variable, and the same formula, `show` and weights |
+| `wimply(D, X, p, assumedFalse, b)` | `p` with the literals and free variables of the branch `b`, times `factor` | as `imply` of `components.lib`, where `opt` is `show` |
+| `wsplit(D, X, p, q, s)` | the sum of both sides of a decision, each times its `factor` | as `split` of `components.lib`, and the decision is on a shown variable |
+| `wsame(p, x)` | `p` with its number written as `x` | `x` is the same number, and `0 < x.den` |
+| `wwhole(p, P)` | the answer for `P` | `p` has all variables, assumes nothing, and makes all clauses true but tautologies |
+| `wunsat(D, i, P)` | the answer 0 | clause `i` of `D` is empty |
+| `renumber(c, n)` | the answer written as `n` | `n` is the same number, and `0 < n.den` |
+| `scale(c, v, f, pair)` | the answer for the problem where both weights of `v` are `pair`, times `f` | `v` is shown, and `pair` is the old pair times `f` |
+
+`start`, `learn`, `index`, and the records `Branch` and `Split`, are those of `components.lib`. `factor` of a branch is the product of the
+weights of its literals and, for each free variable, of the sum of its two weights; hidden variables count as 1. The literals under `chosen`
+have to be hidden.
+
+Different from `components.lib`: the search may only decide shown variables (there is no `opt`), and there is no weighted version of the steps of
+Arjun yet, so a certificate starts from the formula of the input.
+
+Open: `between` is the meaning and is never run by the checker, but with `--invariants` it takes `2^(2^n)` steps, so that is for a few variables only.
+
+## 18. Not specified yet
+
+SBVA, hashes of libraries, limits on time and memory.

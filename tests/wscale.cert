@@ -1,0 +1,23 @@
+library weights
+0 := literal WProblem [[3,[[-1],[2,3]]],[1,2,3],[[[1,0,3],[2,0,3]],[[2,0,7],[1,0,7]],[[1,0,1],[1,0,1]]]]
+1 := wformula 0
+2 := start 1
+3 := index 2
+4 := literal int 14
+5 := weights 0
+6 := wempty 2 4 5
+7 := literal list(int) []
+8 := literal Branch [[-1],[],[],[0]]
+9 := wimply 2 3 6 7 8
+10 := literal Split [[],2,[[2],[],[3],[]],[[-2,3],[],[],[1]]]
+11 := wsplit 2 3 6 6 10
+12 := wproduct 9 11
+13 := literal Num [10,0,21]
+14 := wsame 12 13
+15 := wwhole 14 0
+16 := literal int 2
+17 := literal Num [7,0,1]
+18 := literal list(Num) [[2,0,1],[2,0,1]]
+19 := scale 15 16 17 18
+20 := literal Num [10,0,3]
+21 := renumber 19 20

@@ -1,0 +1,9 @@
+c Complex weights, as Ganak reads them with --mode 2: a+bi. Variable 3 has no weight: both of its literals have 1.
+p cnf 3 2
+c t wmc
+c p weight 1 0.5+0.5i 0
+c p weight -1 1-2i 0
+c p weight 2 3/4 0
+c p weight -2 1e-1-0.25i 0
+1 2 0
+-2 3 0

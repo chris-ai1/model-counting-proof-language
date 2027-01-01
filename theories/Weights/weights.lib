@@ -1,0 +1,241 @@
+# Weighted counts of one CNF F, by the same search as in components.lib: decide a literal, propagate, split into components,
+# multiply, add. Each literal of a shown variable has a weight. The weight of a way to set the shown variables is the product of
+# the weights of the literals that it makes true, and the weighted count is the sum of these over the ways that are part of a
+# model. Hidden variables have no weight.
+#
+# A weight is a number (re + im i) / den of three integers with den > 0, so rational and complex weights are exact. A real one
+# has im = 0. Sums and products are not reduced; wsame and renumber take a reduced number from the certificate.
+#
+#     D := start F            D := learn D steps        X := index D          w := weights P
+#     p := wempty D show w    p := wsplit D X p q s     p := wproduct p q       ..      wwhole p P
+#
+# The functions start, learn, index and propagate, and the records Branch and Split, are those of components.lib.
+#
+# The main idea is what a WComponent says about its number x. In components.lib a count has two bounds: at least the ways that
+# can still be part of a model of F, at most the ways that make the clauses of the component true. Weights are not ordered, so
+# here there is a set of ways between these two, and x is the sum of their weights. At the root the two are the same set, and x
+# is the weighted count. The search may only decide shown variables.
+import components
+
+# The number (re + im i) / den. No function gives one with den <= 0, but a certificate can write one down, so the functions
+# that take a number from it check this.
+record Num(re: int, im: int, den: int)
+
+fn numAdd(a: Num, b: Num) -> Num:
+  return Num(a.re * b.den + b.re * a.den, a.im * b.den + b.im * a.den, a.den * b.den)
+
+fn numMul(a: Num, b: Num) -> Num:
+  return Num(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re, a.den * b.den)
+
+# Are they the same number? They can be written in many ways.
+fn numEqual(a: Num, b: Num) -> bool:
+  return a.re * b.den == b.re * a.den and a.im * b.den == b.im * a.den
+
+# yes if c, otherwise no.
+fn choose(c: bool, yes: Num, no: Num) -> Num:
+  x := no
+  if c:
+    x := yes
+  return x
+
+# What a weighted certificate is about: a CNF, the variables that are shown, and for each variable v, at place v - 1, the weight
+# of v and that of -v.
+record WProblem(formula: Formula, show: list(int), weights: list(list(Num)))
+
+# Is it a pair of numbers with denominators above 0?
+fn okPair(p: list(Num)) -> bool:
+  all := len(p) == 2
+  for k < len(p):
+    all := all and 0 < p[k].den
+  return all
+
+# Is there such a pair of weights for each of the n variables?
+fn okWeights(n: int, weights: list(list(Num))) -> bool:
+  all := len(weights) == n
+  for i < len(weights):
+    all := all and okPair(weights[i])
+  return all
+
+# The weight that the assignment a gives to variable i + 1: that of the literal that is true. 1 if the variable is not in the set.
+fn rowWeight(weights: list(list(Num)), set: int, a: list(bool), i: int) -> Num:
+  x := Num(1, 0, 1)
+  if has(set, i + 1):
+    if a[i + 1]:
+      x := weights[i][0]
+    else:
+      x := weights[i][1]
+  return x
+
+# The weight of the assignment a on the variables in the set: the product of the weights of its literals.
+fn weightOf(weights: list(list(Num)), set: int, a: list(bool)) -> Num:
+  x := Num(1, 0, 1)
+  for i < len(weights):
+    x := numMul(x, rowWeight(weights, set, a, i))
+  return x
+
+# The weighted count: the sum of the weights of the ways to set the shown variables that are part of a model. This is what a
+# certificate is about. Each way is the row that has false for all other variables.
+fn weightedCount(P: WProblem) -> Num:
+  set := setOf(P.formula.nvars, P.show)
+  rows := assignments(P.formula.nvars)
+  x := Num(0, 0, 1)
+  for j < len(rows):
+    x := numAdd(x, choose(extendsToModel(P.formula, set, [], rows, rows[j]), weightOf(P.weights, set, rows[j]), Num(0, 0, 1)))
+  return x
+
+# The answer: the problem, and its weighted count.
+record Weighted(problem: WProblem, n: Num)
+  invariant wellFormed(problem.formula) and okWeights(problem.formula.nvars, problem.weights) and 0 < n.den and numEqual(n, weightedCount(problem))
+
+answer Weighted
+
+# Is the set m of rows between the two bounds of a component? It has the ways to set the variables in part, each as the row that
+# is false elsewhere. A row in m has to make the clauses in clauseSet true with the variables in vars. A row that is not in m
+# must not be part of a model of F in which all literals of assumedFalse are false.
+fn waysOk(F: Formula, part: int, vars: int, assumedFalse: list(int), clauseSet: int, rows: list(list(bool)), m: int) -> bool:
+  all := true
+  for j < len(rows):
+    all := all and ((not has(m, j) or settledWay(F, vars, part, clauseSet, rows, rows[j])) and (has(m, j) or not extendsToModel(F, part, assumedFalse, rows, rows[j])))
+  return all
+
+# The sum of the weights of the rows in m.
+fn waysSum(weights: list(list(Num)), part: int, rows: list(list(bool)), m: int) -> Num:
+  x := Num(0, 0, 1)
+  for j < len(rows):
+    x := numAdd(x, choose(has(m, j), weightOf(weights, part, rows[j]), Num(0, 0, 1)))
+  return x
+
+# Is x the sum of the weights of a set of ways between the two bounds? Tries all sets of rows.
+fn between(F: Formula, show: int, weights: list(list(Num)), vars: int, assumedFalse: list(int), clauseSet: int, x: Num) -> bool:
+  rows := assignments(F.nvars)
+  some := false
+  for m < bit(len(rows)):
+    some := some or (waysOk(F, vars & show, vars, assumedFalse, clauseSet, rows, m) and numEqual(waysSum(weights, vars & show, rows, m), x))
+  return some
+
+# A component of the search, with its weighted count. The fields are those of Component, without opt, and with the weights.
+#   x   the sum of the weights of a set of ways to set the shown variables of vars. The set has all ways that are part of a
+#       model of F in which all literals of assumedFalse are false, and only ways that make the clauses of clauseSet true
+# If vars has all variables, assumedFalse is empty, and clauseSet has all clauses, then x is the weighted count of F.
+record WComponent(F: Formula, show: int, weights: list(list(Num)), vars: int, assumedFalse: list(int), clauseSet: int, x: Num)
+  invariant wellFormed(F) and okWeights(F.nvars, weights) and inScope(F.nvars, assumedFalse) and 0 <= show and 0 <= vars and 0 <= clauseSet and 0 < x.den and between(F, show, weights, vars, assumedFalse, clauseSet, x)
+
+# Parts of a problem, for the functions that need only these.
+fn wformula(P: WProblem) -> Formula:
+  return P.formula
+
+fn weights(P: WProblem) -> list(list(Num)):
+  return P.weights
+
+# The component without variables. There is one way to set nothing, and its weight is 1.
+fn wempty(D: Implied, show: int, weights: list(list(Num))) -> WComponent:
+  require 0 <= show and okWeights(D.F.nvars, weights)
+  return WComponent(D.F, show, weights, 0, [], 0, Num(1, 0, 1))
+
+# Two components without a common variable: the weighted counts multiply.
+fn wproduct(x: WComponent, y: WComponent) -> WComponent:
+  require x.F == y.F and x.show == y.show and x.weights == y.weights and x.vars & y.vars == 0
+  return WComponent(x.F, x.show, x.weights, x.vars | y.vars, x.assumedFalse ++ y.assumedFalse, x.clauseSet | y.clauseSet, numMul(x.x, y.x))
+
+# The weight of the literal l, if its variable is shown. Otherwise 1.
+fn shownWeight(weights: list(list(Num)), show: int, l: int) -> Num:
+  x := Num(1, 0, 1)
+  if l < 0:
+    if has(show, 0 - l):
+      x := weights[0 - l - 1][1]
+  else:
+    if has(show, l):
+      x := weights[l - 1][0]
+  return x
+
+# The sum of the two weights of variable v, if it is shown. Otherwise 1.
+fn shownSum(weights: list(list(Num)), show: int, v: int) -> Num:
+  x := Num(1, 0, 1)
+  if has(show, v):
+    x := numAdd(weights[v - 1][0], weights[v - 1][1])
+  return x
+
+# What a branch does to the weighted count: times the weight of each of its literals, and times the sum of both weights for
+# each free variable. The chosen literals are hidden, so they have no weight.
+fn factor(weights: list(list(Num)), show: int, b: Branch) -> Num:
+  x := Num(1, 0, 1)
+  for k < len(b.lits):
+    x := numMul(x, shownWeight(weights, show, b.lits[k]))
+  for k < len(b.free):
+    x := numMul(x, shownSum(weights, show, b.free[k]))
+  return x
+
+# No decision: under the assumption, the literals of b follow, and with them the component p is what is left.
+# The checks are those of imply in components.lib, where opt is show.
+fn wimply(D: Implied, X: Index, p: WComponent, assumedFalse: list(int), b: Branch) -> WComponent:
+  require D.F == X.F and p.F == X.F and inScope(D.F.nvars, assumedFalse)
+  c := Component(p.F, p.show, p.show, p.vars, p.assumedFalse, p.clauseSet, 0)
+  require branchHolds(propagate(D, assumedFalse, [], b.hints), D.F.nvars, b, c)
+  x := extendBy(X, c, b)
+  return WComponent(X.F, p.show, p.weights, x.vars, assumedFalse, x.clauseSet, numMul(p.x, factor(p.weights, p.show, b)))
+
+# A decision on a shown variable: the sum of both sides, p for s.yes and q for s.no.
+# The checks are those of split in components.lib, where opt is show.
+fn wsplit(D: Implied, X: Index, p: WComponent, q: WComponent, s: Split) -> WComponent:
+  n := D.F.nvars
+  require D.F == X.F and p.F == X.F and q.F == X.F and inScope(n, s.assumedFalse)
+  v := s.decision
+  if v < 0:
+    v := 0 - v
+  require p.show == q.show and p.weights == q.weights and not p.show & bit(v) == 0
+  c := Component(p.F, p.show, p.show, p.vars, p.assumedFalse, p.clauseSet, 0)
+  d := Component(q.F, q.show, q.show, q.vars, q.assumedFalse, q.clauseSet, 0)
+  require branchHolds(propagate(D, s.assumedFalse, [s.decision], s.yes.hints), n, s.yes, c)
+  require branchHolds(propagate(D, s.assumedFalse, [0 - s.decision], s.no.hints), n, s.no, d)
+  a := false
+  for k < len(s.yes.lits):
+    a := a or s.yes.lits[k] == s.decision
+  b := false
+  for k < len(s.no.lits):
+    b := b or s.no.lits[k] == 0 - s.decision
+  require a and b
+  x := extendBy(X, c, s.yes)
+  y := extendBy(X, d, s.no)
+  require x.vars == y.vars
+  return WComponent(X.F, p.show, p.weights, x.vars, s.assumedFalse, x.clauseSet & y.clauseSet, numAdd(numMul(p.x, factor(p.weights, p.show, s.yes)), numMul(q.x, factor(q.weights, q.show, s.no))))
+
+# The same component, with its number written in another way, such as with a smaller denominator.
+fn wsame(p: WComponent, x: Num) -> WComponent:
+  require 0 < x.den and numEqual(p.x, x)
+  return WComponent(p.F, p.show, p.weights, p.vars, p.assumedFalse, p.clauseSet, x)
+
+# The root of the search: it has all variables, assumes nothing, and makes all clauses true (tautologies need not be in the set).
+# So its number is the weighted count of the problem.
+fn wwhole(p: WComponent, P: WProblem) -> Weighted:
+  F := p.F
+  require P.formula == F and setOf(F.nvars, P.show) == p.show and P.weights == p.weights
+  require len(p.assumedFalse) == 0 and p.vars == bit(F.nvars + 1) - 2
+  if not p.clauseSet == bit(len(F.clauses)) - 1:
+    for i < len(F.clauses):
+      if p.clauseSet & bit(i) == 0:
+        require tautology(F.clauses[i])
+  return Weighted(P, p.x)
+
+# Clause i of D has no literal, so the formula of P has no model, and the weighted count is 0.
+fn wunsat(D: Implied, i: int, P: WProblem) -> Weighted:
+  require D.F == P.formula and 0 <= setOf(P.formula.nvars, P.show) and okWeights(P.formula.nvars, P.weights) and len(D.clauses[i]) == 0
+  return Weighted(P, Num(0, 0, 1))
+
+# The same answer, with its number written in another way.
+fn renumber(c: Weighted, n: Num) -> Weighted:
+  require 0 < n.den and numEqual(c.n, n)
+  return Weighted(c.problem, n)
+
+# Both weights of the shown variable v times f: the weighted count is f times as large. The certificate gives the new pair of
+# weights, so that it can write them in lowest terms, as an input has them.
+fn scale(c: Weighted, v: int, f: Num, pair: list(Num)) -> Weighted:
+  P := c.problem
+  require 0 < f.den and 0 < v and v <= P.formula.nvars and okPair(pair)
+  shown := false
+  for k < len(P.show):
+    shown := shown or P.show[k] == v
+  require shown
+  w := P.weights
+  require numEqual(pair[0], numMul(w[v - 1][0], f)) and numEqual(pair[1], numMul(w[v - 1][1], f))
+  w[v - 1] := pair
+  return Weighted(WProblem(P.formula, P.show, w), numMul(c.n, f))

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights || exit 1
 bad=0
 t() {
   want=$1; bin=$2; shift 2
@@ -118,4 +118,25 @@ t "REJECTED open.lib, the imported libraries have different answers, so 'answer'
 t "REJECTED clash.lib, sat.lib, line 59: 'start' exists already" check --libraries tests tests/clash.cert examples/arjun.cnf
 t "REJECTED loop.lib, line 1: 'loop' imports itself" check --libraries tests tests/loop.cert examples/arjun.cnf
 t "REJECTED late.lib, line 5: 'import' has to come first" check --libraries tests tests/late.cert examples/arjun.cnf
+# Weights: rational, decimal and complex ones, with and without projection. The count is (re + im i) / den as [re, im, den].
+both "[10, 0, 21]" weights examples/weighted.cert examples/weighted.cnf
+both "[10, 0, 21]" weights --invariants examples/weighted.cert examples/weighted.cnf
+both "[59, -51, 40]" weights examples/complex.cert examples/complex.cnf
+both "[59, -51, 40]" weights --invariants examples/complex.cert examples/complex.cnf
+both "[21, 0, 10]" weights examples/wprojected.cert examples/wprojected.cnf
+both "[10, 0, 3]" weights --invariants examples/scaled.cert examples/scaled.cnf
+# A wrong number, a wrong pair of scaled weights, a denominator 0, a shown literal as 'chosen', a decision on a hidden variable.
+t "REJECTED 14 := wsame .. is refused" check-weights tests/wsame.cert examples/weighted.cnf
+t "REJECTED 19 := scale .. is refused" check-weights tests/wscale.cert examples/scaled.cnf
+t "REJECTED 21 := renumber .. is refused" check-weights tests/wzero.cert examples/scaled.cnf
+t "REJECTED 9 := wimply .. is refused" check-weights tests/wchosen.cert examples/weighted.cnf
+t "REJECTED 17 := wsplit .. is refused" check-weights tests/whidden.cert examples/wprojected.cnf
+# The weights are part of the input: a certificate for other weights is none for this file.
+t "REJECTED the last entry is not an answer for this input" check-weights examples/weighted.cert examples/scaled.cnf
+t "REJECTED the library 'components' is not the one that is proven" check-weights examples/components.cert examples/parts.cnf
+# Weighted files that the reader refuses.
+t "REJECTED tests/whide.cnf: 'c p weight': variable 2 is not shown" check examples/weighted.cert tests/whide.cnf
+t "REJECTED tests/wtwice.cnf: two weights for the literal 1" check examples/weighted.cert tests/wtwice.cnf
+t "REJECTED tests/wplain.cnf: there are weights, but a line 'c t' says that there are none" check examples/weighted.cert tests/wplain.cnf
+t "REJECTED tests/wdiv.cnf: '1/0' is no weight" check examples/weighted.cert tests/wdiv.cnf
 exit $bad

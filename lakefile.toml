@@ -220,3 +220,20 @@ name = "check-sat"
 srcDir = "theories"
 root = "Sat.Check"
 needs = ["sat.lib", "cnf.lib"]
+
+[[input_file]]
+name = "weights.lib"
+path = "theories/Weights/weights.lib"
+text = true
+
+[[lean_lib]]
+name = "Weights"
+srcDir = "theories"
+globs = ["Weights.Theorem", "Weights.Proof.+"]
+needs = ["weights.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-weights"
+srcDir = "theories"
+root = "Weights.Check"
+needs = ["weights.lib", "components.lib", "cnf.lib"]
