@@ -86,3 +86,19 @@ fn wfree(c: Weighted, v: int, show: list(int)) -> Weighted:
   b := setOf(c.problem.formula.nvars, show)
   require a & bit(v) == 0 and b == a | bit(v)
   return Weighted(WProblem(c.problem.formula, show, c.problem.weights), numMul(c.n, numAdd(c.problem.weights[v - 1][0], c.problem.weights[v - 1][1])))
+
+# Two shown variables x and y that are equal in all models (flip 0) or opposite (flip 1): clauses i and j of D are [-x, y] and
+# [x, -y], or [-x, -y] and [x, y]. Then the weights of x can go to y: a literal of y gets its weight times that of the literal
+# of x that is true with it. c is the answer for such weights: there x has 1 and 1, and y has the products. px and py are the
+# weights of x and y in the problem of the result. The count is the same.
+fn wequal(D: Implied, i: int, j: int, c: Weighted, x: int, y: int, flip: int, px: list(Num), py: list(Num)) -> Weighted:
+  require D.F == c.problem.formula and 0 < x and x <= D.F.nvars and 0 < y and y <= D.F.nvars and not x == y and okPair(px) and okPair(py)
+  require flip == 0 and D.clauses[i] == [0 - x, y] and D.clauses[j] == [x, 0 - y] or flip == 1 and D.clauses[i] == [0 - x, 0 - y] and D.clauses[j] == [x, y]
+  s := setOf(D.F.nvars, c.problem.show)
+  require has(s, x) and has(s, y)
+  w := c.problem.weights
+  require numEqual(w[x - 1][0], Num(1, 0, 1)) and numEqual(w[x - 1][1], Num(1, 0, 1))
+  require numEqual(w[y - 1][0], numMul(py[0], px[flip])) and numEqual(w[y - 1][1], numMul(py[1], px[1 - flip]))
+  w[x - 1] := px
+  w[y - 1] := py
+  return Weighted(WProblem(c.problem.formula, c.problem.show, w), c.n)

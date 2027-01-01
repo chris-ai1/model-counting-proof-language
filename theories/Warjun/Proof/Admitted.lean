@@ -311,6 +311,210 @@ theorem wfree_ok : Keeps C warjun.wfree warjun.wfree.call := by
       show warjun.wfree.calls[43]? = some weights.numMul.call from rfl, show warjun.wfree.calls[42]? = some weights.numAdd.call from rfl,
       numMul_run, numAdd_run]
 
+/-! `wequal` -/
+
+theorem promised9 {C : Calls} {t1 t2 t3 t4 t5 t6 t7 t8 t9 : Ty} {args : List Value}
+    (h : Promised C [t1, t2, t3, t4, t5, t6, t7, t8, t9] args) :
+    ∃ a b c d e f g k l, args = [a, b, c, d, e, f, g, k, l] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e ∧ t6.Ok C f ∧
+      t7.Ok C g ∧ t8.Ok C k ∧ t9.Ok C l := by
+  match args, h with
+  | [a, b, c, d, e, f, g, k, l], h =>
+    exact ⟨a, b, c, d, e, f, g, k, l, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
+      h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1⟩
+
+theorem pair_two {C : Calls} {e : Expr} {env : Env} {NP : List Frac}
+    (h : some (Value.bool (okPairB NP)) = some (Value.bool true)) : ∃ p0 p1, NP = [p0, p1] ∧ 0 < p0.den ∧ 0 < p1.den := by
+  have q4 : NP.length = 2 ∧ ∀ q ∈ NP, 0 < q.den := by simpa [okPairB] using h
+  match NP, q4 with
+  | [a, b], q4 => exact ⟨a, b, rfl, q4.2 a (by simp), q4.2 b (by simp)⟩
+
+include hF hN in
+theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
+  intro args r ha h
+  refine (weighted_iff hN).mpr ?_
+  obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, rfl, hx, ⟨i, rfl⟩, ⟨j, rfl⟩, hy, ⟨vx, rfl⟩, ⟨vy, rfl⟩, ⟨flip, rfl⟩, hpx, hpy⟩ := promised9 ha
+  obtain ⟨n, cs, ds, hc, hds, hf, rfl⟩ := (implied_iff hF).mp hx
+  obtain ⟨n1, cs1, vs, wl, x, hc1, hv, hw, hd, ex, rfl⟩ := (weighted_iff hN).mp hy
+  obtain ⟨PX, rfl⟩ := (pair_ok _).mp hpx
+  obtain ⟨PY, rfl⟩ := (pair_ok _).mp hpy
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h⟩ := seq_some h
+  obtain ⟨e3, h3, h⟩ := seq_some h
+  obtain ⟨e4, h4, h⟩ := seq_some h
+  obtain ⟨e5, h5, h⟩ := seq_some h
+  obtain ⟨e6, h6, h⟩ := seq_some h
+  obtain ⟨e7, h7, h⟩ := seq_some h
+  obtain ⟨e8, h8, h9⟩ := seq_some h
+  obtain ⟨hq, rfl⟩ := require_some h1
+  obtain ⟨hq, q8⟩ := and_true hq
+  obtain ⟨hq, q7⟩ := and_true hq
+  obtain ⟨hq, q6⟩ := and_true hq
+  obtain ⟨hq, q5⟩ := and_true hq
+  obtain ⟨hq, q4⟩ := and_true hq
+  obtain ⟨hq, q3⟩ := and_true hq
+  obtain ⟨q1, q2⟩ := and_true hq
+  obtain ⟨e, rfl⟩ := same_cnf (n := n) (cs := cs) (m := n1) (ds := cs1) q1 rfl rfl
+  cases e
+  ev_at q2 []
+  have q3 : vx ≤ n := not_lt_some (x := n) (y := vx) q3 rfl rfl
+  ev_at q4 []
+  have q5 : vy ≤ n := not_lt_some (x := n) (y := vy) q5 rfl rfl
+  ev_at q6 []
+  rw [eval_call (run := weights.okPair.call) rfl (vs := [pairValue PX]) rfl, okPair_run] at q7
+  rw [eval_call (run := weights.okPair.call) rfl (vs := [pairValue PY]) rfl, okPair_run] at q8
+  obtain ⟨a0, a1, rfl, da0, da1⟩ := pair_two (C := C) (e := .const (.int 0)) (env := []) q7
+  obtain ⟨b0, b1, rfl, db0, db1⟩ := pair_two (C := C) (e := .const (.int 0)) (env := []) q8
+  obtain ⟨mx, rfl⟩ : ∃ m : Nat, vx = (m : Int) + 1 := ⟨(vx - 1).toNat, by omega⟩
+  obtain ⟨my, rfl⟩ : ∃ m : Nat, vy = (m : Int) + 1 := ⟨(vy - 1).toNat, by omega⟩
+  have hne : mx ≠ my := fun e => by subst e; exact q6 rfl
+  obtain ⟨hq2, rfl⟩ := require_some h2
+  have c9 : warjun.wequal.calls[9]? = some components.has.call := rfl
+  have c16 : warjun.wequal.calls[16]? = some components.setOf.call := rfl
+  have c43 : warjun.wequal.calls[43]? = some weights.numMul.call := rfl
+  have c44 : warjun.wequal.calls[44]? = some weights.numEqual.call := rfl
+  have one : Value.list #[.int 1, .int 0, .int 1] = fone.value := rfl
+  have loc : warjun.wequal.locals = 2 := rfl
+  have absx : ((mx : Int) + 1).natAbs = mx + 1 := by omega
+  have absy : ((my : Int) + 1).natAbs = my + 1 := by omega
+  -- both are shown
+  obtain ⟨s, hs, rfl⟩ := set_some h3
+  obtain ⟨-, rfl⟩ := setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints vs]) rfl).symm.trans hs)
+  obtain ⟨hq4, rfl⟩ := require_some h4
+  have runx := has_run (setN vs) (mx + 1)
+  have runy := has_run (setN vs) (my + 1)
+  push_cast at runx runy
+  simp [Expr.eval, op_and, op_push, c9, runx, runy, loc, List.replicate, update] at hq4
+  have hSx : (setN vs).testBit (mx + 1) = true := hq4.1
+  have hSy : (setN vs).testBit (my + 1) = true := hq4.2
+  obtain ⟨w0, hw0, rfl⟩ := set_some h5
+  cases hw0
+  obtain ⟨hix, ix0, ix1, ex0, ex1⟩ := fw_get hw (m := mx) (by omega)
+  obtain ⟨hiy, iy0, iy1, ey0, ey1⟩ := fw_get hw (m := my) (by omega)
+  have gx0 : Op2.eval .get (pairValue wl[mx]) (.int 0) = some wl[mx][0].value := get_pair (l := wl[mx]) (k := 0) ix0
+  have gx1 : Op2.eval .get (pairValue wl[mx]) (.int 1) = some wl[mx][1].value := get_pair (l := wl[mx]) (k := 1) ix1
+  have gy0 : Op2.eval .get (pairValue wl[my]) (.int 0) = some wl[my][0].value := get_pair (l := wl[my]) (k := 0) iy0
+  have gy1 : Op2.eval .get (pairValue wl[my]) (.int 1) = some wl[my][1].value := get_pair (l := wl[my]) (k := 1) iy1
+  have na0 : Op2.eval .get (pairValue [a0, a1]) (.int 0) = some a0.value := rfl
+  have na1 : Op2.eval .get (pairValue [a0, a1]) (.int 1) = some a1.value := rfl
+  have nb0 : Op2.eval .get (pairValue [b0, b1]) (.int 0) = some b0.value := rfl
+  have nb1 : Op2.eval .get (pairValue [b0, b1]) (.int 1) = some b1.value := rfl
+  have ax : (mx : Int) + 1 + -1 = mx := by omega
+  have ay : (my : Int) + 1 + -1 = my := by omega
+  have dmx := hw.2 _ (List.getElem_mem hix)
+  have dmy := hw.2 _ (List.getElem_mem hiy)
+  have dx0 := dmx.2 _ (List.getElem_mem ix0)
+  have dx1 := dmx.2 _ (List.getElem_mem ix1)
+  have dy0 := dmy.2 _ (List.getElem_mem iy0)
+  have dy1 := dmy.2 _ (List.getElem_mem iy1)
+  obtain ⟨hq6, rfl⟩ := require_some h6
+  simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ax, get_ws hix, gx0, gx1, c44, one, numEqual_run, loc, List.replicate,
+    update] at hq6
+  have x1t := (feq_iff (a := wl[mx][0]) (b := fone) (by omega) (by decide)).mp hq6.1
+  have x1f := (feq_iff (a := wl[mx][1]) (b := fone) (by omega) (by decide)).mp hq6.2
+  rw [fone_num] at x1t x1f
+  obtain ⟨hq7, rfl⟩ := require_some h7
+  let wl' := (wl.set mx [a0, a1]).set my [b0, b1]
+  have hix' : mx < (wl.set mx [a0, a1]).length := by rw [List.length_set]; exact hix
+  have hiy' : my < (wl.set mx [a0, a1]).length := by rw [List.length_set]; exact hiy
+  have hput1 : Value.put (pairValue [a0, a1]) [.int mx] (wsValue wl) = some (wsValue (wl.set mx [a0, a1])) := put_map pairValue wl hix rfl
+  have hput2 : Value.put (pairValue [b0, b1]) [.int my] (wsValue (wl.set mx [a0, a1])) = some (wsValue wl') :=
+    put_map pairValue (wl.set mx [a0, a1]) hiy' rfl
+  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, op_get, ax, update, hput1, loc, List.replicate] at h8
+  subst h8
+  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, op_get, ay, update, hput2, loc, List.replicate] at h9
+  subst h9
+  have hw' : OkW n wl' := ⟨by simp only [wl', List.length_set]; exact hw.1, fun l hl => by
+    rcases List.mem_or_eq_of_mem_set hl with hl | rfl
+    · rcases List.mem_or_eq_of_mem_set hl with hl | rfl
+      · exact hw.2 l hl
+      · exact ⟨rfl, by intro q hq; rcases List.mem_cons.mp hq with rfl | hq; exact da0; rcases List.mem_cons.mp hq with rfl | hq; exact da1; cases hq⟩
+    · exact ⟨rfl, by intro q hq; rcases List.mem_cons.mp hq with rfl | hq; exact db0; rcases List.mem_cons.mp hq with rfl | hq; exact db1; cases hq⟩⟩
+  have ho : ∀ u b, 1 ≤ u → u ≠ mx + 1 → u ≠ my + 1 → wfun wl' u b = wfun wl u b := by
+    intro u b h1 hnx hny
+    have : wl'.getD (u - 1) [] = wl.getD (u - 1) [] := by
+      simp only [wl', List.getD_eq_getElem?_getD]
+      rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega)]
+    unfold wfun fw
+    rw [this]
+  have newx : ∀ b, fw wl' (mx + 1) b = if b then a0 else a1 := by
+    intro b
+    have : wl'[mx]?.getD [] = [a0, a1] := by
+      simp only [wl']
+      rw [List.getElem?_set_ne (fun e => hne e.symm), List.getElem?_set_self hix]; rfl
+    cases b <;> simp [fw, List.getD_eq_getElem?_getD, this]
+  have newy : ∀ b, fw wl' (my + 1) b = if b then b0 else b1 := by
+    intro b
+    have : wl'[my]?.getD [] = [b0, b1] := by
+      simp only [wl']
+      rw [List.getElem?_set_self hiy']; rfl
+    cases b <;> simp [fw, List.getD_eq_getElem?_getD, this]
+  have hwx : ∀ b, wfun wl (mx + 1) b = 1 := by
+    intro b
+    cases b
+    · show (fw wl (mx + 1) false).num = 1; rw [ex1]; exact x1f
+    · show (fw wl (mx + 1) true).num = 1; rw [ex0]; exact x1t
+  have two {z : Value} {a b : Int} {k : Int} (z1 : Op2.eval .get (cls ds) (.int k) = some z) (z2 : ints [a, b] = z) : [a, b] ∈ ds := by
+    obtain ⟨d, hd, e⟩ := get_cls_some z1
+    rw [ints_inj (z2.trans e)]; exact hd
+  have model {c : List Int} (hmem : c ∈ ds) (τ : Assignment) (hτ : cnf τ cs1 = true) : clause τ c = true :=
+    List.all_eq_true.mp (hf τ hτ) _ hmem
+  refine ⟨n, cs1, vs, wl', x, hc1, hv, hw', hd, ?_, ?_⟩
+  · rw [ex, (countF_num hw cs1 _).2, (countF_num hw' cs1 _).2]
+    rcases or_true hq2 with hq | hq
+    · obtain ⟨hq, s3⟩ := and_true hq
+      obtain ⟨s1, s2⟩ := and_true hq
+      cases same_int (a := flip) (b := 0) s1 rfl rfl
+      obtain ⟨z, z1, z2⟩ := eq_true s2
+      ev_at z2 []
+      ev_at z1 []
+      have m1 := two (a := -((mx : Int) + 1)) (b := (my : Int) + 1) z1 (by rw [← z2]; simp [ints] <;> omega)
+      obtain ⟨z, z1, z2⟩ := eq_true s3
+      ev_at z2 []
+      ev_at z1 []
+      have m2 := two (a := (mx : Int) + 1) (b := -((my : Int) + 1)) z1 (by rw [← z2]; simp [ints] <;> omega)
+      simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ay, get_ws hiy, gy0, gy1, na0, na1, nb0, nb1, c43, c44, numEqual_run,
+        numMul_run, loc, List.replicate, update] at hq7
+      have y0 := (feq_iff (a := wl[my][0]) (b := fmul b0 a0) (by omega) (by have := fmul_den db0 da0; omega)).mp hq7.1
+      have y1 := (feq_iff (a := wl[my][1]) (b := fmul b1 a1) (by omega) (by have := fmul_den db1 da1; omega)).mp hq7.2
+      rw [fmul_num (by omega) (by omega)] at y0 y1
+      refine (total_equal (pos := true) (x := mx + 1) (y := my + 1) hc1 (by omega) (by omega) (by omega) (by omega) (by omega) hSx hSy
+        (fun τ hτ => ?_) hwx (fun b => ?_) (fun u b h1 hnx hny => ho u b h1 hnx hny)).symm
+      · have := equal_of_clauses (a := (mx : Int) + 1) (b := (my : Int) + 1) (by omega) (by omega) (model m1 τ hτ) (model m2 τ hτ)
+        rwa [absx, absy] at this
+      · cases b
+        · show (fw wl (my + 1) false).num = (fw wl' (my + 1) false).num * (fw wl' (mx + 1) (false == true)).num
+          rw [ey1, newy, newx]; exact y1
+        · show (fw wl (my + 1) true).num = (fw wl' (my + 1) true).num * (fw wl' (mx + 1) (true == true)).num
+          rw [ey0, newy, newx]; exact y0
+    · obtain ⟨hq, s3⟩ := and_true hq
+      obtain ⟨s1, s2⟩ := and_true hq
+      cases same_int (a := flip) (b := 1) s1 rfl rfl
+      obtain ⟨z, z1, z2⟩ := eq_true s2
+      ev_at z2 []
+      ev_at z1 []
+      have m1 := two (a := -((mx : Int) + 1)) (b := -((my : Int) + 1)) z1 (by rw [← z2]; simp [ints] <;> omega)
+      obtain ⟨z, z1, z2⟩ := eq_true s3
+      ev_at z2 []
+      ev_at z1 []
+      have m2 := two (a := (mx : Int) + 1) (b := (my : Int) + 1) z1 (by rw [← z2]; simp [ints] <;> omega)
+      simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ay, get_ws hiy, gy0, gy1, na0, na1, nb0, nb1, c43, c44, numEqual_run,
+        numMul_run, loc, List.replicate, update] at hq7
+      have y0 := (feq_iff (a := wl[my][0]) (b := fmul b0 a1) (by omega) (by have := fmul_den db0 da1; omega)).mp hq7.1
+      have y1 := (feq_iff (a := wl[my][1]) (b := fmul b1 a0) (by omega) (by have := fmul_den db1 da0; omega)).mp hq7.2
+      rw [fmul_num (by omega) (by omega)] at y0 y1
+      refine (total_equal (pos := false) (x := mx + 1) (y := my + 1) hc1 (by omega) (by omega) (by omega) (by omega) (by omega) hSx hSy
+        (fun τ hτ => ?_) hwx (fun b => ?_) (fun u b h1 hnx hny => ho u b h1 hnx hny)).symm
+      · have := opposite_of_clauses (a := (mx : Int) + 1) (b := (my : Int) + 1) (by omega) (by omega) (model m1 τ hτ) (model m2 τ hτ)
+        rwa [absx, absy] at this
+      · cases b
+        · show (fw wl (my + 1) false).num = (fw wl' (my + 1) false).num * (fw wl' (mx + 1) (false == false)).num
+          rw [ey1, newy, newx]; exact y1
+        · show (fw wl (my + 1) true).num = (fw wl' (my + 1) true).num * (fw wl' (mx + 1) (true == false)).num
+          rw [ey0, newy, newx]; exact y0
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [warjun.wequal, Expr.eval, op_get, op_push, get0, get1, wproblemValue, wl']
+
 /-! All functions -/
 
 /-- Where function `i` of `arjun.lib` is in `warjun.lib`. -/
@@ -323,7 +527,7 @@ theorem has_arjun : Imports arjun.lib warjun.lib atArjun := Library.imports_ok (
 set_option maxRecDepth 100000 in
 theorem admitted : warjun.lib.Admitted := by
   refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 97 := hi
+  have hi : i < 98 := hi
   by_cases h1 : i < 70
   · exact has_weights.admitted Weights.admitted (i := i) h1
   · by_cases h2 : i < 90
@@ -331,8 +535,8 @@ theorem admitted : warjun.lib.Admitted := by
       rw [show atArjun (i - 28) = i by unfold atArjun; rw [if_neg (by omega)]; omega] at this
       exact this
     · intro f run hf hr hc
-      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 ∨ i = 97 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · cases hf; cases hr; exact wany_ok rfl rfl
       · cases hf; cases hc
       · cases hf; cases hr; exact wreproject_ok rfl rfl
@@ -340,5 +544,6 @@ theorem admitted : warjun.lib.Admitted := by
       · cases hf; cases hc
       · cases hf; cases hc
       · cases hf; cases hr; exact wfree_ok rfl
+      · cases hf; cases hr; exact wequal_ok rfl rfl
 
 end Cert.Warjun

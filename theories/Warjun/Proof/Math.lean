@@ -325,4 +325,26 @@ theorem total_det {cs : List (List Int)} {n A B : Nat} (hc : InScope n cs) (hAB 
   · simp
   · simp [sub hA]
 
+/-- Two clauses that say that two variables are equal. -/
+theorem equal_of_clauses {τ : Assignment} {a b : Int} (ha : 0 < a) (hb : 0 < b) (h1 : clause τ [-a, b] = true)
+    (h2 : clause τ [a, -b] = true) : τ a.natAbs = (τ b.natAbs == true) := by
+  have n1 : -a < 0 := by omega
+  have n2 : ¬ a < 0 := by omega
+  have n3 : -b < 0 := by omega
+  have n4 : ¬ b < 0 := by omega
+  simp only [clause, lit, List.any_cons, List.any_nil, Bool.or_false, n1, n2, n3, n4, ite_true, ite_false, Int.natAbs_neg] at h1 h2
+  revert h1 h2
+  cases τ a.natAbs <;> cases τ b.natAbs <;> simp
+
+/-- Two clauses that say that two variables are opposite. -/
+theorem opposite_of_clauses {τ : Assignment} {a b : Int} (ha : 0 < a) (hb : 0 < b) (h1 : clause τ [-a, -b] = true)
+    (h2 : clause τ [a, b] = true) : τ a.natAbs = (τ b.natAbs == false) := by
+  have n1 : -a < 0 := by omega
+  have n2 : ¬ a < 0 := by omega
+  have n3 : -b < 0 := by omega
+  have n4 : ¬ b < 0 := by omega
+  simp only [clause, lit, List.any_cons, List.any_nil, Bool.or_false, n1, n2, n3, n4, ite_true, ite_false, Int.natAbs_neg] at h1 h2
+  revert h1 h2
+  cases τ a.natAbs <;> cases τ b.natAbs <;> simp
+
 end Cert.Warjun
