@@ -153,5 +153,4 @@ and say how they are written (`Formula.value` or `Formula.signed`, see `certifie
 
 ## Not there yet
 
-Ganak does not write certificates for `weights.lib` or `warjun.lib` yet; `tools/weighted_cert.py` and `tools/warjun_cert.py` make them for small CNFs, for the tests. A weighted certificate
-starts from the formula of the input: the steps of Arjun (`arjun.lib`) have no weighted version yet. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.
+Ganak writes certificates for `warjun.lib` only for the search, without Arjun (`--unicert --arjun 0`, meelgroup/ganak#214); `tools/weighted_cert.py` and `tools/warjun_cert.py` make weighted certificates for small CNFs, for the tests. Arjun does not write its weighted steps yet, and a step that changes clauses (`wmove`) is not in the library. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

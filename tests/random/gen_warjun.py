@@ -1,6 +1,6 @@
 # Random small weighted formulas, with projection, and a certificate for warjun.lib from tools/warjun_cert.py. The formulas have
 # units, equal and opposite variables, variables in no clause and hidden variables, so that all steps are taken. The weights are
-# fractions, decimals and complex numbers. The weighted count must be that of brute force.
+# fractions, decimals and complex numbers, and some are 0. The weighted count must be that of brute force.
 # python3 tests/random/gen_warjun.py SEED N OUTDIR [ok|bad [BINARY]]     from the top of the repository, after tests/run.sh
 # With "bad", one number of each certificate is changed: the checker must refuse it, or still give the right count, which
 # may then be written in another way, such as [0, 0, 2] for 0.
@@ -48,7 +48,7 @@ if __name__ == "__main__":
         want = W.triple(W.brute(n, cls, show, weights))
         assert W.triple(x) == want, "the tool and brute force differ"
         lines = buf.getvalue().split("\n")
-        for f in ("wany", "wreproject", "wunit", "wequal", "wfree", "wunsat"):
+        for f in ("wany", "wreproject", "wunit", "wequal", "wfree", "wunsat", "wzero", "wunits"):
             steps[f] += any(f" := {f} " in l for l in lines)
         if bad:
             cand = [i for i, l in enumerate(lines) if " := literal " in l and re.search(r"\d", l.split(" ", 4)[-1])]

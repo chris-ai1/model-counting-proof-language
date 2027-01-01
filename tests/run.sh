@@ -156,4 +156,12 @@ t "REJECTED 79 := wreproject .. is refused" check-warjun tests/wreproject-weight
 t "REJECTED 27 := wany .. is refused" check-warjun tests/wany-shown.cert examples/warjun.cnf
 # The weight of the literal that is false in all models does not change the count, but it is part of the input.
 t "REJECTED the last entry is not an answer for this input" check-warjun tests/wunit-other.cert examples/warjun.cnf
+# Literals with the weight 0 (wzero): the count is that of the problem with unit clauses against them. The first certificate has
+# Arjun's steps for that problem, the second one only the search, for the problem that wunits makes.
+both "[3, 0, 14]" warjun examples/warjun-zero.cert examples/warjun-zero.cnf
+both "[3, 0, 14]" warjun examples/warjun-zero-plain.cert examples/warjun-zero.cnf
+# Unit clauses against other literals than the ones named, a literal whose weight is not 0, a literal of a hidden variable.
+t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-units.cert examples/warjun-zero.cnf
+t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-weight.cert examples/warjun-zero.cnf
+t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-hidden.cert examples/warjun-zero.cnf
 exit $bad

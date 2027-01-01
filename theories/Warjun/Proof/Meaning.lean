@@ -70,4 +70,41 @@ theorem unused_iff {cs : List (List Int)} {x : Nat} (h : unusedB cs x = true) : 
   simp at this
   omega
 
+/-! `against` and `zeros` -/
+
+theorem against_run (ls : List Int) : warjun.against.call [ints ls] = some (cls (against ls)) := by
+  refine (push_loop ls (fun l => ints [-l]) (E := fun a w => [ints ls, a, w]) (w := .int 0) ?_ ?_ ?_).elim
+    fun w h => call_run (seq_run rfl h) ?_
+  · exact places
+  · ev []
+  · intro k h a
+    have e : (0 : Int) + -1 * ls[k] = -ls[k] := by omega
+    ev [get_ints h, e]; rfl
+  · have : (against ls).map ints = ls.map fun l => ints [-l] := by simp [against]
+    simp only [cls, this]; rfl
+
+/-- Has each literal a shown variable, and the weight 0? -/
+def zerosB (wl : List (List Frac)) (S : Nat) (ls : List Int) : Bool :=
+  ls.all fun l => S.testBit l.natAbs && feq (swF wl S l) fzero
+
+theorem zeros_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat) {ls : List Int} (hs : Scope n ls) :
+    warjun.zeros.call [wsValue wl, .int S, ints ls] = some (.bool (zerosB wl S ls)) := by
+  have c9 : warjun.zeros.calls[9]? = some components.has.call := rfl
+  have c44 : warjun.zeros.calls[44]? = some weights.numEqual.call := rfl
+  have c60 : warjun.zeros.calls[60]? = some weights.shownWeight.call := rfl
+  have c72 : warjun.zeros.calls[72]? = some arjun.variable.call := rfl
+  have zero : Value.list #[.int 0, .int 0, .int 1] = fzero.value := rfl
+  refine (all_loop ls (fun l => S.testBit l.natAbs && feq (swF wl S l) fzero) (b := true)
+    (E := fun a w => [wsValue wl, .int S, ints ls, a, w]) (w := .int 0) ?_ ?_ ?_).elim fun w h =>
+      call_run (seq_run (e := [wsValue wl, .int S, ints ls, .bool true, .int 0]) ?_ h) ?_
+  · exact places
+  · ev []
+  · intro k h b
+    have hl := hs ls[k] (List.getElem_mem h)
+    have run := has_run S ls[k].natAbs
+    simp [Expr.eval, op_get, op_push, op_and, get_ints h, c9, c44, c60, c72, Arjun.variable_run, run, zero,
+      shownWeight_run hw S hl.1 hl.2, numEqual_run]
+  · rw [exec_put]; ev [warjun.zeros, List.replicate]
+  · simp [warjun.zeros, Expr.eval, zerosB]
+
 end Cert.Warjun

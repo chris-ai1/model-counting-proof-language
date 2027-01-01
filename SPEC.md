@@ -520,7 +520,7 @@ variables, and what Arjun does to a weighted problem. It is proven (`CountsWeigh
     import arjun
     answer Weighted
 
-It has no record of its own. Each function but `wany` takes the answer for the problem after a step, and gives the answer for the
+It has no record of its own. Each function but `wany` and `wunits` takes the answer for the problem after a step, and gives the answer for the
 problem before it. So a certificate has these lines after the search, in the opposite order, and the last one is for the input.
 
 | Function | Gives | If |
@@ -530,6 +530,8 @@ problem before it. So a certificate has these lines after the search, in the opp
 | `wunit(D, i, c, v, side, pair)` | the answer for the problem where `v` has the weights `pair`, times the weight of the literal | clause `i` of `D` is `[v]` (`side` 0) or `[-v]` (`side` 1), `v` is shown, and in `c` this literal has the weight 1 |
 | `wequal(D, i, j, c, x, y, flip, px, py)` | the answer for the problem where `x` and `y` have the weights `px` and `py` | clauses `i` and `j` of `D` are `[-x, y]` and `[x, -y]` (`flip` 0) or `[-x, -y]` and `[x, y]` (`flip` 1), both are shown, and in `c`, `x` has 1 and 1 and each literal of `y` has its weight of `py` times that of the literal of `x` that is true with it |
 | `wfree(c, v, show)` | the answer for the problem with `show`, times the sum of both weights of `v` | `v` is in no clause, and `show` is the shown variables of `c`, and `v` |
+| `wunits(P, lits)` | `P` with a unit clause `[-l]` for each literal `l` of `lits`, after its own clauses. Says nothing about its count | |
+| `wzero(c, P, lits)` | the answer for `P`, with the number of `c` | `c` is the answer for `wunits(P, lits)`, and each literal of `lits` has a shown variable and the weight 0 |
 
 `D` is an `Implied`, so the clauses of a unit or of two equal variables can be learnt ones. `d` comes from `determined` of `arjun.lib`.
 

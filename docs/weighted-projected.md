@@ -43,7 +43,7 @@ a step and gives the answer for the problem before it. `D` is an `Implied`, so c
 | A shown variable that the others determine leaves the shown ones, or a hidden one joins them (minimal and extended independent set) | only if its weights are 1 and 1. Otherwise its weight is lost, or counted twice. Arjun keeps every variable with a weight shown | `wreproject(d, c, show)`, with `determined` of `arjun.lib` | proven |
 | A shown variable equal to a hidden one, where the hidden one stays | yes, in three steps: the hidden one becomes shown (`wreproject`), takes the weights (`wequal`), and the first one is hidden (`wreproject`) | as above | proven, by the three |
 | Clauses change, and the shown variables and their weights stay: a hidden variable is eliminated, clauses are subsumed, strengthened, added or taken away as blocked, new hidden variables are defined (SBVA), and all that CryptoMiniSat does to clauses | yes, if the set of ways stays the same. The same number of ways is not enough: `x` and `-x` have one way each | `wmove`, see below | missing |
-| A literal with the weight 0 gets a unit clause for its negation (`set_zero_weight_lits`) | yes, but the set of ways changes: the ways that go have the weight 0 | `wzero`, see below | missing |
+| A literal with the weight 0 gets a unit clause for its negation (`set_zero_weight_lits`) | yes, but the set of ways changes: the ways that go have the weight 0 | `wzero(c, P, lits)`, see below | proven |
 | A shown variable that can be flipped in each model, together with hidden ones (`flips` of `arjun.lib`) | yes, with the sum of its two weights in place of 2 | `wflips` | missing; after `wmove` it is `wfree` |
 | Variables get other numbers | yes | none: a certificate keeps the numbers of the input, as without weights | |
 
@@ -65,9 +65,18 @@ both. So the certificate keeps Arjun's lines as they are, and adds one `wfollows
 Work: the proof of `follows` gives a map from ways to ways already; what is new is the step from equal numbers to equal sets,
 and weights for two formulas with different numbers of variables. About 3 to 5 days.
 
-**`wzero`.** Either a function that takes the unit clauses away again (the ways that come back have the weight 0), or, closer to
-what the search does, a `wsplit` with one side only, for a decision whose other literal has the weight 0. The second needs no
-change of the formula, and is about 1 to 2 days: it is `wimply` with one more case.
+**`wzero(c, P, lits)`: literals with the weight 0.** It takes the unit clauses away again: `c` is the answer for
+`wunits(P, lits)`, which is `P` with a unit clause against each of the literals after its own clauses, and the result is the
+answer for `P`, with the same number. The checks: each literal has a shown variable, and the weight 0. The ways that come back
+are those in which one of the literals is true, and each has the weight 0 (`total_zero`). It is the one function of `warjun.lib`
+that changes the formula, and it takes all literals at once, so the formulas are compared one time only. The other steps, and
+the search, are then for the formula with the units: such a unit is a `wunit` like any other, and the search never decides its
+variable. So a certificate has `wzero` as its last line.
+
+The other way would be a `wsplit` with one side only, for a decision whose other literal has the weight 0. It needs no change
+of the formula, but a `WComponent` would then have to allow a way outside its set if the weight of the way is 0, which changes
+the invariant of `weights.lib` and all its proofs. It is not needed: a search that does not add the units can decide such a
+variable as any other, and gets 0 for one side. Ganak does this with `--unicert`.
 
 ## 3. The search
 
@@ -142,7 +151,7 @@ The rule: the checker computes what takes one pass, and gets a hint where it wou
 
 ## 6. What is built
 
-`theories/Warjun/warjun.lib`, with `answer Weighted`, imports `weights` and `arjun`. All five functions are proven in Lean without
+`theories/Warjun/warjun.lib`, with `answer Weighted`, imports `weights` and `arjun`. All six functions are proven in Lean without
 `sorry`, and `check-warjun` prints `PROVEN`. `theories/Warjun/Proof/Math.lean` has the mathematics, without the language:
 
 | Lemma | Says |
@@ -151,6 +160,7 @@ The rule: the checker computes what takes one pass, and gets a hint where it wou
 | `total_models` | if the weight of each model changes by the factor `c`, so does the weighted count |
 | `total_unit`, `total_equal` | units and equal variables, from `total_models` |
 | `total_unused` | a shown variable in no clause |
+| `total_zero` | unit clauses against literals of shown variables with the weight 0 |
 | `total_hide`, `total_det` | a determined variable with the weights 1 and 1, and a set of them |
 
 `tools/warjun_cert.py` writes certificates for small CNFs: it takes the steps of section 2 that it can read off the clauses,
@@ -162,8 +172,8 @@ and changes one number in each certificate.
 
 | | Work | Gives |
 |---|---|---|
-| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | 3 to 5 days. Weighted search runs are `PROVEN` with `--arjun 0` |
-| 2 | `wzero`: a decision with a literal of weight 0 | 1 to 2 days. Needed for 1 on inputs with a weight 0 |
+| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | done in meelgroup/ganak#214 (draft). Weighted search runs are `PROVEN` with `--arjun 0`; with Arjun the run is uncertified |
+| 2 | `wzero`: unit clauses against literals of weight 0 | done. Ganak's search with `--unicert` does not add these units, so it needs `wzero` only once Arjun's part is written |
 | 3 | Arjun writes `wunit`, `wequal`, `wfree` and `wreproject` at the places where it changes weights (`SimplifiedCNF::get_cnf` and around it) | 3 to 4 days |
 | 4 | `wmove`, for steps that change clauses | 3 to 5 days. With 3: weighted runs with Arjun are `PROVEN` |
 | 5 | Weighted tables | 4 to 6 days. #178, weighted cases of #197, #198, #203 |

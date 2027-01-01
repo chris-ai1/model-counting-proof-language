@@ -515,6 +515,63 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
   · refine Option.some.inj (hr.symm.trans ?_)
     simp [warjun.wequal, Expr.eval, op_get, op_push, get0, get1, wproblemValue, wl']
 
+/-! `wzero` -/
+
+theorem cat_cls (a b : List (List Int)) : Op2.eval .cat (cls a) (cls b) = some (cls (a ++ b)) := by simp [cls, Op2.eval]
+
+include hN in
+theorem wzero_ok : Keeps C warjun.wzero warjun.wzero.call := by
+  intro args r ha h
+  refine (weighted_iff hN).mpr ?_
+  obtain ⟨a0, a1, a2, rfl, hy, hp, hz⟩ := promised3 ha
+  obtain ⟨n, cs', vs', wl', x, hc, hv, hw, hd, ex, rfl⟩ := (weighted_iff hN).mp hy
+  obtain ⟨m, cs, vs, wl, rfl⟩ := wproblem_ok.mp hp
+  obtain ⟨ls, rfl⟩ := (ints_ok _).mp hz
+  obtain ⟨env, h, hr⟩ := call_some h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨e2, h2, h3⟩ := seq_some h
+  obtain ⟨q, hq, rfl⟩ := set_some h1
+  ev_at hq [wproblemValue]
+  subst hq
+  have loc : warjun.wzero.locals = 1 := rfl
+  have c16 : warjun.wzero.calls[16]? = some components.setOf.call := rfl
+  have c98 : warjun.wzero.calls[98]? = some warjun.against.call := rfl
+  have c99 : warjun.wzero.calls[99]? = some warjun.zeros.call := rfl
+  obtain ⟨hq, rfl⟩ := require_some h2
+  obtain ⟨hq, q3⟩ := and_true hq
+  obtain ⟨q1, q2⟩ := and_true hq
+  obtain ⟨rfl, rfl⟩ := same_cnf (n := n) (cs := cs') (m := m) (ds := cs ++ against ls) q1
+    (by ev [loc, List.replicate, wproblemValue]) (by ev [loc, List.replicate, wproblemValue, cnfValue, c98, against_run, cat_cls])
+  obtain ⟨z, z1, z2⟩ := eq_true q2
+  ev_at z1 [loc, List.replicate, wproblemValue]
+  ev_at z2 [loc, List.replicate, wproblemValue]
+  cases ints_inj (z1.trans z2.symm)
+  have ew := same_ws (a := wl') (b := wl) q3 (by ev [loc, List.replicate, wproblemValue]) (by ev [loc, List.replicate, wproblemValue])
+  subst ew
+  -- the literals are those of the unit clauses, so they are variables of the formula
+  have hs : Scope n ls := by
+    intro l hl
+    have := hc [-l] (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩)) (-l) (by simp)
+    exact ⟨by omega, by simpa using this.2⟩
+  obtain ⟨hq, rfl⟩ := require_some h3
+  ev_at hq [loc, List.replicate, wproblemValue, c16, c99, setOf_run hv, zeros_run hw (setN vs') hs]
+  have hz : ∀ l ∈ ls, (setN vs').testBit l.natAbs = true ∧ wfun wl' l.natAbs (decide (0 < l)) = 0 := by
+    intro l hl
+    have := List.all_eq_true.mp hq l hl
+    obtain ⟨t1, t2⟩ := Bool.and_eq_true _ _ ▸ this
+    refine ⟨t1, ?_⟩
+    unfold swF at t2
+    rw [if_pos t1] at t2
+    have := (feq_iff (a := fw wl' l.natAbs (decide (0 < l))) (b := fzero) (by have := fw_den hw l.natAbs (decide (0 < l)); omega)
+      (by decide)).mp t2
+    rw [fzero_num] at this
+    exact this
+  refine ⟨n, cs, vs', wl', x, fun c h => hc c (List.mem_append_left _ h), hv, hw, hd, ?_, ?_⟩
+  · rw [ex, (countF_num hw _ _).2, (countF_num hw _ _).2]
+    exact total_zero hc hz
+  · refine Option.some.inj (hr.symm.trans ?_)
+    simp [warjun.wzero, Expr.eval, op_get, op_push, get0, get1, wproblemValue, loc, List.replicate]
+
 /-! All functions -/
 
 /-- Where function `i` of `arjun.lib` is in `warjun.lib`. -/
@@ -527,7 +584,7 @@ theorem has_arjun : Imports arjun.lib warjun.lib atArjun := Library.imports_ok (
 set_option maxRecDepth 100000 in
 theorem admitted : warjun.lib.Admitted := by
   refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 98 := hi
+  have hi : i < 102 := hi
   by_cases h1 : i < 70
   · exact has_weights.admitted Weights.admitted (i := i) h1
   · by_cases h2 : i < 90
@@ -535,8 +592,8 @@ theorem admitted : warjun.lib.Admitted := by
       rw [show atArjun (i - 28) = i by unfold atArjun; rw [if_neg (by omega)]; omega] at this
       exact this
     · intro f run hf hr hc
-      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 ∨ i = 97 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 ∨ i = 97 ∨ i = 98 ∨ i = 99 ∨ i = 100 ∨ i = 101 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · cases hf; cases hr; exact wany_ok rfl rfl
       · cases hf; cases hc
       · cases hf; cases hr; exact wreproject_ok rfl rfl
@@ -545,5 +602,9 @@ theorem admitted : warjun.lib.Admitted := by
       · cases hf; cases hc
       · cases hf; cases hr; exact wfree_ok rfl
       · cases hf; cases hr; exact wequal_ok rfl rfl
+      · cases hf; cases hc
+      · cases hf; cases hc
+      · cases hf; cases hc
+      · cases hf; cases hr; exact wzero_ok rfl
 
 end Cert.Warjun

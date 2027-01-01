@@ -102,3 +102,32 @@ fn wequal(D: Implied, i: int, j: int, c: Weighted, x: int, y: int, flip: int, px
   w[x - 1] := px
   w[y - 1] := py
   return Weighted(WProblem(c.problem.formula, c.problem.show, w), c.n)
+
+# Literals with the weight 0.
+
+# For each literal, the clause that says that it is false.
+fn against(lits: list(int)) -> list(list(int)):
+  us := []
+  for k < len(lits):
+    us := push(us, [0 - lits[k]])
+  return us
+
+# Has each of the literals a shown variable, and the weight 0?
+fn zeros(weights: list(list(Num)), show: int, lits: list(int)) -> bool:
+  all := true
+  for k < len(lits):
+    all := all and (has(show, variable(lits[k])) and numEqual(shownWeight(weights, show, lits[k]), Num(0, 0, 1)))
+  return all
+
+# P with a unit clause against each of the literals, after its own clauses. This says nothing about its count; wzero does.
+fn wunits(P: WProblem, lits: list(int)) -> WProblem:
+  return WProblem(Formula(P.formula.nvars, P.formula.clauses ++ against(lits)), P.show, P.weights)
+
+# Literals of shown variables that have the weight 0: a way in which one of them is true adds nothing to the weighted count. So
+# P has the weighted count of wunits(P, lits), where these ways are gone, and c is the answer for that problem. This is what
+# Arjun and Ganak do with such literals before anything else, so a certificate has this line last.
+fn wzero(c: Weighted, P: WProblem, lits: list(int)) -> Weighted:
+  Q := c.problem
+  require Q.formula == Formula(P.formula.nvars, P.formula.clauses ++ against(lits)) and Q.show == P.show and Q.weights == P.weights
+  require zeros(P.weights, setOf(P.formula.nvars, P.show), lits)
+  return Weighted(P, c.n)

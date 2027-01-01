@@ -325,6 +325,60 @@ theorem total_det {cs : List (List Int)} {n A B : Nat} (hc : InScope n cs) (hAB 
   · simp
   · simp [sub hA]
 
+/-! Literals with the weight 0 -/
+
+/-- For each literal, the clause that says that it is false. -/
+def against (ls : List Int) : List (List Int) := ls.map fun l => [-l]
+
+/-- Unit clauses against literals of shown variables whose weight is 0: the weighted count is the same. The ways that are gone
+are those in which one of these literals is true, and such a way has the weight 0. -/
+theorem total_zero {cs : List (List Int)} {n S : Nat} {ls : List Int} (hu : InScope n (cs ++ against ls)) {w : Nat → Bool → Num}
+    (hz : ∀ l ∈ ls, S.testBit l.natAbs = true ∧ w l.natAbs (decide (0 < l)) = 0) :
+    total n S w (ext (cs ++ against ls) n S) = total n S w (ext cs n S) := by
+  have hc : InScope n cs := fun c h => hu c (List.mem_append_left _ h)
+  unfold total
+  refine sumOn_congr (fun σ => ?_) _
+  cases e' : ext (cs ++ against ls) n S σ <;> cases e : ext cs n S σ
+  · rfl
+  · simp only [Bool.false_eq_true, ite_false, ite_true]
+    obtain ⟨τ, hτ, ha⟩ := (ext_model hc).mp e
+    -- τ is no model of the unit clauses, so one of the literals is true in it
+    have hno : cnf τ (against ls) = false := by
+      cases h : cnf τ (against ls)
+      · rfl
+      · have : ext (cs ++ against ls) n S σ = true :=
+          (ext_model hu).mpr ⟨τ, by unfold cnf at hτ h ⊢; rw [List.all_append, hτ, h]; rfl, ha⟩
+        rw [e'] at this; cases this
+    have : ∃ l ∈ ls, lit τ (-l) = false := by
+      unfold cnf against at hno
+      have := List.all_eq_false.mp hno
+      obtain ⟨c, hc', hcl⟩ := this
+      obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hc'
+      refine ⟨l, hl, ?_⟩
+      simpa [clause] using hcl
+    obtain ⟨l, hl, hf⟩ := this
+    have hs : Scope n [-l] := hu _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩))
+    have h0 : l ≠ 0 := by have := (hs (-l) (by simp)).1; omega
+    have hn : l.natAbs ≤ n := by have := (hs (-l) (by simp)).2; simpa using this
+    have ht : lit τ l = true := by
+      unfold lit at hf ⊢
+      by_cases hneg : l < 0
+      · have : ¬ (-l < 0) := by omega
+        simp only [this, hneg, ite_true, ite_false, Int.natAbs_neg] at hf ⊢
+        simp [hf]
+      · have : -l < 0 := by omega
+        simp only [this, hneg, ite_true, ite_false, Int.natAbs_neg] at hf ⊢
+        simpa using hf
+    have hx : 1 ≤ l.natAbs := by omega
+    have hS := (hz l hl).1
+    have hσ : σ l.natAbs = decide (0 < l) := (ha _ ⟨hx, hn, hS⟩).trans (fix_true h0 ht)
+    rw [(wt_one (w := w) hS σ n).1 hn hx, hσ, (hz l hl).2, mul_zero]
+  · obtain ⟨τ, hτ, ha⟩ := (ext_model hu).mp e'
+    have : ext cs n S σ = true :=
+      (ext_model hc).mpr ⟨τ, by unfold cnf at hτ ⊢; rw [List.all_append] at hτ; exact (Bool.and_eq_true _ _ ▸ hτ).1, ha⟩
+    rw [e] at this; cases this
+  · rfl
+
 /-- Two clauses that say that two variables are equal. -/
 theorem equal_of_clauses {τ : Assignment} {a b : Int} (ha : 0 < a) (hb : 0 < b) (h1 : clause τ [-a, b] = true)
     (h2 : clause τ [a, -b] = true) : τ a.natAbs = (τ b.natAbs == true) := by

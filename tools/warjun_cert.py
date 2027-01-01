@@ -10,6 +10,8 @@ It does to the problem what Arjun does to a weighted one, then searches, and the
     the formula make equal or opposite
     such variables need not be shown           (wreproject, with `determined` of arjun.lib)
     a shown variable that is in no clause      the sum of its weights is a factor (wfree)
+    a literal with the weight 0                a unit clause against it, before all other steps (wzero). With --plain, the
+                                               search is for the problem that wunits makes
 
     --opt     the search also decides hidden variables that are equal or opposite to a shown one (wreproject, the other way)
     --any     what is left below the shown variables is counted without weights, by a search of components.lib that decides
@@ -253,11 +255,21 @@ class Writer:
 
     def run(self):
         n = self.n
+        # Literals with the weight 0 first: the other steps, and the search, are for the formula with unit clauses against them.
+        zero = [l for v in self.S0 for l in (v, -v) if self.w0[v - 1][0 if l > 0 else 1] == ZERO]
+        before = self.F0
+        if zero:
+            self.F0 = before + [[-l] for l in zero]
         S, w = self.simplify()
         self.shown, self.weights = S, w
         self.clauses = [list(c) for c in self.F0]
         self.order = S + [v for v in range(1, n + 1) if v not in S]
-        self.P = self.literal('WProblem', [[n, self.F0], S, [pair(p) for p in w]])
+        if zero:
+            P0 = self.literal('WProblem', [[n, before], self.S0, [pair(p) for p in self.w0]])
+        if zero and self.plain:
+            self.P = self.call('wunits', P0, self.ints(zero))
+        else:
+            self.P = self.literal('WProblem', [[n, self.F0], S, [pair(p) for p in w]])
         self.Fe = self.call('wformula', self.P)
         self.D = self.D0 = self.call('start', self.Fe)
         self.X = self.call('index', self.D)
@@ -289,6 +301,8 @@ class Writer:
                 c = self.call('wunit', self.D0, self.int(i), c, self.int(v), self.int(side), self.literal('list(Num)', pair(p)))
                 x = mul(x, p[side])
             c = self.call('renumber', c, self.literal('Num', triple(x)))
+        if zero:
+            self.call('wzero', c, P0, self.ints(zero))
         return x
 
 
