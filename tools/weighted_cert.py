@@ -118,7 +118,7 @@ def read(path):
     weights = []
     for v in range(1, n + 1):
         p, q = given.get(v), given.get(-v)
-        if p is None and q is None:
+        if (p is None and q is None) or v not in shown:     # a weight of a hidden variable does not count
             p, q = ONE, ONE
         elif q is None:
             q = (1 - p[0], -p[1])
@@ -126,6 +126,18 @@ def read(path):
             p = (1 - q[0], -q[1])
         weights.append((p, q))
     return n, clauses, shown, weights
+
+
+def read_factor(path):
+    """The factor of the lines 'c MUST MULTIPLY BY FACTOR 0': the last one counts. None if there is none."""
+    f = None
+    for line in open(path):
+        ws = line.split()
+        if ws[:4] == ['c', 'MUST', 'MULTIPLY', 'BY']:
+            if len(ws) < 6 or ws[-1] != '0':
+                raise ValueError(line)
+            f = weight(''.join(ws[4:-1]))
+    return f
 
 
 def data(x):

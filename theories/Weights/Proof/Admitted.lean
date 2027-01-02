@@ -441,11 +441,6 @@ theorem wsplit_ok : Keeps C weights.wsplit weights.wsplit.call := by
       numMul_run, numAdd_run]
     rfl
 
-theorem promised4 {C : Calls} {t1 t2 t3 t4 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4] args) :
-    ∃ a b c d, args = [a, b, c, d] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d := by
-  match args, h with
-  | [a, b, c, d], h => exact ⟨a, b, c, d, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
-
 include hN in
 theorem scale_ok : Keeps C weights.scale weights.scale.call := by
   intro args r ha h
