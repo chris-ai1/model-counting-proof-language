@@ -10,33 +10,46 @@ set_option linter.unusedSimpArgs false
 
 load_library warjun
 
-/-! `plain` -/
+/-! `among` and `plain` -/
 
-/-- Has each variable that is in `B` but not in `A` the weights 1 and 1? -/
-def plainB (wl : List (List Frac)) (A B : Nat) : Bool :=
-  (List.range wl.length).all fun k => A.testBit (k + 1) || !B.testBit (k + 1) ||
-    (feq (fw wl (k + 1) true) fone && feq (fw wl (k + 1) false) fone)
+theorem among_run (vs : List Int) (v : Int) : warjun.among.call [ints vs, .int v] = some (.bool (decide (v ∈ vs))) := by
+  refine (any_loop vs (fun w => decide (w = v)) (E := fun a w => [ints vs, .int v, a, w]) (w := .int 0) places ?_ ?_).elim
+    fun w h => call_run (seq_run rfl h) ?_
+  · ev []
+  · intro k h b
+    simp [Expr.eval, op_get, op_eq, get_ints h]
+  · have : vs.any (fun w => decide (w = v)) = decide (v ∈ vs) := Bool.eq_iff_iff.mpr (by simp [List.any_eq_true])
+    simp [warjun.among, Expr.eval, this]
 
-theorem plain_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (A B : Nat) :
-    warjun.plain.call [wsValue wl, .int A, .int B] = some (.bool (plainB wl A B)) := by
+/-- Has each variable of `vs` that is in `B` but not in `A` the weights 1 and 1? -/
+def plainB (wl : List (List Frac)) (A B : Nat) (vs : List Int) : Bool :=
+  vs.all fun v => A.testBit v.natAbs || !B.testBit v.natAbs ||
+    (feq (fw wl v.natAbs true) fone && feq (fw wl v.natAbs false) fone)
+
+theorem plain_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (A B : Nat) {vs : List Int} (hs : Components.Vars n vs) :
+    warjun.plain.call [wsValue wl, .int A, .int B, ints vs] = some (.bool (plainB wl A B vs)) := by
   have c9 : warjun.plain.calls[9]? = some components.has.call := rfl
   have c49 : warjun.plain.calls[49]? = some weights.numEqual.call := rfl
   have one : Value.list #[.int 1, .int 0, .int 1] = fone.value := rfl
-  refine (all_loop (List.range wl.length) (fun k => A.testBit (k + 1) || !B.testBit (k + 1) ||
-      (feq (fw wl (k + 1) true) fone && feq (fw wl (k + 1) false) fone)) (b := true)
-    (E := fun a w => [wsValue wl, .int A, .int B, a, w]) (w := .int 0) ?_ ?_ ?_).elim fun w h =>
-      call_run (seq_run (e := [wsValue wl, .int A, .int B, .bool true, .int 0]) ?_ h) ?_
+  refine (all_loop vs (fun v => A.testBit v.natAbs || !B.testBit v.natAbs ||
+      (feq (fw wl v.natAbs true) fone && feq (fw wl v.natAbs false) fone)) (b := true)
+    (E := fun a w => [wsValue wl, .int A, .int B, ints vs, a, w]) (w := .int 0) ?_ ?_ ?_).elim fun w h =>
+      call_run (seq_run (e := [wsValue wl, .int A, .int B, ints vs, .bool true, .int 0]) ?_ h) ?_
   · exact places
-  · ev [len_ws]
+  · ev []
   · intro k h b
-    have hk : k < wl.length := by simpa using h
-    obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := k) (by rw [← hw.1]; exact hk)
-    have g0 : Op2.eval .get (pairValue wl[k]) (.int 0) = some wl[k][0].value := get_pair (l := wl[k]) (k := 0) i0
-    have g1 : Op2.eval .get (pairValue wl[k]) (.int 1) = some wl[k][1].value := get_pair (l := wl[k]) (k := 1) i1
-    have r1 := has_run A (k + 1)
-    have r2 := has_run B (k + 1)
+    have hk := hs _ (List.getElem_mem h)
+    obtain ⟨m, hm⟩ : ∃ m : Nat, vs[k] = (m : Int) + 1 := ⟨(vs[k] - 1).toNat, by omega⟩
+    obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := m) (by omega)
+    have g0 : Op2.eval .get (pairValue wl[m]) (.int 0) = some wl[m][0].value := get_pair (l := wl[m]) (k := 0) i0
+    have g1 : Op2.eval .get (pairValue wl[m]) (.int 1) = some wl[m][1].value := get_pair (l := wl[m]) (k := 1) i1
+    have a2 : (m : Int) + 1 + -1 = m := by omega
+    have abs : ((m : Int) + 1).natAbs = m + 1 := by omega
+    have r1 := has_run A (m + 1)
+    have r2 := has_run B (m + 1)
     push_cast at r1 r2
-    simp [Expr.eval, op_get, op_push, op_add, op_or, op_and, op_not, get_ws hk, g0, g1, e0, e1, c9, c49, r1, r2, one, numEqual_run]
+    simp [Expr.eval, op_get, op_push, op_add, op_mul, op_or, op_and, op_not, get_ints h, hm, a2, abs, get_ws hi, g0, g1, e0, e1, c9,
+      c49, r1, r2, one, numEqual_run]
   · rw [exec_put]; ev [warjun.plain, List.replicate]
   · simp [warjun.plain, Expr.eval, plainB]
 
@@ -61,7 +74,7 @@ theorem unused_run (cs : List (List Int)) (v : Int) : warjun.unused.call [cls cs
   · exact places
   · ev []
   · intro k h b
-    ev [get_cls h, show warjun.unused.calls[99]? = some warjun.without.call from rfl, without_run]
+    ev [get_cls h, show warjun.unused.calls[100]? = some warjun.without.call from rfl, without_run]
   · simp [warjun.unused, Expr.eval, unusedB]
 
 theorem unused_iff {cs : List (List Int)} {x : Nat} (h : unusedB cs x = true) : ∀ c ∈ cs, ∀ l ∈ c, l.natAbs ≠ x := by
@@ -82,6 +95,20 @@ theorem against_run (ls : List Int) : warjun.against.call [ints ls] = some (cls 
     ev [get_ints h, e]; rfl
   · have : (against ls).map ints = ls.map fun l => ints [-l] := by simp [against]
     simp only [cls, this]; rfl
+
+theorem cat_cls (a b : List (List Int)) : Op2.eval .cat (cls a) (cls b) = some (cls (a ++ b)) := by simp [cls, Op2.eval]
+
+theorem wunits_run (n : Int) (cs : List (List Int)) (vs : List Int) (wl : List (List Frac)) (ls : List Int) :
+    warjun.wunits.call [wproblemValue n cs vs wl, ints ls] = some (wproblemValue n (cs ++ against ls) vs wl) := by
+  have c104 : warjun.wunits.calls[104]? = some warjun.against.call := rfl
+  unfold warjun.wunits.call Fn.run warjun.wunits
+  ev [Stmt.exec, List.replicate, wproblemValue, cnfValue, c104, against_run, cat_cls]
+
+theorem wproblem_inj {n m : Int} {cs ds : List (List Int)} {vs ws : List Int} {wl wl' : List (List Frac)}
+    (h : wproblemValue n cs vs wl = wproblemValue m ds ws wl') : n = m ∧ cs = ds ∧ vs = ws ∧ wl = wl' := by
+  simp only [wproblemValue, Value.list.injEq, Array.mk.injEq, List.cons.injEq, and_true] at h
+  obtain ⟨h1, h2⟩ := cnf_inj h.1
+  exact ⟨h1, h2, ints_inj h.2.1, ws_inj h.2.2.1⟩
 
 /-- Has each literal a shown variable, and the weight 0? -/
 def zerosB (wl : List (List Frac)) (S : Nat) (ls : List Int) : Bool :=

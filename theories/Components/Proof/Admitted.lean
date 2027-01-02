@@ -19,10 +19,20 @@ theorem promised3 {C : Calls} {t1 t2 t3 : Ty} {args : List Value} (h : Promised 
   match args, h with
   | [a, b, c], h => exact ⟨a, b, c, rfl, h.1, h.2.1, h.2.2.1⟩
 
+theorem promised4 {C : Calls} {t1 t2 t3 t4 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4] args) :
+    ∃ a b c d, args = [a, b, c, d] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d := by
+  match args, h with
+  | [a, b, c, d], h => exact ⟨a, b, c, d, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+
 theorem promised5 {C : Calls} {t1 t2 t3 t4 t5 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5] args) :
     ∃ a b c d e, args = [a, b, c, d, e] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e := by
   match args, h with
   | [a, b, c, d, e], h => exact ⟨a, b, c, d, e, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
+
+theorem promised6 {C : Calls} {t1 t2 t3 t4 t5 t6 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5, t6] args) :
+    ∃ a b c d e f, args = [a, b, c, d, e, f] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e ∧ t6.Ok C f := by
+  match args, h with
+  | [a, b, c, d, e, f], h => exact ⟨a, b, c, d, e, f, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 /-! `tautology` -/
 

@@ -10,6 +10,8 @@ variable {C : Calls}
 theorem get2 (a : Array Value) : Value.get a 2 = a[2]? := rfl
 theorem get3 (a : Array Value) : Value.get a 3 = a[3]? := rfl
 theorem get4 (a : Array Value) : Value.get a 4 = a[4]? := rfl
+theorem get5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
+theorem get6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
 
 /-! The operators, one lemma for each, so that one with an operand that is not written down stays as it is. -/
 

@@ -263,14 +263,7 @@ theorem combines_some {n : Nat} {xs ys ds : List Raw} {rx ry : Nat} {ss : List R
 
 /-! The functions that return a relation -/
 
-theorem get5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
-theorem get6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
 theorem get7 (a : Array Value) : Value.get a 7 = a[7]? := rfl
-
-theorem promised4 {C : Calls} {t1 t2 t3 t4 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4] args) :
-    ∃ a b c d, args = [a, b, c, d] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d := by
-  match args, h with
-  | [a, b, c, d], h => exact ⟨a, b, c, d, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
 theorem join_pow (a v : Nat) : Op2.eval .or (.int a) (.int (2 ^ v)) = some (.int (a ||| 2 ^ v : Nat)) := by
   have := op_join a (2 ^ v)
@@ -567,11 +560,6 @@ theorem ddCofactor_keeps : Keeps C diagrams.ddCofactor diagrams.ddCofactor.call 
     exact Option.some.inj (hr.symm.trans (by ev [diagrams.ddCofactor, E, move1, relV, cofV, get6, get7]))
 
 /-! `ddClause` -/
-
-theorem promised6 {C : Calls} {t1 t2 t3 t4 t5 t6 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5, t6] args) :
-    ∃ a b c d e f, args = [a, b, c, d, e, f] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e ∧ t6.Ok C f := by
-  match args, h with
-  | [a, b, c, d, e, f], h => exact ⟨a, b, c, d, e, f, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 /-- `covers` says yes: each place is in the order. -/
 theorem covers_some {L : Nat} {order inv : List Int} (h : diagrams.covers.call [.int L, ints order, ints inv] = some (.bool true)) :
