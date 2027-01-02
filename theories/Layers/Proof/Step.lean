@@ -65,6 +65,36 @@ theorem get_last (init : List RChunk) (q : RChunk) :
 theorem qget_init {init : List RChunk} {q : RChunk} {c : Nat} (h : c < init.length) : qget (init ++ [q]) c = init[c] := by
   simp [qget, List.getD_eq_getElem?_getD, List.getElem?_append_left h, List.getElem?_eq_getElem h]
 
+theorem tt_lt {α} {l : List α} {j a : Nat} (hj : j < l.length) (h : j < a) : (l.take (j + 1)).take a = (l.take j).take a ++ [l[j]] := by
+  rw [List.take_take, List.take_take, Nat.min_eq_right (by omega), Nat.min_eq_right (by omega), List.take_succ_eq_append_getElem hj]
+
+theorem dt_lt {α} {l : List α} {j a : Nat} (h : j < a) : (l.take (j + 1)).drop a = (l.take j).drop a := by
+  rw [List.drop_take, List.drop_take, show j + 1 - a = 0 by omega, show j - a = 0 by omega]
+
+theorem tt_ge {α} {l : List α} {j a : Nat} (h : a ≤ j) : (l.take (j + 1)).take a = (l.take j).take a := by
+  rw [List.take_take, List.take_take, Nat.min_eq_left (by omega), Nat.min_eq_left (by omega)]
+
+theorem dt_ge {α} {l : List α} {j a : Nat} (hj : j < l.length) (h : a ≤ j) : (l.take (j + 1)).drop a = (l.take j).drop a ++ [l[j]] := by
+  rw [List.take_succ_eq_append_getElem hj, List.drop_append_of_le_length (by simp; omega)]
+
+/-- The sum of a chunk, with as many numbers as states. -/
+theorem chunkT_zip (n : Nat) (ds : List Raw) (order : List Int) {q : RChunk} (h : q.counts.length = q.states.length) :
+    chunkT n ds order q = (List.zipWith (fun t c => c * (waysT n ds order q.level.toNat t : Int)) q.states q.counts).sum := by
+  unfold chunkT
+  congr 1
+  apply List.ext_getElem
+  · simp [h]
+  · intro i h1 h2
+    simp only [List.length_map, List.length_range] at h1
+    rw [List.getElem_map, List.getElem_range, List.getElem_zipWith, lget_eq h1, iget_eq (by omega)]
+
+theorem chunkT_split (n : Nat) (ds : List Raw) (order : List Int) {q : RChunk} (h : q.counts.length = q.states.length) (a : Nat) :
+    chunkT n ds order q = chunkT n ds order ⟨q.level, q.states.drop a, q.counts.drop a⟩ +
+      chunkT n ds order ⟨q.level, q.states.take a, q.counts.take a⟩ := by
+  rw [chunkT_zip n ds order h, chunkT_zip n ds order (q := ⟨_, _, _⟩) (by simp [h]), chunkT_zip n ds order (q := ⟨_, _, _⟩) (by simp [h])]
+  dsimp only
+  rw [← List.drop_zipWith, ← List.take_zipWith, Int.add_comm, ← List.sum_append, List.take_append_drop]
+
 variable {C : Calls} (hS : C[98]? = some layers.Sweep.invariant.call)
 
 include hS in
@@ -165,6 +195,112 @@ theorem sweepEnd_keeps : Keeps C layers.sweepEnd layers.sweepEnd.call := by
     rw [e, pendT_concat, hend, ← hD, this]; omega
   refine (sweep_iff hS).mpr ⟨{ s with ch := init, done := D }, ⟨ok.scope, ok.so, ok.ranked, ?_, ?_, ?_⟩, rfl⟩
   · have := ok.chunks; rw [e, List.all_append] at this; simp at this ⊢; exact this.1
+  · dsimp only; rw [hp]; exact ok.lo
+  · dsimp only; rw [hp]; exact ok.hi
+
+theorem chunks_set (init : List RChunk) (q q' : RChunk) : (init ++ [q]).set init.length q' = init ++ [q'] := by
+  simp [List.set_append_right]
+
+include hS in
+theorem sweepSplit_keeps : Keeps C layers.sweepSplit layers.sweepSplit.call := by
+  intro args v ha h
+  obtain ⟨x, y, rfl, hx, ⟨at', rfl⟩⟩ := promised2 ha
+  obtain ⟨s, ok, rfl⟩ := (sweep_iff hS).mp hx
+  obtain ⟨S', eS, R⟩ := ranked_facts ok.ranked
+  let E (a2 a3 a4 a5 a6 a7 a8 : Value) : Env := [sweepV s, .int at', a2, a3, a4, a5, a6, a7, a8]
+  obtain ⟨env, h, hr⟩ := call_some h
+  rw [show [sweepV s, .int at'] ++ List.replicate layers.sweepSplit.locals (Value.int 0) =
+    E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) by simp [E, layers.sweepSplit, List.replicate]] at h
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  obtain rfl : y = chunksV s.ch := Option.some.inj (hy.symm.trans (by ev [E, sweepV, Horn.get8]))
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  rcases List.eq_nil_or_concat s.ch with e | ⟨init, q, e⟩
+  · exfalso
+    ev_at hy [E, e, chunksV, Value.get]
+  rw [List.concat_eq_append] at e
+  obtain rfl : y = chunkV q := Option.some.inj (hy.symm.trans (by
+    ev [E, e, len_chunks, Int.add_neg_cancel_right, get_chunks (show init.length < (init ++ [q]).length by simp), qget_last]))
+  have hq : chunkOkB s.ds s.order s.rank q = true := by
+    have := ok.chunks; rw [e, List.all_append] at this; simp at this; exact this.2
+  have hlen : q.counts.length = q.states.length := by
+    simp only [chunkOkB, Bool.and_eq_true, decide_eq_true_eq] at hq; exact hq.1.2
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  cases hy
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  cases hy
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  cases hy
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  cases hy
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  let a := at'.toNat
+  obtain ⟨w8, rfl⟩ := loop_inv (n := q.states.length)
+    (fun j e => ∃ w8, e = E (chunksV s.ch) (chunkV q) (cls ((q.states.take j).take a)) (ints ((q.counts.take j).take a))
+      (cls ((q.states.take j).drop a)) (ints ((q.counts.take j).drop a)) w8) h1
+    (by ev [E, chunk1]) ⟨.int 0, by simp [E, cls, ints]⟩ (by
+      rintro j e e' hj ⟨w8, rfl⟩ h
+      have hj' : j < q.counts.length := by omega
+      rw [show (E (chunksV s.ch) (chunkV q) (cls ((q.states.take j).take a)) (ints ((q.counts.take j).take a))
+          (cls ((q.states.take j).drop a)) (ints ((q.counts.take j).drop a)) w8).set 8 (.int j) =
+        E (chunksV s.ch) (chunkV q) (cls ((q.states.take j).take a)) (ints ((q.counts.take j).take a))
+          (cls ((q.states.take j).drop a)) (ints ((q.counts.take j).drop a)) (.int j) by simp [E]] at h
+      rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
+      · have hja : j < a := by ev_at hc [E]; omega
+        obtain ⟨e1, h1, h⟩ := seq_some h
+        obtain ⟨y, hy, rfl⟩ := set_some h1
+        obtain rfl : y = cls ((q.states.take j).take a ++ [q.states[j]]) := Option.some.inj (hy.symm.trans (by
+          ev [E, chunk1, get_cls hj]; simp [cls, op_push]))
+        obtain ⟨y, hy, rfl⟩ := set_some h
+        obtain rfl : y = ints ((q.counts.take j).take a ++ [q.counts[j]]) := Option.some.inj (hy.symm.trans (by
+          ev [E, chunk2, get_ints hj']; simp [ints, op_push]))
+        refine ⟨.int j, ?_⟩
+        rw [tt_lt hj hja, tt_lt hj' hja, dt_lt hja, dt_lt hja]
+        simp [E]
+      · have hja : a ≤ j := by ev_at hc [E]; omega
+        obtain ⟨e1, h1, h⟩ := seq_some h
+        obtain ⟨y, hy, rfl⟩ := set_some h1
+        obtain rfl : y = cls ((q.states.take j).drop a ++ [q.states[j]]) := Option.some.inj (hy.symm.trans (by
+          ev [E, chunk1, get_cls hj]; simp [cls, op_push]))
+        obtain ⟨y, hy, rfl⟩ := set_some h
+        obtain rfl : y = ints ((q.counts.take j).drop a ++ [q.counts[j]]) := Option.some.inj (hy.symm.trans (by
+          ev [E, chunk2, get_ints hj']; simp [ints, op_push]))
+        refine ⟨.int j, ?_⟩
+        rw [tt_ge hja, tt_ge hja, dt_ge hj hja, dt_ge hj' hja]
+        simp [E])
+  have hcl : q.counts.take q.states.length = q.counts := by rw [← hlen]; exact List.take_length
+  rw [List.take_of_length_le (Nat.le_refl _), hcl] at h
+  let q1 : RChunk := ⟨q.level, q.states.drop a, q.counts.drop a⟩
+  let q2 : RChunk := ⟨q.level, q.states.take a, q.counts.take a⟩
+  rw [put_run (v := chunkV q1) (is := [.int init.length]) (by ev [E, chunk0, chunkV, q1])
+    (by ev [E, e, len_chunks, Int.add_neg_cancel_right])] at h
+  have hp : Value.put (chunkV q1) [.int init.length] (chunksV (init ++ [q])) = some (chunksV (init ++ [q1])) := by
+    rw [chunksV, put_map chunkV (init ++ [q]) (by simp) (y := q1) rfl, chunks_set]; rfl
+  simp only [update, E, e, List.getElem?_cons_succ, List.getElem?_cons_zero, hp] at h
+  cases h
+  obtain rfl : v = sweepV { s with ch := init ++ [q1, q2] } := Option.some.inj (hr.symm.trans (by
+    ev [layers.sweepSplit, sweepV, sget0, sget1, sget2, sget3, sget4, sget5, sget6, sget7, sget9, chunksV, chunkV, q2, op_push]))
+  have hp : pendT s.n s.ds s.order (init ++ [q1, q2]) = pendT s.n s.ds s.order s.ch := by
+    rw [e, pendT_concat, chunkT_split s.n s.ds s.order hlen a]
+    simp [pendT, q1, q2]
+  have hq' : ∀ q' : RChunk, q'.level = q.level → q'.counts.length = q'.states.length → (∀ t ∈ q'.states, t ∈ q.states) →
+      chunkOkB s.ds s.order s.rank q' = true := by
+    intro q' e1 e2 e3
+    simp only [chunkOkB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hq ⊢
+    rw [e1]
+    exact ⟨⟨hq.1.1, e2⟩, fun t ht => hq.2 t (e3 t ht)⟩
+  refine (sweep_iff hS).mpr ⟨{ s with ch := init ++ [q1, q2] }, ⟨ok.scope, ok.so, ok.ranked, ?_, ?_, ?_⟩, rfl⟩
+  · have := ok.chunks
+    rw [e, List.all_append] at this
+    simp only [Bool.and_eq_true] at this
+    simp only [List.all_append, Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true]
+    refine ⟨this.1, hq' q1 rfl (by simp [q1, hlen]) fun t ht => List.mem_of_mem_drop ht,
+      hq' q2 rfl (by simp [q2, hlen]) fun t ht => List.mem_of_mem_take ht⟩
   · dsimp only; rw [hp]; exact ok.lo
   · dsimp only; rw [hp]; exact ok.hi
 

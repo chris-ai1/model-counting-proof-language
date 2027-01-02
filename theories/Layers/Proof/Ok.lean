@@ -89,6 +89,18 @@ theorem chunkOkB_in {ds : List Raw} {order rank : List Int} {q : RChunk} (h : ch
 
 /-! The invariant of `Sweep` -/
 
+theorem sget0 (a : Array Value) : Value.get a 0 = a[0]? := rfl
+theorem sget1 (a : Array Value) : Value.get a 1 = a[1]? := rfl
+theorem sget2 (a : Array Value) : Value.get a 2 = a[2]? := rfl
+theorem sget3 (a : Array Value) : Value.get a 3 = a[3]? := rfl
+theorem sget4 (a : Array Value) : Value.get a 4 = a[4]? := rfl
+theorem sget5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
+theorem sget6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
+theorem sget7 (a : Array Value) : Value.get a 7 = a[7]? := rfl
+theorem sget8 (a : Array Value) : Value.get a 8 = a[8]? := rfl
+theorem sget9 (a : Array Value) : Value.get a 9 = a[9]? := rfl
+
+
 structure SweepD where
   n : Nat
   cs : List (List Int)
