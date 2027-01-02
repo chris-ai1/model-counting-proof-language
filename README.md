@@ -69,6 +69,8 @@ Run `check` in this directory.
   `check-cover F.cert F.cnf`.
 - `cubes.lib` imports `cover.lib`, and adds `cubes`: witnesses that are each for a cube of the shown variables, in families that
   share a part. The count is then at most that of the clauses that rule out what is in no cube. `check-cubes F.cert F.cnf`.
+- `bce.lib` imports `arjun.lib`, and adds `unblock`: clauses that a search left out because they are blocked on a hidden variable of a component
+  (dynamic BCE) go back into the clause set of the component, with the same count. `check-bce F.cert F.cnf`.
 - `ganak.lib` imports `tables.lib`, `diagrams.lib`, `cover.lib` and `cubes.lib`, and adds nothing: one certificate can use all of them. Its proof is
   made of their proofs: `ProofKit/Import.lean` carries them over to the new numbers of the functions. `check-ganak F.cert F.cnf`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
@@ -84,7 +86,8 @@ library header makes the input file available at address 0.
 
     cnf ── components ── arjun ── simplify
      │       │            ├───── tables ──────┐
-     │       │            └── cover ── cubes ─┼── ganak
+     │       │            ├── cover ── cubes ─┼── ganak
+     │       │            └── bce             │
      │       ├── diagrams ────────────────────┘
      │       └── weights
      └──── sat

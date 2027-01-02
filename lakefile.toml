@@ -188,6 +188,23 @@ root = "Cubes.Check"
 needs = ["cubes.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "bce.lib"
+path = "theories/Bce/bce.lib"
+text = true
+
+[[lean_lib]]
+name = "Bce"
+srcDir = "theories"
+globs = ["Bce.Theorem", "Bce.Proof.+"]
+needs = ["bce.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-bce"
+srcDir = "theories"
+root = "Bce.Check"
+needs = ["bce.lib", "arjun.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "ganak.lib"
 path = "theories/Ganak/ganak.lib"
 text = true

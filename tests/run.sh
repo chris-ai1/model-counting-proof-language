@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-bce check-ganak check-sat check-weights || exit 1
 lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
@@ -88,6 +88,15 @@ t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-shown.cert exampl
 t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-both.cert examples/cover.input
 t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-question.cert examples/cover.input
 t "REJECTED the library 'cover' is not the one that is proven" check-cubes examples/cover.cert examples/cover.cnf
+# Bce: a component leaves out a blocked clause, and unblock puts it back. Damaged: a shown pivot; a clause with the negated pivot
+# that has no hit; a hit that is the negated pivot; no unblock, so the clause is not in the set of the root.
+both 3 bce --invariants examples/bce.cert examples/bce.cnf
+both 3 bce examples/bce.cert examples/bce.cnf
+t "REJECTED 10 := unblock .. is refused" check-bce tests/bce-pivot.cert examples/bce.cnf
+t "REJECTED 10 := unblock .. is refused" check-bce tests/bce-hits.cert examples/bce.cnf
+t "REJECTED 10 := unblock .. is refused" check-bce tests/bce-hit.cert examples/bce.cnf
+t "REJECTED 10 := whole .. is refused" check-bce tests/bce-missing.cert examples/bce.cnf
+t "REJECTED the library 'arjun' is not the one that is proven" check-bce examples/arjun.cert examples/arjun.cnf
 # ganak.lib has all of them: the same certificates under its name, and one that uses a table and a diagram for two parts of a formula.
 both 6 ganak --invariants examples/ganak.cert examples/ganak.cnf
 both 6 ganak examples/ganak.cert examples/ganak.input
