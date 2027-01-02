@@ -106,7 +106,7 @@ theorem RankedF.mem_iff {n S : Nat} {ds : List Raw} {order rank : List Int} (R :
     exact List.mem_map.mpr ⟨order[r], List.getElem_mem hr, by rw [r2]; rfl⟩
 
 /-- What `sweepStart` makes is a sweep. -/
-theorem start_ok {H : HornD} (ok : H.Ok) {X B : Nat} {rs order rank : List Int} (hroot : ∀ a ∈ rs, Root H a)
+theorem sweepStart_ok {H : HornD} (ok : H.Ok) {X B : Nat} {rs order rank : List Int} (hroot : ∀ a ∈ rs, Root H a)
     (hset : ∀ r ∈ table H.n, (∀ a ∈ rs, ev (nds H.ds) (ofRow r) a.toNat = false) → settledB H.cs X B (H.gates.least (ofRow r)) = true)
     (hG : H.G &&& (X &&& H.S) = 0)
     (hR : layers.ranked.call [.int H.n, .int (X &&& H.S : Nat), nodesV H.ds, ints order, ints rank] = some (.bool true)) :
@@ -263,7 +263,7 @@ theorem sweepStart_keeps (hH : C[74]? = some horn.Horn.invariant.call) (hS : C[9
     Option.some.inj (hr.symm.trans (by
       ev [E, layers.sweepStart, hornV, sweepV, cnfValue, chunksV, chunkV, sget0, sget1, sget2, Horn.get13]
       exact ⟨rfl, rfl⟩))
-  exact ⟨_, start_ok ok hroot hset hG hR, rfl⟩
+  exact ⟨_, sweepStart_ok ok hroot hset hG hR, rfl⟩
 
 /-- info: 'Cert.Layers.sweepStart_keeps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms sweepStart_keeps
