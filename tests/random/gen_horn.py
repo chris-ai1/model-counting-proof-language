@@ -2,7 +2,7 @@
 # (hornForce) and its upper bound (hornUpper, hornWiden), each clause joins a part (hornForcing, hornCovered, hornTrue, hornClause,
 # hornPart, hornJoin), the part becomes
 # a relation (hornRelation), and ddCount counts it. Nodes and facts come as they are needed (hornGrow, hornFacts). The count must be that of brute force. Then the certificate is damaged in one place: the checker must
-# refuse it, or give the same count.
+# refuse it, or give the same count. The gates read each other in a random order, and sometimes a hidden variable is no gate.
 # python3 tests/random/gen_horn.py SEED N OUTDIR [BINARY]     from the top of the repository, after tests/run.sh
 # BINARY is ".lake/build/bin/check --invariants" if left out; ".lake/build/bin/check-horn" is the checker with the proof.
 # gen_layers.py is the same for layers.lib: the parts are not joined, but swept together.
@@ -67,17 +67,21 @@ class Dd:
 def J(x): return str(x).replace(" ", "").replace("(", "[").replace(")", "]").replace("True", "true").replace("False", "false")
 
 def generate(rnd):
-    """Shown variables 1 .. nx, then gates. Returns n, show, clauses, the forced literal of each gate, and for each gate its clauses"""
-    nx = rnd.randint(2, 4); ng = rnd.randint(1, 4); n = nx + ng
-    lit = {nx + 1 + i: rnd.choice([-1, 1]) * (nx + 1 + i) for i in range(ng)}
+    """Shown variables 1 .. nx, then gates, and sometimes a hidden variable that is no gate and in no clause. Returns n, show,
+    clauses, the forced literal of each gate, for each gate its clauses, and the order of the gates"""
+    nx = rnd.randint(2, 4); ng = rnd.randint(1, 4); free = rnd.random() < 0.2; n = nx + ng + free
+    vs = list(range(nx + 1, n + 1))
+    if free: vs.remove(rnd.choice(vs))
+    lit = {v: rnd.choice([-1, 1]) * v for v in vs}
+    perm = list(lit); rnd.shuffle(perm)     # each gate reads only gates before it here
     def atoms(before, most):
         """Literals that are no forced literals: of shown variables, and the other literal of earlier gates"""
         pool = [s * v for v in range(1, nx + 1) for s in (-1, 1)] + [-lit[z] for z in before]
         return rnd.sample(pool, rnd.randint(0, min(most, len(pool))))
     cls = []; forcing = {}
-    for y in lit:
+    for y in perm:
         forcing[y] = []
-        before = [z for z in lit if z < y]
+        before = perm[:perm.index(y)]
         for _ in range(rnd.choice([0, 1, 1, 2, 3])):
             c = [lit[y]] + atoms(before, 3)
             if rnd.random() < 0.1: c.append(lit[y])     # a literal twice
@@ -91,22 +95,22 @@ def generate(rnd):
         if rnd.random() < 0.15: cls.append([rnd.choice([-1, 1]) * v])
     for _ in range(rnd.randint(0, 4)):
         c = atoms(list(lit), 3)
-        if rnd.random() < 0.35:     # with forced literals: it has a certificate only if it is true anyway
-            c += [lit[z] for z in rnd.sample(list(lit), rnd.randint(1, min(2, ng)))]
+        if rnd.random() < 0.5:     # with forced literals: it has a certificate only if it is true anyway
+            c += [lit[z] for z in rnd.sample(list(lit), rnd.randint(1, min(3, ng)))]
             rnd.shuffle(c)
         if c or rnd.random() < 0.05: cls.append(c)
-    return n, list(range(1, nx + 1)), cls, lit, forcing
+    return n, list(range(1, nx + 1)), cls, lit, forcing, perm
 
-def cert(n, show, cls, lit, forcing, rnd, layers=False):
+def cert(n, show, cls, lit, forcing, perm, rnd, layers=False):
     """The lines of a certificate, or None if there is none. layers: for layers.lib, the parts are swept and not joined."""
-    L = ["library layers" if layers else "library horn"]
+    L = [f"library {LIB}" if LIB else "library layers" if layers else "library horn"]
     def add(s):
         L.append(f"{len(L) - 1} := {s}"); return len(L) - 2
     P = add("literal Problem " + J([[n, cls], show]))
     F = add(f"formula {P}"); D = add(f"start {F}")
     S = sum(1 << v for v in show); s = add(f"literal int {S}")
     G = sum(1 << v for v in lit)
-    order = [y for y in sorted(lit) if forcing[y]]; place = [0] * (n + 1)
+    order = [y for y in perm if forcing[y]]; place = [0] * (n + 1)
     for k, y in enumerate(order): place[y] = k
     h = add(f"hornStart {D} {s} {s} " + " ".join(str(add(f"literal {t} {J(x)}")) for t, x in (("list(int)", [0] + [lit.get(v, 0) for v in range(1, n + 1)]),
             ("int", G), ("list(list(int))", [[]] + [forcing.get(v, []) for v in range(1, n + 1)]), ("list(int)", order), ("list(int)", place))))
@@ -155,7 +159,7 @@ def cert(n, show, cls, lit, forcing, rnd, layers=False):
                 fixv[abs(l)] = l
             units.append(i)
     known = set()
-    for y in sorted(lit):
+    for y in perm:
         # A gate whose other literal is in no clause needs no function
         if rnd.random() < 0.3 and not any(-lit[y] in c for c in cls): continue
         u = 0; ats = []; wss = []; ors = []
@@ -317,8 +321,8 @@ def main():
         open(f"{outdir}/h.input", "w").write(J([[n, cls], show]) + "\n")
         return subprocess.run(binary + [f"{outdir}/h.cert", f"{outdir}/h.input"], capture_output=True, text=True).stdout.strip()
     for case in range(cases):
-        n, show, cls, lit, forcing = generate(rnd)
-        res = cert(n, show, cls, lit, forcing, rnd, LAYERS)
+        n, show, cls, lit, forcing, perm = generate(rnd)
+        res = cert(n, show, cls, lit, forcing, perm, rnd, LAYERS)
         if res is None:
             stats["no certificate"] += 1; continue
         lines, claimed, tests, uppers, cov = res
@@ -338,4 +342,5 @@ def main():
     print(f"ok    gen_{'layers' if LAYERS else 'horn'} seed {seed}: {stats}")
 
 LAYERS = False
+LIB = None     # another library for the header, such as ganak, which imports these
 if __name__ == "__main__": main()

@@ -7,10 +7,6 @@ open Cert Cert.Count Cert.Cnf Cert.Components Cert.Diagrams Cert.Horn
 
 set_option linter.unusedSimpArgs false
 
-theorem promised_one {C : Calls} {t1 : Ty} {args : List Value} (h : Promised C [t1] args) : ∃ a, args = [a] ∧ t1.Ok C a := by
-  match args, h with
-  | [a], h => exact ⟨a, rfl, h.1⟩
-
 /-- A node that `chunksOk` accepts at level `L`. -/
 theorem atB_at {ds : List Raw} {rank : List Int} {L a : Int} (h : atB ds rank L a = true) (hL : 0 ≤ L) :
     0 ≤ a ∧ At (nds ds) (fun v => iget rank v) L.toNat a.toNat := by
@@ -303,12 +299,12 @@ def Good (ds : List Raw) (rank : List Int) (L : Int) (M : Nat) (st : List (List 
   st.length = M ∧ cn.length = M ∧ (∀ j (h1 : j < st.length) (h2 : j < cn.length), st[j] = [1] → cn[j] = 0) ∧
     ∀ u ∈ st, ∀ a ∈ u, atB ds rank (L + 1) a = true
 
-variable {C : Calls} (hS : C[98]? = some layers.Sweep.invariant.call)
+variable {C : Calls} (hS : C[115]? = some layers.Sweep.invariant.call)
 
 include hS in
 theorem sweepEnd_keeps : Keeps C layers.sweepEnd layers.sweepEnd.call := by
   intro args v ha h
-  obtain ⟨x, rfl, hx⟩ := promised_one ha
+  obtain ⟨x, rfl, hx⟩ := promised1 ha
   obtain ⟨s, ok, rfl⟩ := (sweep_iff hS).mp hx
   obtain ⟨S', eS, R⟩ := ranked_facts ok.ranked
   let E (a1 a2 a3 a4 a5 a6 a7 a8 : Value) : Env := [sweepV s, a1, a2, a3, a4, a5, a6, a7, a8]
@@ -376,12 +372,12 @@ theorem sweepEnd_keeps : Keeps C layers.sweepEnd layers.sweepEnd.call := by
         obtain rfl : y = .int (D + q.counts[j]) := Option.some.inj (hy.symm.trans (by
           ev [E, chunk2, get_ints (show j < q.counts.length by omega)]))
         refine ⟨.int j, ints t, .bool (t.all (· == 0)), w6, ?_⟩
-        rw [hsum, fj, if_pos hz]
+        rw [hsum, fj, ifp hz]
         simp [E]
       · cases h
         have hz : t.all (· == 0) = false := by ev_at hc [E]; simpa using hc
         refine ⟨.int j, ints t, .bool (t.all (· == 0)), w6, ?_⟩
-        rw [hsum, fj, if_neg (by simp [hz])]
+        rw [hsum, fj, ifn (by simp [hz])]
         simp [E])
   generalize hD : s.done + ((List.range q.states.length).map f).sum = D at h
   obtain ⟨e5, h5, h⟩ := seq_some h
@@ -492,7 +488,7 @@ theorem sweepSplit_keeps : Keeps C layers.sweepSplit layers.sweepSplit.call := b
   simp only [update, E, e, List.getElem?_cons_succ, List.getElem?_cons_zero, hp] at h
   cases h
   obtain rfl : v = sweepV { s with ch := init ++ [q1, q2] } := Option.some.inj (hr.symm.trans (by
-    ev [layers.sweepSplit, sweepV, sget0, sget1, sget2, sget3, sget4, sget5, sget6, sget7, sget9, chunksV, chunkV, q2, op_push]))
+    ev [layers.sweepSplit, sweepV, get0, get1, get2, get3, get4, Horn.get5, Horn.get6, Horn.get7, Horn.get9, chunksV, chunkV, q2, op_push]))
   have hp : pendT s.n s.ds s.order (init ++ [q1, q2]) = pendT s.n s.ds s.order s.ch := by
     rw [e, pendT_concat, chunkT_split s.n s.ds s.order hlen a]
     simp [pendT, q1, q2]
@@ -519,7 +515,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
   obtain ⟨succ, rfl⟩ := (ints_ok _).mp hz
   obtain ⟨s, ok, rfl⟩ := (sweep_iff hS).mp hx
   obtain ⟨S', eS, R⟩ := ranked_facts ok.ranked
-  have c50 : layers.sweepStep.calls[50]? = some diagrams.below.call := rfl
+  have c55 : layers.sweepStep.calls[55]? = some diagrams.below.call := rfl
   let E (a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 : Value) : Env :=
     [sweepV s, .int m, ints succ, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17]
   obtain ⟨env, h, hr⟩ := call_some h
@@ -529,7 +525,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
   -- chunks, q, x
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
-  obtain rfl : y = chunksV s.ch := Option.some.inj (hy.symm.trans (by ev [E, sweepV, sget8]))
+  obtain rfl : y = chunksV s.ch := Option.some.inj (hy.symm.trans (by ev [E, sweepV, Horn.get8]))
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
   rcases List.eq_nil_or_concat s.ch with e | ⟨init, q, e⟩
@@ -547,7 +543,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
   obtain ⟨y1, y2, hy1, hy2, hy⟩ := op2_some hy
-  obtain rfl : y1 = ints s.order := Option.some.inj (hy1.symm.trans (by ev [E, sweepV, sget6]))
+  obtain rfl : y1 = ints s.order := Option.some.inj (hy1.symm.trans (by ev [E, sweepV, Horn.get6]))
   obtain rfl : y2 = .int q.level := Option.some.inj (hy2.symm.trans (by ev [E, chunk0]))
   obtain ⟨Ln, eL, hLn, rfl⟩ := get_ints_some hy
   let L := q.level
@@ -629,7 +625,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
               have ek : t[k] = ((t[k].toNat : Nat) : Int) := by omega
               obtain ⟨e1, h1, h⟩ := seq_some h
               obtain ⟨y, hy, rfl⟩ := set_some h1
-              rw [eval_call c50 (vs := [nodesV s.ds, .int t[k], .int X, .bool b]) (by ev [F, E, sweepV, sget5, get_ints hk, b]),
+              rw [eval_call c55 (vs := [nodesV s.ds, .int t[k], .int X, .bool b]) (by ev [F, E, sweepV, Horn.get5, get_ints hk, b]),
                 ek, below_run X b hkn] at hy
               cases hy
               generalize hA : belowI s.ds t[k].toNat X b = A at h
@@ -659,12 +655,12 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
                 obtain rfl : y = ints (nextI s.ds X (t.take k) b ++ [A]) := Option.some.inj (hy.symm.trans (by
                   ev [F, E]; simp [ints, op_push]))
                 refine ⟨.int k, .int A, w17, ?_⟩
-                rw [en, ed, ← hd', if_pos h1A]
+                rw [en, ed, ← hd', ifp h1A]
                 simp [F, E]
               · have h1A : ¬ 1 < A := by ev_at hc [F, E]; omega
                 cases h
                 refine ⟨.int k, .int A, w17, ?_⟩
-                rw [en, ed, ← hd', if_neg h1A]
+                rw [en, ed, ← hd', ifn h1A]
                 simp [F, E])
           rw [List.take_of_length_le (Nat.le_refl _)] at h
           generalize hnx : nextI s.ds X t b = nx at h
@@ -754,13 +750,13 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
               · exact hG.2.2.2 u hu a ha
               · rw [← hnx] at ha
                 exact R.nextI_at hL0 hL ht b a ha
-            · rw [chunkT_add _ _ _ _ hjn hjc nx c hcase, hT, hsum, cj, if_neg (by simp [hd]),
+            · rw [chunkT_add _ _ _ _ hjn hjc nx c hcase, hT, hsum, cj, ifn (by simp [hd]),
                 show (L + 1).toNat = L.toNat + 1 by omega, Int.mul_add]
               omega
           · have hd : dd = true := by ev_at hc [F, E]; simpa using hc
             cases h
             refine ⟨st, cn, fr, at', .int j, ints nx, .bool dd, w15, w16, w17, rfl, hG, ?_⟩
-            rw [hT, hsum, cj, if_pos hd]; simp)
+            rw [hT, hsum, cj, ifp hd]; simp)
       refine ⟨st, cn, fr, at', .int i, ints t, w12, w13, w14, w15, w16, w17, by simp [F, E], hG, ?_⟩
       rw [hT, chunkT_take_succ _ _ _ _ _ hi, ht', R.waysT_split hL0 hL ht]
       simp [contrib, base, c, List.range_succ, X, Int.mul_add])
@@ -776,7 +772,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
   rw [hp] at h
   cases h
   obtain rfl : v = sweepV { s with ch := init ++ [q'] } := Option.some.inj (hr.symm.trans (by
-    ev [layers.sweepStep, sweepV, sget0, sget1, sget2, sget3, sget4, sget5, sget6, sget7, sget9, chunksV]))
+    ev [layers.sweepStep, sweepV, get0, get1, get2, get3, get4, Horn.get5, Horn.get6, Horn.get7, Horn.get9, chunksV]))
   have hp2 : pendT s.n s.ds s.order (init ++ [q']) = pendT s.n s.ds s.order s.ch := by
     rw [e, pendT_concat, pendT_concat, hT]
   refine (sweep_iff hS).mpr ⟨{ s with ch := init ++ [q'] }, ⟨ok.scope, ok.so, ok.ranked, ?_, ?_, ?_⟩, rfl⟩

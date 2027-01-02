@@ -24,7 +24,8 @@
 #
 # All diagrams are nodes of one list, so that two functions are equal if their nodes are. And all that is known about
 # 'and' and 'or' of two nodes is one list of facts, which every function here can look up. The prover adds nodes and
-# facts as it goes: a fact for each pair of nodes that it computed, once, however often the pair is met.
+# facts as it goes: a fact for each pair of nodes that it computed, once, however often the pair is met. Both lists are
+# kept in pieces, one for each line that adds to them, so that a line does not copy what is there.
 import diagrams
 
 # Node r is the 'and' (both) or the 'or' of the nodes a and b. With v == 0 this is plain: one of a and b decides it, or both
@@ -35,9 +36,86 @@ record Fact(both: bool, a: int, b: int, v: int, r: int, lo: int, hi: int)
 # Some clauses of F, and the node that is true where they cannot all be made true.
 record Part(vars: int, clauseSet: int, bad: int)
 
+# A long list in pieces: starts[c] is the place of the first element of piece c in the whole list, and size is its length.
+# 'rounds' halvings find the piece of a place.
+record Nodes(pieces: list(list(Node)), starts: list(int), size: int, rounds: int)
+record Facts(pieces: list(list(Fact)), starts: list(int), size: int, rounds: int)
+
+# The last piece that starts at i or before, by halving. Only the speed depends on it: the element is read from this piece,
+# which refuses a place outside it.
+fn pieceOf(starts: list(int), rounds: int, i: int) -> int:
+  c := 0
+  for k < rounds:
+    j := c + bit(rounds - 1 - k)
+    if j < len(starts):
+      if starts[j] <= i:
+        c := j
+  return c
+
+# Node i.
+fn nodeAt(ns: Nodes, i: int) -> Node:
+  c := pieceOf(ns.starts, ns.rounds, i)
+  return ns.pieces[c][i - ns.starts[c]]
+
+# Fact i.
+fn factAt(fs: Facts, i: int) -> Fact:
+  c := pieceOf(fs.starts, fs.rounds, i)
+  return fs.pieces[c][i - fs.starts[c]]
+
+# The whole list.
+fn nodeList(ns: Nodes) -> list(Node):
+  all := []
+  for c < len(ns.pieces):
+    all := all ++ ns.pieces[c]
+  return all
+
+fn factList(fs: Facts) -> list(Fact):
+  all := []
+  for c < len(fs.pieces):
+    all := all ++ fs.pieces[c]
+  return all
+
+# Does each piece start where 'starts' says, and is 'size' the length of the whole list?
+fn nodesFit(ns: Nodes) -> bool:
+  all := len(ns.starts) == len(ns.pieces)
+  size := 0
+  if all:
+    for c < len(ns.pieces):
+      all := all and ns.starts[c] == size
+      size := size + len(ns.pieces[c])
+  return all and ns.size == size and 0 <= ns.rounds
+
+fn factsFit(fs: Facts) -> bool:
+  all := len(fs.starts) == len(fs.pieces)
+  size := 0
+  if all:
+    for c < len(fs.pieces):
+      all := all and fs.starts[c] == size
+      size := size + len(fs.pieces[c])
+  return all and fs.size == size and 0 <= fs.rounds
+
+# One more piece at the end, if it is not empty.
+fn moreNodes(ns: Nodes, more: list(Node)) -> Nodes:
+  r := ns.rounds
+  if bit(r) < len(ns.starts) + 1:
+    r := r + 1
+  out := ns
+  if 0 < len(more):
+    out := Nodes(push(ns.pieces, more), push(ns.starts, ns.size), ns.size + len(more), r)
+  return out
+
+fn moreFacts(fs: Facts, more: list(Fact)) -> Facts:
+  r := fs.rounds
+  if bit(r) < len(fs.starts) + 1:
+    r := r + 1
+  out := fs
+  if 0 < len(more):
+    out := Facts(push(fs.pieces, more), push(fs.starts, fs.size), fs.size + len(more), r)
+  return out
+
 # lit[v] is 0, v or -v, and 'gates' is the set of the variables where it is not 0.
 fn gatesOk(n: int, lit: list(int), gates: int) -> bool:
-  all := len(lit) == n + 1 and 0 <= gates
+  all := len(lit) == n + 1 and 0 <= gates and gates < bit(n + 1)
   if all:
     all := lit[0] == 0
     for v < len(lit):
@@ -124,12 +202,12 @@ fn least(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int),
     b := stepGate(F, lit, forcing[v], v, b)
   return b
 
-# The nodes from 'from' on: each tests a variable that is no gate, and names nodes before it.
-fn nodesOk(n: int, lit: list(int), nodes: list(Node), from: int) -> bool:
+# The nodes 'more', which come at the place 'from' of the list: each tests a variable that is no gate, and names nodes before it.
+fn nodesOk(n: int, lit: list(int), more: list(Node), from: int) -> bool:
   all := true
-  for j < len(nodes) - from:
+  for j < len(more):
     i := from + j
-    d := nodes[i]
+    d := more[j]
     if i < 2:
       all := all and d.var == 0
     else:
@@ -167,6 +245,51 @@ fn factsOk(nodes: list(Node), facts: list(Fact), from: int) -> bool:
   for j < len(facts) - from:
     all := all and factOk(nodes, facts, from + j)
   return all
+
+# Fact i of the facts with 'more' after them.
+fn factOf(facts: Facts, more: list(Fact), i: int) -> Fact:
+  s := Fact(false, 0, 0, 0, 0, 0, 0)
+  if i < facts.size:
+    s := factAt(facts, i)
+  else:
+    s := more[i - facts.size]
+  return s
+
+# What node a, which is d, becomes once v is false (hi false) or true.
+fn side(d: Node, a: int, v: int, hi: bool) -> int:
+  r := a
+  if d.var == v:
+    if hi:
+      r := d.hi
+    else:
+      r := d.lo
+  return r
+
+# factOk for fact k of 'more', which come after the facts.
+fn newFactOk(nodes: Nodes, facts: Facts, more: list(Fact), k: int) -> bool:
+  s := more[k]
+  ok := 0 <= s.a and s.a < nodes.size and 0 <= s.b and s.b < nodes.size and 0 <= s.r and s.r < nodes.size
+  if ok:
+    if s.v == 0:
+      if s.both:
+        ok := ((s.a == 0 or s.b == 0) and s.r == 0) or (s.a == 1 and s.r == s.b) or (s.b == 1 and s.r == s.a) or (s.a == s.b and s.r == s.a)
+      else:
+        ok := ((s.a == 1 or s.b == 1) and s.r == 1) or (s.a == 0 and s.r == s.b) or (s.b == 0 and s.r == s.a) or (s.a == s.b and s.r == s.a)
+    else:
+      top := facts.size + k
+      ok := 0 <= s.lo and s.lo < top and 0 <= s.hi and s.hi < top
+      if ok:
+        l := factOf(facts, more, s.lo)
+        u := factOf(facts, more, s.hi)
+        da := nodeAt(nodes, s.a)
+        db := nodeAt(nodes, s.b)
+        dr := nodeAt(nodes, s.r)
+        la := side(da, s.a, s.v, false)
+        lb := side(db, s.b, s.v, false)
+        ua := side(da, s.a, s.v, true)
+        ub := side(db, s.b, s.v, true)
+        ok := l.both == s.both and ((l.a == la and l.b == lb) or (l.a == lb and l.b == la)) and l.r == side(dr, s.r, s.v, false) and u.both == s.both and ((u.a == ua and u.b == ub) or (u.a == ub and u.b == ua)) and u.r == side(dr, s.r, s.v, true)
+  return ok
 
 # Do the lists have the right form? func[v] and up[v] are nodes, and so are 'out' and the bad node of each part. Only a
 # variable that is no gate can be fixed.
@@ -240,37 +363,37 @@ fn horned(F: Formula, lit: list(int), forcing: list(list(int)), order: list(int)
 #   up       up[v] is the node of an upper function; node 1 as long as nothing is known
 #   nodes    all diagrams; they test only variables that are no gates
 #   facts    what is known about 'and' and 'or' of these nodes
-record Horn(F: Formula, show: int, opt: int, lit: list(int), gates: int, forcing: list(list(int)), order: list(int), place: list(int), fix: list(int), out: int, known: int, func: list(int), up: list(int), nodes: list(Node), facts: list(Fact), parts: list(Part))
-  invariant wellFormed(F) and 0 <= show and 0 <= opt and show & opt == show and gatesOk(F.nvars, lit, gates) and forcingOk(F, lit, forcing, order, place) and nodesOk(F.nvars, lit, nodes, 0) and factsOk(nodes, facts, 0) and gateShaped(F.nvars, lit, fix, out, known, func, up, len(nodes), parts) and horned(F, lit, forcing, order, fix, out, known, func, up, nodes, parts)
+record Horn(F: Formula, show: int, opt: int, lit: list(int), gates: int, forcing: list(list(int)), order: list(int), place: list(int), fix: list(int), out: int, known: int, func: list(int), up: list(int), nodes: Nodes, facts: Facts, parts: list(Part))
+  invariant wellFormed(F) and 0 <= show and 0 <= opt and show & opt == show and gatesOk(F.nvars, lit, gates) and forcingOk(F, lit, forcing, order, place) and nodesFit(nodes) and factsFit(facts) and nodesOk(F.nvars, lit, nodeList(nodes), 0) and factsOk(nodeList(nodes), factList(facts), 0) and gateShaped(F.nvars, lit, fix, out, known, func, up, nodes.size, parts) and horned(F, lit, forcing, order, fix, out, known, func, up, nodeList(nodes), parts)
 
-# The start: the gates with their literals and the clauses that force them, no function yet, no nodes, and one part
-# without clauses, which is part 0.
+# The start: the gates with their literals and the clauses that force them, no function yet, only the nodes 0 and 1, and
+# one part without clauses, which is part 0. No gate is shown.
 fn hornStart(D: Implied, show: int, opt: int, lit: list(int), gates: int, forcing: list(list(int)), order: list(int), place: list(int)) -> Horn:
   F := D.F
   require 0 <= show and 0 <= opt and show & opt == show
   require gatesOk(F.nvars, lit, gates)
+  require show & gates == 0
   require forcingOk(F, lit, forcing, order, place)
-  return Horn(F, show, opt, lit, gates, forcing, order, place, array(len(lit), 0), 0, 0, array(len(lit), 0), array(len(lit), 1), [Node(0, 0, 0), Node(0, 0, 0)], [], [Part(0, 0, 0)])
+  return Horn(F, show, opt, lit, gates, forcing, order, place, array(len(lit), 0), 0, 0, array(len(lit), 0), array(len(lit), 1), Nodes([[Node(0, 0, 0), Node(0, 0, 0)]], [0], 2, 0), Facts([], [], 0, 0), [Part(0, 0, 0)])
 
 # More nodes, at the end of the list.
 fn hornGrow(h: Horn, more: list(Node)) -> Horn:
-  nodes := h.nodes ++ more
-  require nodesOk(h.F.nvars, h.lit, nodes, len(h.nodes))
-  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, nodes, h.facts, h.parts)
+  require nodesOk(h.F.nvars, h.lit, more, h.nodes.size)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, moreNodes(h.nodes, more), h.facts, h.parts)
 
 # More facts, at the end of the list.
 fn hornFacts(h: Horn, more: list(Fact)) -> Horn:
-  facts := h.facts ++ more
-  require factsOk(h.nodes, facts, len(h.facts))
-  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, facts, h.parts)
+  for k < len(more):
+    require newFactOk(h.nodes, h.facts, more, k)
+  return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, moreFacts(h.facts, more), h.parts)
 
 # One more part: the same as part p.
 fn hornPart(h: Horn, p: int) -> Horn:
   return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, push(h.parts, h.parts[p]))
 
 # The node that is the 'and' (both) or the 'or' of the nodes a and b: fact w says which. It may have the two the other way round.
-fn look(facts: list(Fact), w: int, both: bool, a: int, b: int) -> int:
-  s := facts[w]
+fn look(facts: Facts, w: int, both: bool, a: int, b: int) -> int:
+  s := factAt(facts, w)
   require s.both == both and ((s.a == a and s.b == b) or (s.a == b and s.b == a))
   return s.r
 
@@ -288,7 +411,7 @@ fn hornFix(h: Horn, l: int, x: int, w: int) -> Horn:
     v := 0 - l
   require 0 < v and v <= h.F.nvars
   require h.lit[v] == 0
-  d := h.nodes[x]
+  d := nodeAt(h.nodes, x)
   require d.var == v and ((l < 0 and d.lo == 0 and d.hi == 1) or (0 < l and d.lo == 1 and d.hi == 0))
   require look(h.facts, w, true, x, h.out) == x
   fix := h.fix
@@ -344,7 +467,7 @@ fn sides(h: Horn, c: list(int), skip: int, atoms: list(int), ws: list(int)) -> S
         if h.lit[v] == 0:
           if h.fix[v] == 0:
             x := atoms[t]
-            d := h.nodes[x]
+            d := nodeAt(h.nodes, x)
             require d.var == v and ((l < 0 and d.lo == 0 and d.hi == 1) or (0 < l and d.lo == 1 and d.hi == 0))
           else:
             if h.fix[v] == l:
@@ -421,7 +544,7 @@ fn hornUpper(h: Horn, y: int, i: int, atoms: list(int), ws: list(int), z: int, w
 
 # The upper function of gate y becomes node z, which is true where the old one is. w: the fact of the 'and' of the two.
 fn hornWiden(h: Horn, y: int, z: int, w: int) -> Horn:
-  require 0 < y and y <= h.F.nvars and 0 <= z and z < len(h.nodes)
+  require 0 < y and y <= h.F.nvars and 0 <= z and z < h.nodes.size
   require look(h.facts, w, true, h.up[y], z) == h.up[y]
   up := h.up
   up[y] := z
@@ -467,7 +590,7 @@ fn hornTrue(h: Horn, i: int, t: int, p: int, x: int, w: int) -> Horn:
   q := parts[p]
   if h.lit[v] == 0:
     if not h.fix[v] == l:
-      d := h.nodes[x]
+      d := nodeAt(h.nodes, x)
       require d.var == v and ((l < 0 and d.lo == 0 and d.hi == 1) or (0 < l and d.lo == 1 and d.hi == 0))
       require look(h.facts, w, true, x, q.bad) == x
   else:
@@ -490,7 +613,7 @@ fn hornJoin(h: Horn, p: int, q: int, w: int) -> Horn:
   parts[q] := Part(0, 0, 0)
   return Horn(h.F, h.show, h.opt, h.lit, h.gates, h.forcing, h.order, h.place, h.fix, h.out, h.known, h.func, h.up, h.nodes, h.facts, parts)
 
-# Part p as a relation from which all gates are taken out. Its diagram is the list of all nodes, and its root is node r,
+# Part p as a relation from which all gates are taken out. Its diagram is the whole list of nodes, and its root is node r,
 # which is true where the part is not bad and 'out' is false. vs: more variables, which the relation takes in.
 #   w[0]  the fact of the 'or' of the bad node of the part and 'out'
 #   w[1]  of the 'and' of r and that: it is node 0
@@ -500,4 +623,4 @@ fn hornRelation(h: Horn, p: int, vs: list(int), r: int, w: list(int)) -> Relatio
   m := look(h.facts, w[0], false, q.bad, h.out)
   require look(h.facts, w[1], true, r, m) == 0
   require look(h.facts, w[2], false, r, m) == 1
-  return Relation(h.F, h.show, h.opt, q.vars | setOf(h.F.nvars, vs), q.clauseSet, h.gates & (bit(h.F.nvars + 1) - 2), h.nodes, r)
+  return Relation(h.F, h.show, h.opt, q.vars | setOf(h.F.nvars, vs), q.clauseSet, h.gates, nodeList(h.nodes), r)

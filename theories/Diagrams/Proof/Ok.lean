@@ -54,10 +54,10 @@ theorem full_eval {a : Expr} {env : Env} {n : Nat} (ha : a.eval C env = some (.i
     unfold full; omega
   ev [ha, eb, e]
 
-theorem relation_iff (hC : C[46]? = some diagrams.Relation.invariant.call) {v : Value} : diagrams.Relation.Ok C v ↔ IsRelation v := by
+theorem relation_iff (hC : C[51]? = some diagrams.Relation.invariant.call) {v : Value} : diagrams.Relation.Ok C v ↔ IsRelation v := by
   have c2 : diagrams.Relation.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c42 : diagrams.Relation.invariant.calls[42]? = some diagrams.shaped.call := rfl
-  have c45 : diagrams.Relation.invariant.calls[45]? = some diagrams.relates.call := rfl
+  have c47 : diagrams.Relation.invariant.calls[47]? = some diagrams.shaped.call := rfl
+  have c50 : diagrams.Relation.invariant.calls[50]? = some diagrams.relates.call := rfl
   constructor
   · rintro ⟨⟨x1, _, rfl, hF, x2, _, e1, ⟨S, rfl⟩, x3, _, e2, ⟨O, rfl⟩, x4, _, e3, ⟨V, rfl⟩, x5, _, e4, ⟨K, rfl⟩, x6, _, e5, ⟨H, rfl⟩,
       x7, _, e6, hn, x8, _, e7, ⟨root, rfl⟩, e8⟩, _, _, hr, e9, h⟩
@@ -87,11 +87,11 @@ theorem relation_iff (hC : C[46]? = some diagrams.Relation.invariant.call) {v : 
     obtain ⟨K, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h6)
     obtain ⟨H, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h7)
     have hH := subset_some h8 rfl (full_eval (n := n) (by ev [cnfValue]))
-    rw [eval_call c42 (vs := [.int n, nodesV ds]) (by ev [cnfValue]), shaped_run] at h9
+    rw [eval_call c47 (vs := [.int n, nodesV ds]) (by ev [cnfValue]), shaped_run] at h9
     have hs := Value.bool.inj (Option.some.inj h9)
     obtain ⟨root, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h10)
     have hroot : root < ds.length := by ev_at h11 [len_nodes]; exact h11
-    rw [eval_call c45 (vs := [cnfValue n cs, .int V, .int K, .int H, nodesV ds, .int root]) rfl, relates_run hc hs hroot (full_lt hH)] at h12
+    rw [eval_call c50 (vs := [cnfValue n cs, .int V, .int K, .int H, nodesV ds, .int root]) rfl, relates_run hc hs hroot (full_lt hH)] at h12
     exact ⟨n, cs, S, O, V, K, H, ds, root, hc, hSO, hH, hs, hroot,
       (relates_iff hc (shapedB_in hs) (by simpa using hroot) (full_lt hH)).mp (Value.bool.inj (Option.some.inj h12)), rfl⟩
   · rintro ⟨n, cs, S, O, V, K, H, ds, root, hc, hSO, hH, hs, hroot, hrel, rfl⟩
@@ -106,15 +106,15 @@ theorem relation_iff (hC : C[46]? = some diagrams.Relation.invariant.call) {v : 
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact subset_eval hH rfl (full_eval (n := n) (by ev [cnfValue]))
-    · rw [eval_call c42 (vs := [.int n, nodesV ds]) (by ev [cnfValue]), shaped_run, hs]
+    · rw [eval_call c47 (vs := [.int n, nodesV ds]) (by ev [cnfValue]), shaped_run, hs]
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · ev [len_nodes]; exact hroot
-    · rw [eval_call c45 (vs := [cnfValue n cs, .int V, .int K, .int H, nodesV ds, .int root]) rfl, relates_run hc hs hroot (full_lt hH),
+    · rw [eval_call c50 (vs := [cnfValue n cs, .int V, .int K, .int H, nodesV ds, .int root]) rfl, relates_run hc hs hroot (full_lt hH),
         (relates_iff hc (shapedB_in hs) (by simpa using hroot) (full_lt hH)).mpr hrel]
 
-theorem cofactor_iff (hC : C[54]? = some diagrams.Cofactor.invariant.call) {v : Value} : diagrams.Cofactor.Ok C v ↔ IsCofactor v := by
-  have c42 : diagrams.Cofactor.invariant.calls[42]? = some diagrams.shaped.call := rfl
-  have c53 : diagrams.Cofactor.invariant.calls[53]? = some diagrams.cofactors.call := rfl
+theorem cofactor_iff (hC : C[59]? = some diagrams.Cofactor.invariant.call) {v : Value} : diagrams.Cofactor.Ok C v ↔ IsCofactor v := by
+  have c47 : diagrams.Cofactor.invariant.calls[47]? = some diagrams.shaped.call := rfl
+  have c58 : diagrams.Cofactor.invariant.calls[58]? = some diagrams.cofactors.call := rfl
   constructor
   · rintro ⟨⟨x1, _, rfl, ⟨n, rfl⟩, x2, _, e1, hx, x3, _, e2, ⟨at_, rfl⟩, x4, _, e3, ⟨w, rfl⟩, x5, _, e4, ⟨b, rfl⟩, x6, _, e5, hn,
       x7, _, e6, ⟨root, rfl⟩, e7⟩, _, _, hr, e8, h⟩
@@ -134,8 +134,8 @@ theorem cofactor_iff (hC : C[54]? = some diagrams.Cofactor.invariant.call) {v : 
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
     obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h1)
-    rw [eval_call c42 (vs := [.int n, nodesV xs]) rfl, shaped_run] at h2
-    rw [eval_call c42 (vs := [.int n, nodesV ds]) rfl, shaped_run] at h3
+    rw [eval_call c47 (vs := [.int n, nodesV xs]) rfl, shaped_run] at h2
+    rw [eval_call c47 (vs := [.int n, nodesV ds]) rfl, shaped_run] at h3
     have hx := Value.bool.inj (Option.some.inj h2)
     have hs := Value.bool.inj (Option.some.inj h3)
     obtain ⟨at_, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h4)
@@ -146,7 +146,7 @@ theorem cofactor_iff (hC : C[54]? = some diagrams.Cofactor.invariant.call) {v : 
     have hwn := not_lt_some h9
     obtain ⟨w, rfl⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ w by omega)
     have hwn : w ≤ n := by omega
-    rw [eval_call c53 (vs := [.int n, nodesV xs, .int at_, .int w, .bool b, nodesV ds, .int root]) rfl, cofactors_run hx hs hat hroot hwn] at h10
+    rw [eval_call c58 (vs := [.int n, nodesV xs, .int at_, .int w, .bool b, nodesV ds, .int root]) rfl, cofactors_run hx hs hat hroot hwn] at h10
     exact ⟨n, xs, at_, w, b, ds, root, hx, hs, hat, hroot, by omega, hwn,
       (cofactors_iff (shapedB_in hx) (shapedB_in hs) (by simpa using hat) (by simpa using hroot)).mp (Value.bool.inj (Option.some.inj h10)), rfl⟩
   · rintro ⟨n, xs, at_, w, b, ds, root, hx, hs, hat, hroot, hw1, hwn, hco, rfl⟩
@@ -154,15 +154,15 @@ theorem cofactor_iff (hC : C[54]? = some diagrams.Cofactor.invariant.call) {v : 
       _, _, rfl, (nodes_ok _).mpr ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval ?_ ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
-    · rw [eval_call c42 (vs := [.int n, nodesV xs]) rfl, shaped_run, hx]
-    · rw [eval_call c42 (vs := [.int n, nodesV ds]) rfl, shaped_run, hs]
+    · rw [eval_call c47 (vs := [.int n, nodesV xs]) rfl, shaped_run, hx]
+    · rw [eval_call c47 (vs := [.int n, nodesV ds]) rfl, shaped_run, hs]
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · ev [len_nodes]; exact hat
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · ev [len_nodes]; exact hroot
     · ev []; omega
     · exact le_eval rfl rfl (by omega)
-    · rw [eval_call c53 (vs := [.int n, nodesV xs, .int at_, .int w, .bool b, nodesV ds, .int root]) rfl, cofactors_run hx hs hat hroot hwn,
+    · rw [eval_call c58 (vs := [.int n, nodesV xs, .int at_, .int w, .bool b, nodesV ds, .int root]) rfl, cofactors_run hx hs hat hroot hwn,
         (cofactors_iff (shapedB_in hx) (shapedB_in hs) (by simpa using hat) (by simpa using hroot)).mpr hco]
 
 end Cert.Diagrams

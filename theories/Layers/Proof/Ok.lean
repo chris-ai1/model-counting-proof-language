@@ -87,19 +87,11 @@ theorem chunkOkB_in {ds : List Raw} {order rank : List Int} {q : RChunk} (h : ch
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   exact ⟨by omega, by omega, by omega, fun t ht a ha => by have := (h4 t ht a ha).1; omega⟩
 
+theorem promised1 {C : Calls} {t1 : Ty} {args : List Value} (h : Promised C [t1] args) : ∃ a, args = [a] ∧ t1.Ok C a := by
+  match args, h with
+  | [a], h => exact ⟨a, rfl, h.1⟩
+
 /-! The invariant of `Sweep` -/
-
-theorem sget0 (a : Array Value) : Value.get a 0 = a[0]? := rfl
-theorem sget1 (a : Array Value) : Value.get a 1 = a[1]? := rfl
-theorem sget2 (a : Array Value) : Value.get a 2 = a[2]? := rfl
-theorem sget3 (a : Array Value) : Value.get a 3 = a[3]? := rfl
-theorem sget4 (a : Array Value) : Value.get a 4 = a[4]? := rfl
-theorem sget5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
-theorem sget6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
-theorem sget7 (a : Array Value) : Value.get a 7 = a[7]? := rfl
-theorem sget8 (a : Array Value) : Value.get a 8 = a[8]? := rfl
-theorem sget9 (a : Array Value) : Value.get a 9 = a[9]? := rfl
-
 
 structure SweepD where
   n : Nat
@@ -130,13 +122,13 @@ def IsSweep (v : Value) : Prop := ∃ s : SweepD, s.Ok ∧ v = sweepV s
 
 variable {C : Calls}
 
-theorem sweep_iff (hC : C[98]? = some layers.Sweep.invariant.call) {v : Value} : layers.Sweep.Ok C v ↔ IsSweep v := by
+theorem sweep_iff (hC : C[115]? = some layers.Sweep.invariant.call) {v : Value} : layers.Sweep.Ok C v ↔ IsSweep v := by
   have c2 : layers.Sweep.invariant.calls[2]? = some cnf.wellFormed.call := rfl
   have c15 : layers.Sweep.invariant.calls[15]? = some components.extendableCount.call := rfl
   have c19 : layers.Sweep.invariant.calls[19]? = some components.settledCount.call := rfl
-  have c95 : layers.Sweep.invariant.calls[95]? = some layers.pending.call := rfl
-  have c96 : layers.Sweep.invariant.calls[96]? = some layers.ranked.call := rfl
-  have c97 : layers.Sweep.invariant.calls[97]? = some layers.chunksOk.call := rfl
+  have c112 : layers.Sweep.invariant.calls[112]? = some layers.pending.call := rfl
+  have c113 : layers.Sweep.invariant.calls[113]? = some layers.ranked.call := rfl
+  have c114 : layers.Sweep.invariant.calls[114]? = some layers.chunksOk.call := rfl
   constructor
   · rintro ⟨⟨x1, _, rfl, hF, x2, _, e1, ⟨S, rfl⟩, x3, _, e2, ⟨O, rfl⟩, x4, _, e3, ⟨V, rfl⟩, x5, _, e4, ⟨K, rfl⟩,
       x6, _, e5, hds, x7, _, e6, horder, x8, _, e7, hrank, x9, _, e8, hch, x10, _, e9, ⟨done, rfl⟩, e10⟩, _, _, hr, e11, h⟩
@@ -165,16 +157,16 @@ theorem sweep_iff (hC : C[98]? = some layers.Sweep.invariant.call) {v : Value} :
     have hSO := subset_some h4 rfl rfl
     obtain ⟨V, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h5)
     obtain ⟨K, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h6)
-    rw [eval_call c96 (vs := [.int n, .int (V &&& S : Nat), nodesV ds, ints order, ints rank]) (by ev [cnfValue, op_meet])] at h7
+    rw [eval_call c113 (vs := [.int n, .int (V &&& S : Nat), nodesV ds, ints order, ints rank]) (by ev [cnfValue, op_meet])] at h7
     obtain ⟨S', eS, R⟩ := ranked_facts h7
-    rw [eval_call c97 (vs := [nodesV ds, ints order, ints rank, chunksV ch]) rfl, chunksOk_run R.shaped R.len] at h8
+    rw [eval_call c114 (vs := [nodesV ds, ints order, ints rank, chunksV ch]) rfl, chunksOk_run R.shaped R.len] at h8
     have hq := Value.bool.inj (Option.some.inj h8)
     have hp := pending_run R.shaped (fun v hv => Int.le_of_lt (R.pos v hv)) fun q hq' => chunkOkB_in (List.all_eq_true.mp hq q hq')
     have ho : Scope n ([] : List Int) := by simp [Scope]
-    have hlo := not_lt_some h9 ((eval_op2 rfl ((eval_call c95 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _))
+    have hlo := not_lt_some h9 ((eval_op2 rfl ((eval_call c112 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _))
       ((eval_call c15 (vs := [cnfValue n cs, .int (V &&& S : Nat), ints []]) (part_args rfl rfl)).trans (extendableCount_run hc ho))
     have hhi := not_lt_some h10 ((eval_call c19 (vs := [cnfValue n cs, .int V, .int (V &&& O : Nat), .int K]) (part_args' rfl rfl)).trans (settledCount_run hc))
-      ((eval_op2 rfl ((eval_call c95 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _))
+      ((eval_op2 rfl ((eval_call c112 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _))
     exact ⟨⟨n, cs, S, O, V, K, ds, order, rank, ch, done⟩, ⟨hc, hSO, h7, hq, hlo, hhi⟩, rfl⟩
   · rintro ⟨⟨n, cs, S, O, V, K, ds, order, rank, ch, done⟩, ⟨hc, hSO, hR, hq, hlo, hhi⟩, rfl⟩
     obtain ⟨S', eS, R⟩ := ranked_facts hR
@@ -190,11 +182,11 @@ theorem sweep_iff (hC : C[98]? = some layers.Sweep.invariant.call) {v : Value} :
     · exact subset_eval hSO rfl rfl
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
-    · rw [eval_call c96 (vs := [.int n, .int (V &&& S : Nat), nodesV ds, ints order, ints rank]) (by ev [cnfValue, op_meet]), hR]
-    · rw [eval_call c97 (vs := [nodesV ds, ints order, ints rank, chunksV ch]) rfl, chunksOk_run R.shaped R.len, hq]
-    · exact le_eval ((eval_op2 rfl ((eval_call c95 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _))
+    · rw [eval_call c113 (vs := [.int n, .int (V &&& S : Nat), nodesV ds, ints order, ints rank]) (by ev [cnfValue, op_meet]), hR]
+    · rw [eval_call c114 (vs := [nodesV ds, ints order, ints rank, chunksV ch]) rfl, chunksOk_run R.shaped R.len, hq]
+    · exact le_eval ((eval_op2 rfl ((eval_call c112 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _))
         ((eval_call c15 (vs := [cnfValue n cs, .int (V &&& S : Nat), ints []]) (part_args rfl rfl)).trans (extendableCount_run hc ho)) hlo
     · exact le_eval ((eval_call c19 (vs := [cnfValue n cs, .int V, .int (V &&& O : Nat), .int K]) (part_args' rfl rfl)).trans (settledCount_run hc))
-        ((eval_op2 rfl ((eval_call c95 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _)) hhi
+        ((eval_op2 rfl ((eval_call c112 (vs := [.int n, nodesV ds, ints order, chunksV ch]) (by ev [cnfValue])).trans hp)).trans (op_add _ _)) hhi
 
 end Cert.Layers

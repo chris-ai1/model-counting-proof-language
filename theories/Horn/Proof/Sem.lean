@@ -104,22 +104,19 @@ theorem FactsGood.fact {n : Nat} {ds : List Raw} {fs : List RFact} (g : FactsGoo
 
 /-! `look` -/
 
-theorem look_some {fs : List RFact} {w a b : Int} {both : Bool} {x : Value}
-    (h : horn.look.call [factsV fs, .int w, .bool both, .int a, .int b] = some x) :
-    ∃ k : Nat, w = k ∧ k < fs.length ∧ (fget fs k).both = both ∧
-      ((fget fs k).a = a ∧ (fget fs k).b = b ∨ (fget fs k).a = b ∧ (fget fs k).b = a) ∧ x = .int (fget fs k).r := by
+theorem look_some {fp : Pieces RFact} (hf : fp.fit = true) {w a b : Int} {both : Bool} {x : Value}
+    (h : horn.look.call [piecesV factV fp, .int w, .bool both, .int a, .int b] = some x) :
+    ∃ k : Nat, w = k ∧ k < fp.all.length ∧ (fget fp.all k).both = both ∧
+      ((fget fp.all k).a = a ∧ (fget fp.all k).b = b ∨ (fget fp.all k).a = b ∧ (fget fp.all k).b = a) ∧ x = .int (fget fp.all k).r := by
+  have c65 : horn.look.calls[65]? = some horn.factAt.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
-  obtain ⟨p, q, hp, hq, hg⟩ := op2_some hy
-  cases hp; cases hq
-  obtain ⟨m, hm, s, hs, rfl⟩ := map_get hg
-  cases hm
-  obtain ⟨hl, e⟩ := getElem?_lt hs
-  have hfs : fget fs m = s := by rw [fget_eq hl, e]
+  rw [eval_call c65 (vs := [piecesV factV fp, .int w]) (by ev [horn.look, List.replicate])] at hy
+  obtain ⟨m, rfl, hl, rfl⟩ := factAt_some hf hy
   obtain ⟨hq, rfl⟩ := require_some h
   refine ⟨m, rfl, hl, ?_⟩
-  rw [hfs]
+  generalize fget fp.all m = s at hq hr ⊢
   obtain ⟨both', a', b', v', r', lo', hi'⟩ := s
   ev_at hq [factV, horn.look, List.replicate]
   ev_at hr [factV, horn.look, List.replicate]
@@ -130,12 +127,13 @@ theorem look_some {fs : List RFact} {w a b : Int} {both : Bool} {x : Value}
 variable {C : Calls}
 
 /-- A call of `look` in the body of a function, with a good list of facts. -/
-theorem look_eval (hC : C[79]? = some horn.look.call) {n : Nat} {ds : List Raw} {fs : List RFact} (g : FactsGood n ds fs)
-    {args : Expr} {env : Env} {w a b : Int} {both : Bool} {x : Value}
-    (h : (Expr.call 79 args).eval C env = some x) (ha : args.eval C env = some (.list ⟨[factsV fs, .int w, .bool both, .int a, .int b]⟩)) :
+theorem look_eval (hC : C[96]? = some horn.look.call) {n : Nat} {ds : List Raw} {fp : Pieces RFact} (g : FactsGood n ds fp.all)
+    (hf : fp.fit = true) {args : Expr} {env : Env} {w a b : Int} {both : Bool} {x : Value}
+    (h : (Expr.call 96 args).eval C env = some x)
+    (ha : args.eval C env = some (.list ⟨[piecesV factV fp, .int w, .bool both, .int a, .int b]⟩)) :
     ∃ r : Int, x = .int r ∧ Is ds both a b r := by
   rw [eval_call hC ha] at h
-  obtain ⟨k, rfl, hk, eb, eab, rfl⟩ := look_some h
+  obtain ⟨k, rfl, hk, eb, eab, rfl⟩ := look_some hf h
   refine ⟨_, rfl, ?_⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, he⟩ := g.fact hk
   rw [eb] at he
@@ -144,6 +142,13 @@ theorem look_eval (hC : C[79]? = some horn.look.call) {n : Nat} {ds : List Raw} 
     exact ⟨h1, h2, h3, h4, h5, h6, he⟩
   · rw [e1] at h1 h2; rw [e2] at h3 h4; rw [e1, e2] at he
     exact ⟨h3, h4, h1, h2, h5, h6, fun σ => by rw [he, op_comm]⟩
+
+/-- A call of `nodeAt` in the body of a function, with the nodes of a Horn. -/
+theorem node_eval (hC : C[64]? = some horn.nodeAt.call) {np : Pieces Raw} (hf : np.fit = true) {args : Expr} {env : Env} {x : Int}
+    {y : Value} (h : (Expr.call 64 args).eval C env = some y) (ha : args.eval C env = some (.list ⟨[piecesV nodeV np, .int x]⟩)) :
+    ∃ X : Nat, x = X ∧ X < np.all.length ∧ y = nodeV (rget np.all X) := by
+  rw [eval_call hC ha] at h
+  exact nodeAt_some hf h
 
 /-! The gates are good -/
 

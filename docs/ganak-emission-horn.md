@@ -6,7 +6,7 @@ shown variables under which no test fails. `horn.lib` is the part about the gate
 
 **State:** both are proven. `check-horn` and `check-layers` are the checkers with the proofs built in, and print `PROVEN n`.
 `ganak.lib` imports `layers.lib`, so `check-ganak` has the proof too. `tests/random/gen_horn.py` and `gen_layers.py` compare them
-with brute force. How the proofs go is at the end.
+with brute force. How the proofs go is in the sections on `horn` and `layers` of [SPEC.md](../SPEC.md).
 
 The header of the certificate is `library layers`, which imports `horn`, which imports `diagrams`.
 
@@ -42,8 +42,7 @@ All diagrams are nodes of one list. Node 0 is false, node 1 is true, a node is `
     h := hornGrow h m                         the nodes go to the end of the list
 
 All that the certificate says about 'and' and 'or' of two nodes is one list of facts, which every later line can use by its
-number. A pair of nodes needs one fact, however often it is met. This is what keeps the certificate small: in the first draft
-each 'and' had its own list of steps, and the same pairs were written again and again.
+number. A pair of nodes needs one fact, however often it is met. This is what keeps the certificate small.
 
     f := literal list(Fact) [[both,a,b,v,r,lo,hi], ..]
     h := hornFacts h f
@@ -100,51 +99,3 @@ A state is the list of the nodes that are neither 0 nor 1: node 0 leaves it, and
 the states of the next layer itself, from `succ`: two states that are given the same place must have the same nodes. So the
 checker keeps the states of two layers. The prover numbers the states of a layer as it meets them, so a new state needs only a
 `0`, and a dead one nothing: the certificate has a place only where two states meet.
-
-## Sizes
-
-On the 24 inputs that the polarity route added (Ganak PR 187), the certificate has about 40 bytes for each node and fact and
-about 15 bytes for each state. See the Ganak pull request for the table.
-
-## The proof and the plan
-
-`horn.lib` is proven as the others are: `theories/Horn/Proof/*.lean`, `theories/Horn/Theorem.lean` (`Cert.Horn.certified`, with
-the standard axioms only), and the sealed checker `check-horn`. The mathematics is about a model of the library in Lean (`Gates`,
-`FactOk`, `HornD.Ok`): `Facts.lean` (`facts_sound`) and `Math.lean` (`least_free`, `least_gate`, `least_below`, `forcing_true`,
-`covered_true`). `Ok.lean` says what the invariant of `Horn` is (`horn_iff`), `Meaning.lean` and `Rows.lean` that the helper
-functions compute it, `Sem.lean` what it means row by row (`RowP`), and `Keeps.lean`, `Parts.lean`, `Sides.lean`, `Force.lean` and
-`Relation.lean` that each function keeps it. `Admitted.lean` puts them together. The steps:
-
-1. Facts. If `factsOk`, then for each fact the value of `r` is the 'and' or the 'or' of the values of `a` and `b`, under every
-   assignment: by induction on the number of the fact, with `ev_below` of `Diagrams/Proof/Math.lean` for the step at `v`.
-   `look` then gives this for the node it returns.
-2. The least assignment `least`: (a) it is the given assignment on the variables that are no gates; (b) for a gate `y`, `lit[y]`
-   is true in it if and only if a clause of `forcing[y]` has all other literals false in it, by induction along `order`, since
-   `forcingOk` puts the gates that these clauses read before `y`; (c) in a model, `lit[y]` is true wherever it is true in the
-   least assignment of that model: the forcing clauses are clauses of the formula.
-3. `sides`: where `out` is false, `body` is true exactly where all literals that are no heads are false in the least assignment;
-   `lo` is true only where a head is true in it; and in a model, a true head makes `up` true.
-4. Each function keeps `horned`: `hornForce` by 2b and 3; `hornForcing` by 2b; `hornCovered` by 2b, with the hit of the clause
-   that fires; `hornTrue` and `hornClause` by 3 and 2c; `hornUpper` by 3 and 2c; `hornExclude` and `hornFix` because all that is
-   said is said where `out` is false, and `out` only grows.
-5. `hornRelation`: the least assignment is the value of the hidden variables that `RelOk.ways` asks for.
-
-`layers.lib` is proven the same way: `theories/Layers/Proof/*.lean`, `theories/Layers/Theorem.lean` (`Cert.Layers.certified`,
-with the standard axioms only), and `check-layers`. `Math.lean` has the mathematics of a state (`Alive`, `next`, `Dead`, `waysN`,
-`Ranked`), `Meaning.lean` what the helper functions compute (`waysFrom_run`, `pending_run`, `chunksOk_run`, `ranked_facts`),
-`Ok.lean` the invariant of `Sweep` (`sweep_iff`) and the link from `waysFrom` to `waysN`, and `Start.lean` and `Step.lean` that
-each function keeps it. The steps:
-
-1. `alive_step`: under one assignment, a state is alive exactly if its next state, for the value that the variable of the layer
-   has, is not dead and alive.
-2. `Ranked.ways_split`: the ways from a state at level `L` are the sum of the ways at level `L + 1` from its two next states that
-   are not dead, with `ev_rank` of `Diagrams/Proof/Rel.lean`, since `ranked` puts each node before those below it and `chunksOk`
-   keeps the nodes of a chunk at or after its level. `Ranked.ways_end`: at the end, a state has one way if all its nodes are
-   node 0, and none otherwise.
-3. `sweepStep` keeps `done + pending`: each pair of a state and a side that is not dead adds its number to exactly one place of the
-   next layer, and that place has the same state or was free with number 0 (`chunkT_add`). So the sum over the new layer is the
-   sum over the old one of the two terms of step 2. `sweepSplit` keeps it because the two pieces are the old chunk
-   (`chunkT_split`), and `sweepEnd` by `ways_end`.
-4. `sweepStart`: `pending` of the one state is the number of assignments of the shown variables where `out` and all bad nodes are
-   false. By `horned` this is between the two bounds of a `Component`: `count_okP`, which is `count_ok` for any property of
-   assignments, with the least assignment as the way. `sweepCount`: with no chunk left, `done` is between the two bounds.

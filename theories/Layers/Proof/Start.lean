@@ -7,10 +7,6 @@ open Cert Cert.Count Cert.Cnf Cert.Components Cert.Diagrams Cert.Horn
 
 set_option linter.unusedSimpArgs false
 
-theorem promised1 {C : Calls} {t1 : Ty} {args : List Value} (h : Promised C [t1] args) : ∃ a, args = [a] ∧ t1.Ok C a := by
-  match args, h with
-  | [a], h => exact ⟨a, rfl, h.1⟩
-
 
 /-- `count_ok` of `Rel.lean`, for any property of the assignments in place of a node. -/
 theorem count_okP {cs : List (List Int)} {n S O V K H : Nat} {p : Assignment → Bool} {xs : List Nat}
@@ -54,15 +50,12 @@ theorem count_okP {cs : List (List Int)} {n S O V K H : Nat} {p : Assignment →
     · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hτ
       exact ⟨(hg ha).1, by simp⟩
 
-theorem push_ints' (xs : List Int) (x : Int) : Op2.eval .push (ints xs) (.int x) = some (ints (xs ++ [x])) := by
-  simp [ints, op_push]
-
 /-- A node that `sweepStart` puts in its state: `out`, or the bad node of a part. -/
 def Root (H : HornD) (a : Int) : Prop := a = H.out ∨ ∃ p < H.ps.length, a = (pget H.ps p).bad
 
 variable {C : Calls}
 
-theorem sweepCount_keeps (hS : C[98]? = some layers.Sweep.invariant.call) (hCo : C[20]? = some components.Component.invariant.call) :
+theorem sweepCount_keeps (hS : C[115]? = some layers.Sweep.invariant.call) (hCo : C[20]? = some components.Component.invariant.call) :
     Keeps C layers.sweepCount layers.sweepCount.call := by
   intro args v ha h
   refine (component_iff hCo).mpr ?_
@@ -71,7 +64,7 @@ theorem sweepCount_keeps (hS : C[98]? = some layers.Sweep.invariant.call) (hCo :
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨hq, rfl⟩ := require_some h
   have hch : ch = [] := by
-    ev_at hq [sweepV, len_chunks, layers.sweepCount, List.replicate, sget8]
+    ev_at hq [sweepV, len_chunks, layers.sweepCount, List.replicate, Horn.get8]
     exact hq
   subst hch
   obtain ⟨hc, hSO, -, -, hlo, hhi⟩ := ok
@@ -80,7 +73,7 @@ theorem sweepCount_keeps (hS : C[98]? = some layers.Sweep.invariant.call) (hCo :
   have ho : Scope n ([] : List Int) := by simp [Scope]
   refine ⟨n, cs, S, O, V, [], K, k, hc, ho, hSO, ⟨(upper_iff hc ho).mp (Int.ofNat_le.mp hlo), (lower_iff hc).mp (Int.ofNat_le.mp hhi)⟩, ?_⟩
   refine Option.some.inj (hr.symm.trans ?_)
-  ev [sweepV, layers.sweepCount, List.replicate, componentValue, cnfValue, sget0, sget1, sget2, sget3, sget4, sget9]
+  ev [sweepV, layers.sweepCount, List.replicate, componentValue, cnfValue, get0, get1, get2, get3, get4, Horn.get9]
   rfl
 
 theorem Root.range {H : HornD} (ok : H.Ok) {a : Int} (h : Root H a) : 0 ≤ a ∧ a < H.ds.length := by
@@ -182,7 +175,7 @@ theorem sweepStart_ok {H : HornD} (ok : H.Ok) {X B : Nat} {rs order rank : List 
   · rw [hp]; simp only [Int.zero_add]; exact_mod_cast hu
   · rw [hp]; simp only [Int.zero_add]; exact_mod_cast hl
 
-theorem sweepStart_keeps (hH : C[74]? = some horn.Horn.invariant.call) (hS : C[98]? = some layers.Sweep.invariant.call) :
+theorem sweepStart_keeps (hH : C[91]? = some horn.Horn.invariant.call) (hS : C[115]? = some layers.Sweep.invariant.call) :
     Keeps C layers.sweepStart layers.sweepStart.call := by
   intro args v ha h
   refine (sweep_iff hS).mpr ?_
@@ -193,8 +186,9 @@ theorem sweepStart_keeps (hH : C[74]? = some horn.Horn.invariant.call) (hS : C[9
   obtain ⟨order, rfl⟩ := (ints_ok _).mp hord
   obtain ⟨rank, rfl⟩ := (ints_ok _).mp hrk
   have c16 : layers.sweepStart.calls[16]? = some components.setOf.call := rfl
-  have c96 : layers.sweepStart.calls[96]? = some layers.ranked.call := rfl
-  let E (a5 a6 a7 a8 a9 : Value) : Env := [hornV H, ints pl, ints vs, ints order, ints rank, a5, a6, a7, a8, a9]
+  have c113 : layers.sweepStart.calls[113]? = some layers.ranked.call := rfl
+  have c66 : layers.sweepStart.calls[66]? = some horn.nodeList.call := rfl
+  let E (a5 a6 a7 a8 a9 : Value) : Env := [hornV H, ints pl, ints vs, ints order, ints rank, a5, a6, a7, a8, a9, .int 0]
   obtain ⟨env, h, hr⟩ := call_some h
   have eE : [hornV H, ints pl, ints vs, ints order, ints rank] ++ List.replicate layers.sweepStart.locals (Value.int 0) =
       E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) := by simp [E, layers.sweepStart, List.replicate]
@@ -202,14 +196,14 @@ theorem sweepStart_keeps (hH : C[74]? = some horn.Horn.invariant.call) (hS : C[9
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
   have hx' : components.setOf.call [.int H.n, ints vs] = some x := by
-    ev_at hx [E, hornV, cnfValue, c16, sget0]; exact hx
+    ev_at hx [E, hornV, cnfValue, c16, get0]; exact hx
   obtain ⟨hV, rfl⟩ := setOf_some hx'
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
   obtain rfl : x = .int ((0 : Nat) : Int) := Option.some.inj (hx.symm.trans (by ev [E]))
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
-  obtain rfl : x = ints [(H.out : Int)] := Option.some.inj (hx.symm.trans (by ev [E, hornV, sget9, op_push]; rfl))
+  obtain rfl : x = ints [(H.out : Int)] := Option.some.inj (hx.symm.trans (by ev [E, hornV, Horn.get9, op_push]; rfl))
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨X, B, rs, w8, w9, rfl, hout, hroot, hset⟩ := loop_inv (n := pl.length)
     (fun j e => ∃ (X B : Nat) (rs : List Int) (w8 w9 : Value), e = E (.int X) (.int B) (ints rs) w8 w9 ∧ (H.out : Int) ∈ rs ∧
@@ -237,7 +231,7 @@ theorem sweepStart_keeps (hH : C[74]? = some horn.Horn.invariant.call) (hS : C[9
       obtain ⟨x, hx, rfl⟩ := set_some h1
       obtain rfl : x = .int (B ||| KP : Nat) := Option.some.inj (hx.symm.trans (by ev [E, partV, eKP, op_join]))
       obtain ⟨x, hx, rfl⟩ := set_some h
-      obtain rfl : x = ints (rs ++ [(pget H.ps P).bad]) := Option.some.inj (hx.symm.trans (by ev [E, partV, push_ints']))
+      obtain rfl : x = ints (rs ++ [(pget H.ps P).bad]) := Option.some.inj (hx.symm.trans (by ev [E, partV, push_ints]))
       refine ⟨X ||| VP, B ||| KP, rs ++ [(pget H.ps P).bad], .int j, partV (pget H.ps P), by simp [E],
         List.mem_append_left _ hout, fun a ha => ?_, fun r hr ha => ?_⟩
       · rcases List.mem_append.mp ha with ha | ha
@@ -253,15 +247,18 @@ theorem sweepStart_keeps (hH : C[74]? = some horn.Horn.invariant.call) (hS : C[9
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
   have hG : H.G &&& (X &&& H.S) = 0 := by
-    ev_at hq [E, hornV, sget4, sget1, op_meet]
+    ev_at hq [E, hornV, get4, get1, op_meet]
     exact_mod_cast hq
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨x, hx, rfl⟩ := set_some h1
+  obtain rfl : x = nodesV H.ds := Option.some.inj (hx.symm.trans (by ev [E, hornV, Horn.get13, c66, nodeList_run, ok.nall]))
   obtain ⟨hq, rfl⟩ := require_some h
   have hR : layers.ranked.call [.int H.n, .int (X &&& H.S : Nat), nodesV H.ds, ints order, ints rank] = some (.bool true) := by
-    ev_at hq [E, hornV, cnfValue, c96, op_meet, sget0, sget1, Horn.get13]
+    ev_at hq [E, hornV, cnfValue, c113, op_meet, get0, get1]
     exact hq
   obtain rfl : v = sweepV ⟨H.n, H.cs, H.S, H.O, X, B, H.ds, order, rank, [⟨0, [rs], [1]⟩], 0⟩ :=
     Option.some.inj (hr.symm.trans (by
-      ev [E, layers.sweepStart, hornV, sweepV, cnfValue, chunksV, chunkV, sget0, sget1, sget2, Horn.get13]
+      ev [E, layers.sweepStart, hornV, sweepV, cnfValue, chunksV, chunkV, get0, get1, get2]
       exact ⟨rfl, rfl⟩))
   exact ⟨_, sweepStart_ok ok hroot hset hG hR, rfl⟩
 

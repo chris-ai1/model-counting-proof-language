@@ -39,8 +39,8 @@ theorem waysFrom_run {n : Nat} {ds : List Raw} {order t : List Int} {L : Nat} (h
     layers.waysFrom.call [.int n, nodesV ds, ints order, .int L, ints t] = some (.int (waysT n ds order L t)) := by
   have c0 : layers.waysFrom.calls[0]? = some cnf.assignments.call := rfl
   have c10 : layers.waysFrom.calls[10]? = some components.restrict.call := rfl
-  have c43 : layers.waysFrom.calls[43]? = some diagrams.values.call := rfl
-  have c93 : layers.waysFrom.calls[93]? = some layers.allFalse.call := rfl
+  have c48 : layers.waysFrom.calls[48]? = some diagrams.values.call := rfl
+  have c110 : layers.waysFrom.calls[110]? = some layers.allFalse.call := rfl
   let E (a b c d e f : Value) : Env := [.int n, nodesV ds, ints order, .int L, ints t, a, b, c, d, e, f]
   obtain ⟨e1, h1, w1, rfl⟩ := loop_total (C := layers.waysFrom.calls) (n := order.length - L) (s := 6)
     (bound := .op2 .add (.op1 .len (.var 2)) (.op2 .mul (.const (.int (-1))) (.var 3)))
@@ -86,14 +86,14 @@ theorem waysFrom_run {n : Nat} {ds : List Raw} {order t : List Int} {L : Nat} (h
         · have hc : cut n (setN (order.drop L)) (ofRow (table n)[k]) = (table n)[k] ∨ ¬ _ := Classical.em _
           rcases hc with hc | hc
           · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
-              restrict_run hm, row_inj, hc, c43, values_run hs hl, c93, allFalse_run hv, ea, hp]
+              restrict_run hm, row_inj, hc, c48, values_run hs hl, c110, allFalse_run hv, ea, hp]
             simp [p, hp]
           · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
               restrict_run hm, row_inj, hc]
             simp [p, hc]
       · simp only [p, Bool.and_eq_true, decide_eq_true_eq] at hp
         ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
-          restrict_run hm, row_inj, hp.1, c43, values_run hs hl, c93, allFalse_run hv, ea, hp.2]
+          restrict_run hm, row_inj, hp.1, c48, values_run hs hl, c110, allFalse_run hv, ea, hp.2]
         simp [p, hp])
   rw [List.take_of_length_le (Nat.le_refl _)] at h2
   refine call_run (seq_run rfl (seq_run h1 (seq_run (e := E (.int (setN (order.drop L) : Nat)) w1 (rowsValue (table n)) (.int 0) (.int 0) (.int 0)) ?_ (seq_run rfl h2)))) ?_
@@ -147,7 +147,7 @@ def ChunkIn (ds : List Raw) (order : List Int) (q : RChunk) : Prop :=
 theorem pending_run {n : Nat} {ds : List Raw} {order : List Int} {ch : List RChunk} (hs : shapedB n ds = true)
     (ho : ∀ v ∈ order, 0 ≤ v) (hq : ∀ q ∈ ch, ChunkIn ds order q) :
     layers.pending.call [.int n, nodesV ds, ints order, chunksV ch] = some (.int (pendT n ds order ch)) := by
-  have c94 : layers.pending.calls[94]? = some layers.waysFrom.call := rfl
+  have c111 : layers.pending.calls[111]? = some layers.waysFrom.call := rfl
   let E (a b c d : Value) : Env := [.int n, nodesV ds, ints order, chunksV ch, a, b, c, d]
   obtain ⟨e1, h1, w1, w2, w3, rfl⟩ := loop_total (C := layers.pending.calls) (n := ch.length) (s := 5)
     (bound := .op1 .len (.var 3)) (body := (layers.pending.body.nth 1).round) (env := E (.int 0) (.int 0) (.int 0) (.int 0))
@@ -172,7 +172,7 @@ theorem pending_run {n : Nat} {ds : List Raw} {order : List Int} {ch : List RChu
           have es : lget ch[k].states i = ch[k].states[i] := lget_eq hi
           rw [List.range_succ, List.map_append, List.sum_append]
           ev [E, layers.pending, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, chunk0, chunk1, chunk2,
-            get_ints (show i < ch[k].counts.length by omega), get_cls hi, c94, eL, hw, ec, es]
+            get_ints (show i < ch[k].counts.length by omega), get_cls hi, c111, eL, hw, ec, es]
           simp [Int.add_assoc])
       refine ⟨_, seq_run ?_ h2, .int k, chunkV ch[k], v1, ?_⟩
       · ev [E, layers.pending, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_chunks hk, eq]
@@ -286,7 +286,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
     (h : layers.ranked.call [.int n, .int set, nodesV ds, ints order, ints rank] = some (.bool true)) :
     ∃ S : Nat, set = S ∧ RankedF n S ds order rank := by
   have c9 : layers.ranked.calls[9]? = some components.has.call := rfl
-  have c42 : layers.ranked.calls[42]? = some diagrams.shaped.call := rfl
+  have c47 : layers.ranked.calls[47]? = some diagrams.shaped.call := rfl
   let E (a5 a6 a7 a8 a9 : Value) : Env := [.int n, .int set, nodesV ds, ints order, ints rank, a5, a6, a7, a8, a9]
   obtain ⟨env, h, hr⟩ := call_some h
   have e0 : [.int n, .int set, nodesV ds, ints order, ints rank] ++ List.replicate layers.ranked.locals (Value.int 0) =
@@ -296,7 +296,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
   obtain ⟨x, hx, rfl⟩ := set_some h1
   obtain rfl : x = .bool (decide (rank.length = n + 1) && shapedB n ds && !decide (set < 0)) :=
     Option.some.inj (hx.symm.trans (by
-      ev [E, c42, shaped_run]
+      ev [E, c47, shaped_run]
       have : ((rank.length : Int) = (n : Int) + 1) ↔ rank.length = n + 1 := by omega
       simp only [this]))
   rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩

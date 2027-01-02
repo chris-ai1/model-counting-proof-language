@@ -20,6 +20,7 @@ Random tests, after `tests/run.sh`; each file says at its top what it takes:
     python3 tests/random/gen_cover.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
     python3 tests/random/gen_cubes.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
     LIB=ganak python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-ganak
+    python3 tests/random/gen_horn.py 1 300 /tmp/r .lake/build/bin/check-horn
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
 It can be compressed with `gzip` or `zstd`; that costs almost no time, and makes it 4 to 6 times smaller.
@@ -75,7 +76,7 @@ Run `check` in this directory.
   route of Ganak): the gates get their least values, as functions of the other variables given by decision diagrams, and all gates are
   taken out at once. All diagrams share one list of nodes and one list of facts about 'and' and 'or'. `check-horn F.cert F.cnf`.
   `layers.lib` imports `horn.lib` and counts the result layer by layer through the shown variables, without a diagram of the whole.
-  `check-layers F.cert F.cnf`. See `docs/ganak-emission-horn.md`, which also says how the proofs of both go.
+  `check-layers F.cert F.cnf`. See `docs/ganak-emission-horn.md`.
 - `sat.lib` imports only `cnf.lib`, and has another answer: `[true, model]` or `[false, []]`, that is, satisfiable or not. It takes the steps of LRAT proofs. `tools/from_sat.py`
   makes certificates for it from the output of a SAT solver, such as CaDiCaL.
 - `tests/Broken/broken.lib` has a mistake and no proof. `check` accepts 3 for a formula with 2 models: `ACCEPTED` alone says nothing about models.

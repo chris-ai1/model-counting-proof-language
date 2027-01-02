@@ -36,6 +36,9 @@ abbrev same (v : Value) : Value := v
 @[inline] def addN (a b : Nat) : Option Nat := some (a + b)
 @[inline] def mulI (a b : Int) : Option Int := some (a * b)
 @[inline] def mulN (a b : Nat) : Option Nat := some (a * b)
+@[inline] def shlN (a b : Nat) : Option Nat := some (a <<< b)
+@[inline] def shlI (a : Int) (b : Nat) : Option Int :=
+  some (if a < 0 then -((((-a).toNat <<< b : Nat)) : Int) else ((a.toNat <<< b : Nat) : Int))
 @[inline] def ltI (a b : Int) : Option Bool := some (decide (a < b))
 @[inline] def ltN (a b : Nat) : Option Bool := some (decide (a < b))
 @[inline] def eqI (a b : Int) : Option Bool := some (decide (a = b))
@@ -123,6 +126,33 @@ theorem Gives.sub {x y : Option Int} {a b}
   hx.bind fun u e => hy.bind fun v e' => by
     simp only [Expr.eval, e, e', Op2.eval]
     exact .pure (by congr 2; omega)
+
+/-- `a * bit(b)` is a shift, which takes time for the size of the result, where a product of big numbers takes more. -/
+theorem Gives.shl {x y : Option Nat} {a b}
+    (hx : Gives x natV (a.eval C env)) (hy : Gives y natV (b.eval C env)) :
+    Gives (bindO x fun a => bindO y fun b => shlN a b) natV ((Expr.op2 .mul a (.op1 .bit b)).eval C env) :=
+  hx.bind fun u e => hy.bind fun v e' => by
+    simp only [Expr.eval, e, e']
+    have hb : Op1.eval .bit (natV v) = some (.int (2 ^ v : Nat)) := by
+      simp [Op1.eval, natV, show ¬ ((v : Nat) : Int) < 0 by omega, Nat.one_shiftLeft]
+    rw [hb]
+    exact .pure (by simp [Op2.eval, natV, shlN, Nat.shiftLeft_eq])
+
+theorem Gives.shlI {x : Option Int} {y : Option Nat} {a b}
+    (hx : Gives x .int (a.eval C env)) (hy : Gives y natV (b.eval C env)) :
+    Gives (bindO x fun a => bindO y fun b => shlI a b) .int ((Expr.op2 .mul a (.op1 .bit b)).eval C env) :=
+  hx.bind fun u e => hy.bind fun v e' => by
+    simp only [Expr.eval, e, e']
+    have hb : Op1.eval .bit (natV v) = some (.int (2 ^ v : Nat)) := by
+      simp [Op1.eval, natV, show ¬ ((v : Nat) : Int) < 0 by omega, Nat.one_shiftLeft]
+    rw [hb]
+    refine .pure ?_
+    simp only [Op2.eval, shlI, Nat.shiftLeft_eq]
+    split
+    · have : ((-u).toNat : Int) = -u := Int.toNat_of_nonneg (by omega)
+      push_cast [this]; rw [Int.neg_mul, Int.neg_neg]
+    · have : (u.toNat : Int) = u := Int.toNat_of_nonneg (by omega)
+      push_cast [this]; rfl
 
 theorem push_eval {a b : Expr} {xs v} (h : a.eval C env = some (.list xs)) (h' : b.eval C env = some v) :
     (Expr.op2 .push a b).eval C env = some (.list (xs.push v)) := by

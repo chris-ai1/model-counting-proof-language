@@ -101,6 +101,14 @@ t "REJECTED 63 := hornCovered .. is refused" check-horn tests/horn-covered.cert 
 t "REJECTED 77 := hornTrue .. is refused" check-horn tests/horn-true.cert examples/horn.input
 t "REJECTED 54 := hornUpper .. is refused" check-horn tests/horn-upper.cert examples/horn.input
 t "REJECTED 86 := hornRelation .. is refused" check-horn tests/horn-relation.cert examples/horn.input
+# hornStart: a shown gate, a gate that is no variable, a gate twice in the order, a forcing clause with two forced literals, two
+# gates that wait for each other. Then a node that tests a gate, a wrong fact, a part that is not there, a part joined with itself.
+for f in shown gates twice both cycle; do t "REJECTED 9 := hornStart .. is refused" check-horn tests/horn-$f.cert examples/horn.input; done
+t "REJECTED 11 := hornGrow .. is refused" check-horn tests/horn-grow.cert examples/horn.input
+t "REJECTED 23 := hornExclude .. is refused" check-horn tests/horn-exclude.cert examples/horn.input
+t "REJECTED 56 := hornPart .. is refused" check-horn tests/horn-part.cert examples/horn.input
+t "REJECTED 69 := hornJoin .. is refused" check-horn tests/horn-join.cert examples/horn.input
+t "REJECTED 82 := hornWiden .. is refused" check-horn tests/horn-widen.cert examples/horn.input
 t "REJECTED the library 'diagrams' is not the one that is proven" check-horn examples/diagrams.cert examples/diagrams.input
 # Layers: a state at the place of another one; an order that is not that of the diagrams.
 both 3 layers --invariants examples/layers.cert examples/layers.input

@@ -6,8 +6,10 @@
 # and goes. Node 0 leaves the state: that part is done. States with the same nodes are one state, whose number is the sum.
 # At the end, the number of the state without nodes is the count.
 #
-# The checker keeps only the states of one layer, and the certificate has two numbers per state: where its two states of
-# the next layer are. A layer can be split, so that less is kept at once: the pieces are swept one after the other.
+# The checker keeps the states of two layers: those of the last chunk, and those that it makes of them. The certificate has
+# one number for each state and side whose next state is not dead: where that state is in the next layer, or 0 for a new
+# one. A layer can be split, so that less is kept at once: the pieces are swept one after the other. Each line makes a new
+# Sweep, so a certificate deletes the old one (-1), or the checker keeps them all.
 import horn
 
 # Some states of one layer, with the number of each: in so many ways the variables before this layer lead to the state.
@@ -106,8 +108,9 @@ fn sweepStart(h: Horn, ps: list(int), vs: list(int), order: list(int), rank: lis
     clauseSet := clauseSet | q.clauseSet
     roots := push(roots, q.bad)
   require h.gates & (vars & h.show) == 0
-  require ranked(h.F.nvars, vars & h.show, h.nodes, order, rank)
-  return Sweep(h.F, h.show, h.opt, vars, clauseSet, h.nodes, order, rank, [Chunk(0, [roots], [1])], 0)
+  nodes := nodeList(h.nodes)
+  require ranked(h.F.nvars, vars & h.show, nodes, order, rank)
+  return Sweep(h.F, h.show, h.opt, vars, clauseSet, nodes, order, rank, [Chunk(0, [roots], [1])], 0)
 
 # The last chunk goes to the next layer, which has m states.
 #   succ  for each state, first with the variable false, then with it true, unless the next state is dead: 0 if the

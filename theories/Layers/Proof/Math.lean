@@ -228,7 +228,7 @@ theorem waysN_table {n : Nat} (R : Ranked ns ord ρ) (hn : ∀ v ∈ ord, v ≤ 
       ((table n).filter fun r => decide (cut n late (ofRow r) = r)).countP (fun r => p (ofRow r)) := by
     rw [List.countP_filter]; exact List.countP_congr fun r _ => by simp [Bool.and_comm]
   rw [e, perm.countP_eq, List.countP_map]
-  exact List.countP_congr fun σ hσ => by simp [Function.comp_def, back σ hσ]
+  exact List.countP_congr fun σ hσ => by simp [back σ hσ]
 
 /-- info: 'Cert.Layers.alive_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms alive_step
