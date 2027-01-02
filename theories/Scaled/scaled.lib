@@ -1,0 +1,27 @@
+# A weighted count with a factor: the input has a line 'c MUST MULTIPLY BY f 0', and the count is f times the weighted count of
+# the rest, as Ganak and Arjun have it. The checker reads the input as [P, f], with P the weighted problem of warjun.lib.
+#
+#     P := unscaled 0                 the weighted problem, for all lines of warjun.lib in place of the input
+#     ..                              the certificate of warjun.lib for P: c := wwhole .., wmove .. P, ..
+#     scaled c 0                      f times the count of c
+#
+# The factor is that of the input: the answer has to be for the input, so the second argument of scaled is the input.
+import warjun
+
+# A weighted problem and a factor.
+record SProblem(problem: WProblem, factor: Num)
+
+# The answer: the problem, and f times its weighted count.
+record Scaled(problem: SProblem, n: Num)
+  invariant wellFormed(problem.problem.formula) and okWeights(problem.problem.formula.nvars, problem.problem.weights) and 0 < problem.factor.den and 0 < n.den and numEqual(n, numMul(problem.factor, weightedCount(problem.problem)))
+
+answer Scaled
+
+# The weighted problem without the factor. This says nothing about its count.
+fn unscaled(S: SProblem) -> WProblem:
+  return S.problem
+
+# c is the weighted count of the problem of S, so the count of S is its factor times that.
+fn scaled(c: Weighted, S: SProblem) -> Scaled:
+  require c.problem == S.problem and 0 < S.factor.den
+  return Scaled(S, numMul(S.factor, c.n))

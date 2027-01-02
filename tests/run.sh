@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun check-scaled || exit 1
 lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
@@ -136,10 +136,12 @@ t "REJECTED 17 := wsplit .. is refused" check-weights tests/whidden.cert example
 t "REJECTED the last entry is not an answer for this input" check-weights examples/weighted.cert examples/scaled.cnf
 t "REJECTED the library 'components' is not the one that is proven" check-weights examples/components.cert examples/parts.cnf
 # Weighted files that the reader refuses.
-t "REJECTED tests/whide.cnf: 'c p weight': variable 2 is not shown" check examples/weighted.cert tests/whide.cnf
+# A weight of a hidden variable does not count, as in Ganak: 2 has the weights 1 and 1.
+both "[2, 0, 1]" warjun tests/whide.cert tests/whide.cnf
 t "REJECTED tests/wtwice.cnf: two weights for the literal 1" check examples/weighted.cert tests/wtwice.cnf
 t "REJECTED tests/wplain.cnf: there are weights, but a line 'c t' says that there are none" check examples/weighted.cert tests/wplain.cnf
 t "REJECTED tests/wdiv.cnf: '1/0' is no weight" check examples/weighted.cert tests/wdiv.cnf
+t "REJECTED tests/woptshow.cnf: 'c p optshow' is not supported with weights" check examples/weighted.cert tests/woptshow.cnf
 # warjun: what Arjun does to a weighted problem (a unit, opposite variables, a variable in no clause, other shown variables), then
 # the search. The second one also decides a hidden variable that a shown one determines, and counts what is left below the shown
 # variables without weights (wany).
@@ -184,4 +186,16 @@ t "REJECTED 12 := wmove .. is refused" check-warjun tests/wmove-flip.cert tests/
 t "REJECTED 29 := wmove .. is refused" check-warjun tests/wmove-formula.cert examples/warjun-move.cnf
 t "REJECTED 27 := wmove .. is refused" check-warjun tests/wmove-weights.cert examples/warjun-move.cnf
 t "REJECTED 28 := wmove .. is refused" check-warjun tests/wmove-nvars.cert examples/warjun-move.cnf
+# Weights of hidden variables do not count: the certificate of warjun.cnf is one of whidden.cnf.
+both "[35, -7, 24]" warjun examples/warjun.cert examples/whidden.cnf
+# scaled: a line 'c MUST MULTIPLY BY f 0'. The count is f times the weighted count, with the factor of the input; the last line counts.
+both "[-7, 147, 48]" scaled examples/factor.cert examples/factor.cnf
+both "[0, 0, 3]" scaled tests/scaled-zero.cert tests/scaled-zero.cnf
+both "[-28, 0, 12]" scaled tests/scaled-negative.cert tests/scaled-negative.cnf
+# Another factor in the input; an input without a factor; a certificate of warjun.lib for an input with a factor.
+t "REJECTED the last entry is not an answer for this input" check-scaled examples/factor.cert tests/scaled-factor.cnf
+t "REJECTED the last entry is not an answer for this input" check-scaled examples/factor.cert examples/warjun.cnf
+t "REJECTED the last entry is not an answer for this input" check-warjun examples/warjun.cert examples/factor.cnf
+t "REJECTED this checker is for another library, not 'scaled'" check-warjun examples/factor.cert examples/factor.cnf
+t "REJECTED tests/scaled-bad.cnf: a factor has to be 'c MUST MULTIPLY BY FACTOR 0'" check examples/factor.cert tests/scaled-bad.cnf
 exit $bad

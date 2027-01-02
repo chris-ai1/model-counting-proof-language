@@ -147,9 +147,19 @@ With weights, as Ganak and the model counting competition write them, the value 
 - `weights` has, for each variable `v`, at place `v - 1`, the pair of the weights of `v` and of `-v`. A weight is `[re, im, den]`, for
   `(re + im i) / den`, in lowest terms, with `den > 0`.
 - If only one literal of a variable has a weight `W`, the other has `1 - W`. If none has, both have 1. This is what Ganak does.
-- A file is weighted if it has a line `c p weight`, or a line `c t wmc`, `c t pwmc` or `c t wpmc`. Otherwise the value is as above, without `weights`.
-- More errors: a weight for a variable that is not shown (Ganak ignores these; here the file has to say what it means), two weights for one
-  literal, a denominator 0, weights together with `c t mc` or `c t pmc`, conflicting recognized `c t` tasks (`pwmc` and `wpmc` are equivalent), and `c MUST MULTIPLY BY`.
+- A weight of a variable that is not shown does not count: the variable has `[1, 1]`, whatever the file says. Ganak drops such weights
+  too, so this is the count that Ganak prints. Without weights, `c p optshow` is not read: the shown variables are those of `c p show`.
+  A weighted file with `c p optshow` is an error, as Ganak multiplies by the weights of those variables.
+- A file is weighted if it has a line `c p weight`, a line `c t wmc`, `c t pwmc` or `c t wpmc`, or a line `c MUST MULTIPLY BY`. Otherwise the
+  value is as above, without `weights`.
+- `c MUST MULTIPLY BY F 0` is a factor for the count, a number as a weight is. Then the value is `[[[variables, clauses], shown, weights], F]`,
+  and the count is `F` times the weighted count (`IsScaledCount`, library `scaled`). With more than one such line the last one counts. For
+  factors that are well formed this is what Ganak does, whose parser sets the factor and does not multiply; a line that it cannot read, it
+  skips, and here that is an error. The factor can be 0, negative or complex, and there can be one without weights or with `c t mc`: then
+  all weights are 1. With `c t mc` or `c t pmc` it has to be an integer.
+- More errors: two weights for one literal, a denominator 0, weights together with `c t mc` or `c t pmc`, conflicting recognized `c t` tasks
+  (`pwmc` and `wpmc` are equivalent), a line `c MUST` that is not `c MUST MULTIPLY BY F 0`, a factor that is not an integer with `c t mc` or
+  `c t pmc`, and `c p optshow` in a weighted file.
 
 This reader, `Checker/Dimacs.lean`, is trusted. It is not part of the core and knows no library. So `sat`, whose input has no list `shown`, does not take CNFs yet.
 
@@ -562,6 +572,28 @@ output. A certificate has this form, as the draft of Ganak with `--unicert` writ
 
 `tools/warjun_cert.py` writes certificates for small CNFs, for the tests, without `wmove`.
 
-## 19. Not specified yet
+## 19. The library `scaled`
+
+`scaled.lib` imports `warjun.lib`, and is for an input with a factor: the reader gives `[P, F]`, with `P` the weighted problem and `F`
+the factor of the line `c MUST MULTIPLY BY`. Its answer is `Scaled`, and the claim is `IsScaledCount` of `Meaning/Weighted.lean`: the
+answer is `F` times the weighted count of `P`.
+
+    record SProblem(problem: WProblem, factor: Num)
+    record Scaled(problem: SProblem, n: Num)
+      invariant .. and numEqual(n, numMul(problem.factor, weightedCount(problem.problem)))
+
+| Function | Gives |
+|---|---|
+| `unscaled(S)` | `S.problem`, the weighted problem, without a claim: all lines of `warjun.lib` use it in place of the input |
+| `scaled(c, S)` | `Scaled(S, S.factor · c.n)`, if `c` is the answer for `S.problem` |
+
+The factor is not written by the prover: the answer has to be for the input, so the `S` of `scaled` is the input, address 0. A certificate
+for one factor is one for every factor. Ganak writes, with `library scaled input`:
+
+    P := unscaled 0
+    ..                                 the certificate of warjun.lib, with P where it has 0
+    scaled c 0
+
+## 20. Not specified yet
 
 SBVA, hashes of libraries, limits on time and memory.

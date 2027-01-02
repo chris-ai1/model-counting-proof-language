@@ -61,4 +61,17 @@ def IsWeightedCount (input answer : Value) : Prop :=
 
 def CountsWeighted (lib : Library) : Prop := Certifies lib IsWeightedCount
 
+/-- A weighted problem, and a factor: a line `c MUST MULTIPLY BY`. -/
+def Formula.scaledProblem (F : Formula) (S : List Nat) (ws : List (Frac × Frac)) (f : Frac) : Value :=
+  .list #[F.weightedProblem S ws, f.value]
+
+/-- `input` is a weighted problem as in `IsWeightedCount` and a factor `f` from the input, and `answer` is `f` times the weighted
+count. -/
+def IsScaledCount (input answer : Value) : Prop :=
+  ∃ (F : Formula) (S : List Nat) (ws : List (Frac × Frac)) (f a : Frac), F.InScope ∧ (∀ v ∈ S, v < F.size) ∧ ws.length = F.size ∧
+    (∀ p ∈ ws, p.1.den ≠ 0 ∧ p.2.den ≠ 0) ∧ f.den ≠ 0 ∧ a.den ≠ 0 ∧ input = F.scaledProblem S ws f ∧ answer = a.value ∧
+    a.num = f.num.mul (F.weighted S (weightOf ws))
+
+def CountsScaled (lib : Library) : Prop := Certifies lib IsScaledCount
+
 end Cert
