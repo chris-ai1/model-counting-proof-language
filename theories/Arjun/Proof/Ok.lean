@@ -34,9 +34,9 @@ theorem same_problem {C : Calls} {a b : Expr} {env} {n m cs ds vs ws} (h : (Expr
   rw [hb, ← h1] at h2
   exact problem_inj (Option.some.inj h2)
 
-theorem atMost_iff (hC : C[47]? = some arjun.AtMost.invariant.call) {v : Value} : arjun.AtMost.Ok C v ↔ IsAtMost v := by
-  have c2 : arjun.AtMost.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c17 : arjun.AtMost.invariant.calls[17]? = some components.projectedCount.call := rfl
+theorem atMost_iff (hC : C[arjun.AtMost.invariant.pos]? = some arjun.AtMost.invariant.call) {v : Value} : arjun.AtMost.Ok C v ↔ IsAtMost v := by
+  have cWellFormed : arjun.AtMost.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cProjectedCount : arjun.AtMost.invariant.calls[components.projectedCount.pos]? = some components.projectedCount.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hx, y, _, e, hy, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''
@@ -47,24 +47,24 @@ theorem atMost_iff (hC : C[47]? = some arjun.AtMost.invariant.call) {v : Value} 
     obtain ⟨m, ds, ws, rfl⟩ := problem_ok.mp hy
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
-    rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨m, rfl, hd⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h2))
     obtain ⟨z, h4, h5⟩ := op1_some h3
     obtain ⟨a, b, ha, hb, h4⟩ := op2_some h4
-    have ha' := (eval_call c17 (vs := [problemValue m ds ws]) rfl).symm.trans ha
-    have hb' := (eval_call c17 (vs := [problemValue n cs vs]) rfl).symm.trans hb
+    have ha' := (eval_call cProjectedCount (vs := [problemValue m ds ws]) rfl).symm.trans ha
+    have hb' := (eval_call cProjectedCount (vs := [problemValue n cs vs]) rfl).symm.trans hb
     obtain ⟨hw, rfl⟩ := projectedCount_some hd ha'
     obtain ⟨hv, rfl⟩ := projectedCount_some hc hb'
     exact ⟨n, cs, vs, m, ds, ws, hc, hv, hd, hw, Int.ofNat_le.mp (not_lt_some h3 ha hb), rfl⟩
   · rintro ⟨n, cs, vs, m, ds, ws, hc, hv, hd, hw, h, rfl⟩
     refine ⟨⟨_, _, rfl, problem_ok.mpr ⟨_, _, _, rfl⟩, _, _, rfl, problem_ok.mpr ⟨_, _, _, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval (and_eval ?_ ?_) ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
-    · rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨m, rfl, hd⟩]
-    · exact le_eval ((eval_call c17 (vs := [problemValue m ds ws]) rfl).trans (projectedCount_run hd hw))
-        ((eval_call c17 (vs := [problemValue n cs vs]) rfl).trans (projectedCount_run hc hv)) (Int.ofNat_le.mpr h)
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call cWellFormed (vs := [cnfValue m ds]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨m, rfl, hd⟩]
+    · exact le_eval ((eval_call cProjectedCount (vs := [problemValue m ds ws]) rfl).trans (projectedCount_run hd hw))
+        ((eval_call cProjectedCount (vs := [problemValue n cs vs]) rfl).trans (projectedCount_run hc hv)) (Int.ofNat_le.mpr h)
 
 theorem bit_some {a v : Value} (h : Op1.eval .bit a = some v) : ∃ k : Nat, a = .int k ∧ v = .int (2 ^ k : Nat) := by
   match a with
@@ -76,9 +76,9 @@ theorem bit_some {a v : Value} (h : Op1.eval .bit a = some v) : ∃ k : Nat, a =
   | .bool _ => cases h
   | .list _ => cases h
 
-theorem reduced_iff (hC : C[48]? = some arjun.Reduced.invariant.call) {v : Value} : arjun.Reduced.Ok C v ↔ IsReduced v := by
-  have c2 : arjun.Reduced.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c17 : arjun.Reduced.invariant.calls[17]? = some components.projectedCount.call := rfl
+theorem reduced_iff (hC : C[arjun.Reduced.invariant.pos]? = some arjun.Reduced.invariant.call) {v : Value} : arjun.Reduced.Ok C v ↔ IsReduced v := by
+  have cWellFormed : arjun.Reduced.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cProjectedCount : arjun.Reduced.invariant.calls[components.projectedCount.pos]? = some components.projectedCount.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hx, y, _, e, hy, z, _, e1, ⟨k, rfl⟩, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e1; cases e'; cases e''
@@ -89,14 +89,14 @@ theorem reduced_iff (hC : C[48]? = some arjun.Reduced.invariant.call) {v : Value
     obtain ⟨m, ds, ws, rfl⟩ := problem_ok.mp hy
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
-    rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨m, rfl, hd⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h2))
     obtain ⟨z, h4, h5⟩ := eq_true h3
-    obtain ⟨hv, rfl⟩ := projectedCount_some hc ((eval_call c17 (vs := [problemValue n cs vs]) rfl).symm.trans h4)
+    obtain ⟨hv, rfl⟩ := projectedCount_some hc ((eval_call cProjectedCount (vs := [problemValue n cs vs]) rfl).symm.trans h4)
     obtain ⟨a, b, ha, hb, h6⟩ := op2_some h5
-    obtain ⟨hw, rfl⟩ := projectedCount_some hd ((eval_call c17 (vs := [problemValue m ds ws]) rfl).symm.trans hb)
+    obtain ⟨hw, rfl⟩ := projectedCount_some hd ((eval_call cProjectedCount (vs := [problemValue m ds ws]) rfl).symm.trans hb)
     obtain ⟨x, hx, ha⟩ := op1_some ha
     obtain ⟨k', rfl, rfl⟩ := bit_some ha
     cases hx
@@ -107,10 +107,10 @@ theorem reduced_iff (hC : C[48]? = some arjun.Reduced.invariant.call) {v : Value
   · rintro ⟨n, cs, vs, m, ds, ws, k, hc, hv, hd, hw, h, rfl⟩
     refine ⟨⟨_, _, rfl, problem_ok.mpr ⟨_, _, _, rfl⟩, _, _, rfl, problem_ok.mpr ⟨_, _, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval (and_eval ?_ ?_) ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
-    · rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨m, rfl, hd⟩]
-    · rw [eval_op2 ((eval_call c17 (vs := [problemValue n cs vs]) rfl).trans (projectedCount_run hc hv))
-        ((eval_op2 ((eval_op1 rfl).trans (op_bit k)) ((eval_call c17 (vs := [problemValue m ds ws]) rfl).trans (projectedCount_run hd hw))).trans (op_mul _ _)),
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call cWellFormed (vs := [cnfValue m ds]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨m, rfl, hd⟩]
+    · rw [eval_op2 ((eval_call cProjectedCount (vs := [problemValue n cs vs]) rfl).trans (projectedCount_run hc hv))
+        ((eval_op2 ((eval_op1 rfl).trans (op_bit k)) ((eval_call cProjectedCount (vs := [problemValue m ds ws]) rfl).trans (projectedCount_run hd hw))).trans (op_mul _ _)),
         op_eq, h, Int.natCast_mul, decide_eq_true rfl]
 
 end Cert.Arjun

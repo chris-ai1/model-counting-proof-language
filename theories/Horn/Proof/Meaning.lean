@@ -81,7 +81,7 @@ theorem bit_succ (n : Nat) : Op1.eval .bit (.int ((n : Int) + 1)) = some (.int (
 
 theorem gatesOk_run (n : Nat) (lit : List Int) (G : Nat) :
     horn.gatesOk.call [.int n, ints lit, .int G] = some (.bool (gatesOkB n lit G)) := by
-  have c9 : horn.gatesOk.calls[9]? = some components.has.call := rfl
+  have cHas : horn.gatesOk.calls[components.has.pos]? = some components.has.call := rfl
   by_cases hl : lit.length = n + 1 ∧ G < 2 ^ (n + 1)
   · have h0 : 0 < lit.length := by omega
     obtain ⟨env, h1, hp⟩ := loop_acc (C := horn.gatesOk.calls) (n := lit.length) (s := 4) (bound := .op1 .len (.var 1))
@@ -91,7 +91,7 @@ theorem gatesOk_run (n : Nat) (lit : List Int) (G : Nat) :
       (by ev []) ⟨_, rfl⟩ (by
         rintro k b e hk ⟨w, rfl⟩
         refine ⟨_, ?_, .int k, rfl⟩
-        ev [horn.gatesOk, Stmt.nth, Stmt.drop, Stmt.yes, Stmt.round, Stmt.exec, update, Value.put, get_ints' hk, c9, has_run, gateB]
+        ev [horn.gatesOk, Stmt.nth, Stmt.drop, Stmt.yes, Stmt.round, Stmt.exec, update, Value.put, get_ints' hk, cHas, has_run, gateB]
         simp [Bool.and_assoc])
     obtain ⟨w, rfl⟩ := hp
     have hG : (G : Int) < 2 ^ (n + 1) := by exact_mod_cast hl.2
@@ -201,7 +201,7 @@ theorem forcedBy_run {n : Nat} {cs : List (List Int)} {lit : List Int} {forcing 
     (hc : InScope n cs) (hl : lit.length = n + 1) (hf : forcing.length = n + 1) (hp : place.length = n + 1) (hv : v ≤ n) :
     horn.forcedBy.call [cnfValue n cs, ints lit, cls forcing, ints order, ints place, .int v] =
       some (.bool (forcedByB cs lit forcing order place v)) := by
-  have c73 : horn.forcedBy.calls[73]? = some horn.forces.call := rfl
+  have cForces : horn.forcedBy.calls[horn.forces.pos]? = some horn.forces.call := rfl
   have gf := get_cls' (cs := forcing) (k := v) (by omega)
   have gp := get_ints' (c := place) (k := v) (by omega)
   let E (a b c : Value) : Env := [cnfValue n cs, ints lit, cls forcing, ints order, ints place, .int v, ints (lget forcing v), a, b, c]
@@ -238,7 +238,7 @@ theorem forcedBy_run {n : Nat} {cs : List (List Int)} {lit : List Int} {forcing 
           by_cases hr : 0 ≤ j ∧ j < cs.length
           · have gc := get_int_cls (cs := cs) hr.1 hr.2
             have hm : lget cs j.toNat ∈ cs := by rw [lget_eq (by omega)]; exact List.getElem_mem _
-            ev [E, horn.forcedBy, Stmt.nth, Stmt.drop, Stmt.yes, Stmt.round, Stmt.exec, noPath, update, Value.put, gj, gc, c73,
+            ev [E, horn.forcedBy, Stmt.nth, Stmt.drop, Stmt.yes, Stmt.round, Stmt.exec, noPath, update, Value.put, gj, gc, cForces,
               forces_run hl hf hp hv (hc _ hm), clauseOkB, hr, show ¬ j < 0 by omega]
           · have hb : (!decide (j < 0) && decide (j < (cs.length : Int))) = false := by
               simp only [Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not]; omega
@@ -279,7 +279,7 @@ def forcingOkB (n : Nat) (cs : List (List Int)) (lit : List Int) (forcing : List
 theorem forcingOk_run {n : Nat} {cs : List (List Int)} (hc : InScope n cs) (lit : List Int) (forcing : List (List Int)) (order place : List Int) :
     horn.forcingOk.call [cnfValue n cs, ints lit, cls forcing, ints order, ints place] =
       some (.bool (forcingOkB n cs lit forcing order place)) := by
-  have c74 : horn.forcingOk.calls[74]? = some horn.forcedBy.call := rfl
+  have cForcedBy : horn.forcingOk.calls[horn.forcedBy.pos]? = some horn.forcedBy.call := rfl
   let E (a b c d : Value) : Env := [cnfValue n cs, ints lit, cls forcing, ints order, ints place, .int n, a, b, c, d]
   by_cases hl : lit.length = n + 1 ∧ forcing.length = n + 1 ∧ place.length = n + 1
   · obtain ⟨hl, hf, hp⟩ := hl
@@ -309,7 +309,7 @@ theorem forcingOk_run {n : Nat} {cs : List (List Int)} (hc : InScope n cs) (lit 
       (by ev [E]) ⟨_, _, _, rfl⟩ (by
         rintro k b e hk ⟨x, y, z, rfl⟩
         refine ⟨_, ?_, x, .int k, z, rfl⟩
-        ev [E, horn.forcingOk, Stmt.nth, Stmt.drop, Stmt.yes, Stmt.round, Stmt.exec, noPath, update, Value.put, c74,
+        ev [E, horn.forcingOk, Stmt.nth, Stmt.drop, Stmt.yes, Stmt.round, Stmt.exec, noPath, update, Value.put, cForcedBy,
           forcedBy_run hc hl hf hp (show k ≤ n by omega)])
     obtain ⟨x', y', z', rfl⟩ := hp2
     refine call_run (seq_run (e := E (.int 0) (.int 0) (.int 0) (.int 0)) ?_ (seq_run (e := E (.bool true) (.int 0) (.int 0) (.int 0)) ?_
@@ -333,7 +333,7 @@ def toGates (cs : List (List Int)) (lit : List Int) (forcing : List (List Int)) 
 
 theorem fires_run {n : Nat} {c : List Int} {l : Int} {b : List Bool} (hb : b.length = n + 1) (hc : Scope n c) :
     horn.fires.call [ints c, .int l, rowValue b] = some (.bool (c.all fun m => decide (m = l) || !lit (ofRow b) m)) := by
-  have c3 : horn.fires.calls[3]? = some cnf.litHolds.call := rfl
+  have cLitHolds : horn.fires.calls[cnf.litHolds.pos]? = some cnf.litHolds.call := rfl
   obtain ⟨env, h1, w, rfl⟩ := loop_total (C := horn.fires.calls) (n := c.length) (s := 4) (bound := .op1 .len (.var 0))
     (body := (horn.fires.body.nth 1).round)
     (env := [ints c, .int l, rowValue b, .bool true, .int 0])
@@ -345,7 +345,7 @@ theorem fires_run {n : Nat} {c : List Int} {l : Int} {b : List Bool} (hb : b.len
       have hl := litHolds_run (l := c[k]) hb (hc _ (List.getElem_mem hk)).2
       by_cases e : c[k] = l
       · ev [horn.fires, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, e]
-      · ev [horn.fires, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, e, c3, hl])
+      · ev [horn.fires, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, e, cLitHolds, hl])
   refine call_run (seq_run rfl h1) ?_
   ev [horn.fires]
 
@@ -358,7 +358,7 @@ theorem stepGate_run {n : Nat} (hc : InScope n cs) {cl : List Int} {v : Nat} {b 
     (hcl : ∀ j ∈ cl, 0 ≤ j ∧ j < cs.length) :
     ∃ b', horn.stepGate.call [cnfValue n cs, ints lit, ints cl, .int v, rowValue b] = some (rowValue b') ∧ b'.length = n + 1 ∧
       ofRow b' = (cl.map Int.toNat).foldl ((toGates cs lit forcing order place).stepClause v) (ofRow b) := by
-  have c76 : horn.stepGate.calls[76]? = some horn.fires.call := rfl
+  have cFires : horn.stepGate.calls[horn.fires.pos]? = some horn.fires.call := rfl
   let G := toGates cs lit forcing order place
   obtain ⟨env, h1, w, b', rfl, hl, ho⟩ := loop_total (C := horn.stepGate.calls) (n := cl.length) (s := 5) (bound := .op1 .len (.var 2))
     (body := horn.stepGate.body.round)
@@ -380,11 +380,11 @@ theorem stepGate_run {n : Nat} (hc : InScope n cs) {cl : List Int} {v : Nat} {b 
       cases hfire : G.fire (ofRow b') v (lget cs m)
       · refine ⟨_, ?_, .int k, b', rfl, hl, by rw [hs]; simp [Gates.stepClause, ecl, hfire]⟩
         rw [hfire] at hf
-        ev [horn.stepGate, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, hm, gc, c76, hf, gl]
+        ev [horn.stepGate, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, hm, gc, cFires, hf, gl]
       · refine ⟨_, ?_, .int k, b'.set v (decide (0 < iget lit v)), rfl, by simpa using hl,
           by rw [hs, ofRow_set _ _ _ (by omega)]; simp [Gates.stepClause, ecl, hfire]; rfl⟩
         rw [hfire] at hf
-        ev [horn.stepGate, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, hm, gc, c76, hf, gl,
+        ev [horn.stepGate, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints hk, hm, gc, cFires, hf, gl,
           row_put _ (show v < b'.length by omega)])
   refine ⟨b', call_run h1 rfl, hl, by rw [ho, List.take_length]⟩
 
@@ -393,7 +393,7 @@ theorem least_run {n : Nat} (hc : InScope n cs) (hl : lit.length = n + 1) (hf : 
     {a : List Bool} (ha : a.length = n + 1) :
     ∃ b, horn.least.call [cnfValue n cs, ints lit, cls forcing, ints order, rowValue a] = some (rowValue b) ∧ b.length = n + 1 ∧
       ofRow b = (toGates cs lit forcing order place).least (ofRow a) := by
-  have c77 : horn.least.calls[77]? = some horn.stepGate.call := rfl
+  have cStepGate : horn.least.calls[horn.stepGate.pos]? = some horn.stepGate.call := rfl
   let G := toGates cs lit forcing order place
   let σ := ofRow a
   obtain ⟨env, h1, b1, w6, w7, rfl, hl1, hb1⟩ := loop_total (C := horn.least.calls) (n := lit.length) (s := 6) (bound := .op1 .len (.var 1))
@@ -454,7 +454,7 @@ theorem least_run {n : Nat} (hc : InScope n cs) (hl : lit.length = n + 1) (hf : 
       obtain ⟨b', hs, hl', ho'⟩ := stepGate_run (lit := lit) (forcing := forcing) (order := order) (place := place) hc hlb
         (show m ≤ n by omega) (by omega) (hcl m (by omega))
       refine ⟨_, ?_, b', .int m, .int k, rfl, hl', ?_⟩
-      · ev [horn.least, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, go, gf, c77, hs]
+      · ev [horn.least, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, go, gf, cStepGate, hs]
       · rw [ho', hb, List.take_succ_eq_append_getElem hk, List.map_append, Gates.run, Gates.run, List.foldl_append]
         have : order[k].toNat = m := by rw [← iget_eq hk, hm]; simp
         simp [this]; rfl)
@@ -619,7 +619,7 @@ def factOkB (ds : List Raw) (fs : List RFact) (k : Nat) : Bool :=
 
 theorem factOk_run {ds : List Raw} {fs : List RFact} {k : Nat} (hk : k < fs.length) :
     horn.factOk.call [nodesV ds, factsV fs, .int k] = some (.bool (factOkB ds fs k)) := by
-  have c55 : horn.factOk.calls[55]? = some diagrams.below.call := rfl
+  have cBelow : horn.factOk.calls[diagrams.below.pos]? = some diagrams.below.call := rfl
   have gs := get_facts hk
   obtain ⟨both, a, b, v, r, lo, hi, hs⟩ : ∃ both a b v r lo hi, fget fs k = ⟨both, a, b, v, r, lo, hi⟩ := ⟨_, _, _, _, _, _, _, rfl⟩
   rw [hs] at gs
@@ -646,7 +646,7 @@ theorem factOk_run {ds : List Raw} {fs : List RFact} {k : Nat} (hk : k < fs.leng
         have hL : L < k := by omega
         have hH : H < k := by omega
         ev [horn.factOk, Stmt.exec, noPath, update, Value.put, List.replicate, len_nodes, nn, gs, fact0, fact1, fact2, fact3, fact4, fact5, fact6,
-          factOkB, hs, hA, hB, hR, hv, hL, hH, gl, gh, c55, below_run _ _ hA, below_run _ _ hB, below_run _ _ hR, sideB]
+          factOkB, hs, hA, hB, hR, hv, hL, hH, gl, gh, cBelow, below_run _ _ hA, below_run _ _ hB, below_run _ _ hR, sideB]
         simp [Bool.and_assoc]
       · have hb : (!decide (lo < 0) && decide (lo < (k : Int)) && !decide (hi < 0) && decide (hi < (k : Int))) = false := by
           simp only [Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not]; omega
@@ -663,7 +663,7 @@ def factsOkB (ds : List Raw) (fs : List RFact) (start : Nat) : Bool :=
 
 theorem factsOk_run {ds : List Raw} {fs : List RFact} {start : Nat} (hs : start ≤ fs.length) :
     horn.factsOk.call [nodesV ds, factsV fs, .int start] = some (.bool (factsOkB ds fs start)) := by
-  have c80 : horn.factsOk.calls[80]? = some horn.factOk.call := rfl
+  have cFactOk : horn.factsOk.calls[horn.factOk.pos]? = some horn.factOk.call := rfl
   obtain ⟨env, h1, hp⟩ := loop_acc (C := horn.factsOk.calls) (n := fs.length - start) (s := 4)
     (bound := .op2 .add (.op1 .len (.var 1)) (.op2 .mul (.const (.int (-1))) (.var 2)))
     (body := (horn.factsOk.body.nth 1).round)
@@ -674,7 +674,7 @@ theorem factsOk_run {ds : List Raw} {fs : List RFact} {start : Nat} (hs : start 
       have := factOk_run (ds := ds) (fs := fs) (k := start + j) (by omega)
       push_cast at this
       refine ⟨_, ?_, .int j, rfl⟩
-      ev [horn.factsOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, c80, this])
+      ev [horn.factsOk, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, cFactOk, this])
   obtain ⟨w, rfl⟩ := hp
   refine call_run (seq_run rfl h1) ?_
   rw [fold_and]; ev [horn.factsOk, factsOkB]

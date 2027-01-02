@@ -1,0 +1,27 @@
+c Weighted and projected, for Arjun's steps in a certificate of Ganak (wmove): 1 is a unit, 3 is the opposite of 2,
+c the hidden 6 is equal to the shown 4, 10 is a function of the shown ones, and 8 and 9 are hidden.
+p cnf 10 12
+c t pwmc
+c p show 1 2 3 4 5 7 0
+c p weight 1 0.25 0
+c p weight -1 3 0
+c p weight 2 1/3 0
+c p weight 3 0.4 0
+c p weight -3 2 0
+c p weight 4 5/2 0
+c p weight -4 2 0
+c p weight 5 3/7 0
+c p weight 7 2 0
+c p weight -7 0.5 0
+1 0
+-3 -2 0
+3 2 0
+-6 4 0
+6 -4 0
+2 5 8 0
+-5 6 9 0
+-8 -9 4 0
+-2 -6 8 0
+-10 5 0
+-10 7 0
+10 -5 -7 0

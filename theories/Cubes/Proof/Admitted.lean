@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Cubes.Proof.Ok
 import ProofKit.Import
 /-
@@ -11,7 +12,7 @@ set_option linter.unusedVariables false
 
 variable {C : Calls}
 
-variable (hF : C[8]? = some components.Implied.invariant.call) (hA : C[47]? = some arjun.AtMost.invariant.call)
+variable (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) (hA : C[arjun.AtMost.invariant.pos]? = some arjun.AtMost.invariant.call)
 
 set_option maxHeartbeats 1600000 in
 include hF hA in
@@ -25,10 +26,10 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
   obtain ⟨n0, cs, vs, rfl⟩ := problem_ok.mp hx2
   obtain ⟨fs, rfl⟩ := (fams_ok _).mp hx3
   obtain ⟨N, gs, us, hg, hus, hentU, rfl⟩ := (implied_iff hF).mp hx4
-  have c2 : cubes.cubes.calls[2]? = some cnf.wellFormed.call := rfl
-  have c9 : cubes.cubes.calls[9]? = some components.has.call := rfl
-  have c16 : cubes.cubes.calls[16]? = some components.setOf.call := rfl
-  have c49 : cubes.cubes.calls[49]? = some arjun.variable.call := rfl
+  have cWellFormed : cubes.cubes.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cHas : cubes.cubes.calls[components.has.pos]? = some components.has.call := rfl
+  have cSetOf : cubes.cubes.calls[components.setOf.pos]? = some components.setOf.call := rfl
+  have cVariable : cubes.cubes.calls[arjun.variable.pos]? = some arjun.variable.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -41,9 +42,9 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
   obtain ⟨hq, q4⟩ := and_true hq
   obtain ⟨hq, q3⟩ := and_true hq
   obtain ⟨q1, q2⟩ := and_true hq
-  rw [eval_call c2 (vs := [cnfValue n0 cs]) (by ev [cubes.cubes]), wellFormed_run] at q1
+  rw [eval_call cWellFormed (vs := [cnfValue n0 cs]) (by ev [cubes.cubes]), wellFormed_run] at q1
   obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj q1))
-  rw [eval_call c2 (vs := [cnfValue nq qs]) (by ev [cubes.cubes, problemValue]), wellFormed_run] at q2
+  rw [eval_call cWellFormed (vs := [cnfValue nq qs]) (by ev [cubes.cubes, problemValue]), wellFormed_run] at q2
   obtain ⟨nq, rfl, hqs⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj q2))
   have en : nq = n := by
     have := Value.int.inj (eq_vals q3 (x := .int nq) (y := .int n) (by ev [cubes.cubes, problemValue, cnfValue]) (by ev [cubes.cubes]))
@@ -53,7 +54,7 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
   subst ev'
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
-  rw [eval_call c16 (vs := [.int nq, ints vq]) (by ev [cubes.cubes, problemValue])] at hz
+  rw [eval_call cSetOf (vs := [.int nq, ints vq]) (by ev [cubes.cubes, problemValue])] at hz
   obtain ⟨hv, rfl⟩ := setOf_some hz
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -113,8 +114,8 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
           have q1 := not_true q1
           have q2 := not_true q2
           have l1 : S.testBit Bs[k].natAbs = false :=
-            Value.bool.inj (val_of q1 (has_eval c9 (a := .var 7) (V := S) (i := Bs[k].natAbs) (by ev [EF, E, B])
-              (variable_eval c49 (by ev [EF, E, B]))))
+            Value.bool.inj (val_of q1 (has_eval cHas (a := .var 7) (V := S) (i := Bs[k].natAbs) (by ev [EF, E, B])
+              (variable_eval cVariable (by ev [EF, E, B]))))
           have l2 := mark_ne q2 (a := a) (i := nq + -1 * Bs[k]) (s := t + 1) (by ev [EF, E, B]) (by ev [EF, E, B]) (by ev [EF, E, B])
           obtain ⟨v, j, b, hv', hj, hp, rfl⟩ := put_some h (a := a) (by simp [EF, E, B])
           cases val_of hv' (y := .int (t + 1)) (by ev [EF, E, B])
@@ -215,8 +216,8 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
               obtain ⟨e1, h1, h⟩ := seq_some h
               obtain ⟨hq, rfl⟩ := require_some h1
               have l1 : S.testBit Cs[k].natAbs = true :=
-                Value.bool.inj (val_of hq (has_eval c9 (a := .var 7) (V := S) (i := Cs[k].natAbs) (by ev [EW, EF, E, B])
-                  (variable_eval c49 (by ev [EW, EF, E, B]))))
+                Value.bool.inj (val_of hq (has_eval cHas (a := .var 7) (V := S) (i := Cs[k].natAbs) (by ev [EW, EF, E, B])
+                  (variable_eval cVariable (by ev [EW, EF, E, B]))))
               obtain ⟨e1, h1, h⟩ := seq_some h
               obtain ⟨v, i, b, hv', hi, hp, rfl⟩ := put_some h1 (a := a) (by simp [EW, EF, E, B])
               cases val_of hv' (y := .int (t' + 1)) (by ev [EW, EF, E, B])
@@ -265,8 +266,8 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
               have q3 := not_true q3
               have q4 := not_true q4
               have l1 : S.testBit Es[k].natAbs = false :=
-                Value.bool.inj (val_of q1 (has_eval c9 (a := .var 7) (V := S) (i := Es[k].natAbs) (by ev [EW, EF, E, B])
-                  (variable_eval c49 (by ev [EW, EF, E, B]))))
+                Value.bool.inj (val_of q1 (has_eval cHas (a := .var 7) (V := S) (i := Es[k].natAbs) (by ev [EW, EF, E, B])
+                  (variable_eval cVariable (by ev [EW, EF, E, B]))))
               have l2 := mark_ne q2 (a := a) (i := nq + -1 * Es[k]) (s := t' + 1) (by ev [EW, EF, E, B]) (by ev [EW, EF, E, B])
                 (by ev [EW, EF, E, B])
               have l3 := mark_ne q3 (a := a) (i := nq + -1 * Es[k]) (s := t + 1) (by ev [EW, EF, E, B]) (by ev [EW, EF, E, B])
@@ -422,18 +423,11 @@ theorem cubes_keeps : Keeps C cubes.cubes cubes.cubes.call := by
   refine Option.some.inj (hr.symm.trans ?_)
   ev [cubes.cubes, E, B]
 
-/-- `cover.lib` comes first in `cubes.lib`, so its 69 functions keep their numbers. -/
+/-- `cover.lib` comes first in `cubes.lib`, so its functions keep their numbers. -/
 theorem has_cover : Imports cover.lib cubes.lib id := Library.imports_ok (by decide +kernel)
 
 theorem admitted : cubes.lib.Admitted := by
-  refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 70 := hi
-  by_cases h1 : i < 69
-  · exact has_cover.admitted Cover.admitted (i := i) h1
-  · have e : i = 69 := by omega
-    subst e
-    intro f run hf hr hc
-    cases hf; cases hr
-    exact cubes_keeps rfl rfl
+  admitted_by cubes after cover by fun _ h => has_cover.admitted Cover.admitted h with
+    | cubes => cubes_keeps rfl rfl
 
 end Cert.Cubes

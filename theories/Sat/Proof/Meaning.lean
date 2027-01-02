@@ -79,8 +79,8 @@ def Correct (n : Nat) (cs : List (List Int)) (b : Bool) (m : List Int) : Prop :=
 
 theorem units_scope {m : List Int} : InScope n (units m) ↔ Scope n m := by simp [InScope, units, Scope]
 
-theorem unitClauses_eval {C : Calls} (hC : C[8]? = some sat.unitClauses.call) {n cs b m} {u v : Value} :
-    (Expr.call 8 (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 0)))) (.op2 .get (.var 1) (.const (.int 1))))).eval C
+theorem unitClauses_eval {C : Calls} (hC : C[sat.unitClauses.pos]? = some sat.unitClauses.call) {n cs b m} {u v : Value} :
+    (Expr.call sat.unitClauses.pos (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 0)))) (.op2 .get (.var 1) (.const (.int 1))))).eval C
       [cnfValue n cs, answerValue b m, u, v] = some (cnfValue n (units m)) :=
   (eval_call hC (vs := [.int n, ints m]) rfl).trans (unitClauses_run n m)
 
@@ -90,17 +90,17 @@ theorem ite_run {C : Calls} {c : Expr} {a b : Stmt} {env e} {r : Bool} (h : c.ev
 
 theorem correct_iff {cs : List (List Int)} {b : Bool} {m : List Int} (hc : InScope n cs) :
     sat.correct.call [cnfValue n cs, answerValue b m] = some (.bool true) ↔ Correct n cs b m := by
-  have c2 : sat.correct.calls[2]? = some cnf.wellFormed.call := rfl
-  have c6 : sat.correct.calls[6]? = some cnf.count.call := rfl
-  have c7 : sat.correct.calls[7]? = some cnf.entails.call := rfl
-  have c8 : sat.correct.calls[8]? = some sat.unitClauses.call := rfl
+  have cWellFormed : sat.correct.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cCount : sat.correct.calls[cnf.count.pos]? = some cnf.count.call := rfl
+  have cEntails : sat.correct.calls[cnf.entails.pos]? = some cnf.entails.call := rfl
+  have cUnitClauses : sat.correct.calls[sat.unitClauses.pos]? = some sat.unitClauses.call := rfl
   unfold Correct
   constructor
   · intro h
     obtain ⟨e, h, hr⟩ := call_some h
     obtain ⟨e1, h1, h2⟩ := seq_some h
     obtain ⟨v, hv, rfl⟩ := set_some h1
-    cases (unitClauses_eval c8).symm.trans hv
+    cases (unitClauses_eval cUnitClauses).symm.trans hv
     cases b with
     | true =>
       obtain ⟨-, h⟩ := (ite_some h2).resolve_right fun h => by cases h.1
@@ -108,14 +108,14 @@ theorem correct_iff {cs : List (List Int)} {b : Bool} {m : List Int} (hc : InSco
       cases hr
       obtain ⟨hx, h3⟩ := and_true hx
       obtain ⟨h1, h2⟩ := and_true hx
-      rw [eval_call c2 (vs := [cnfValue n (units m)]) rfl, wellFormed_run] at h1
+      rw [eval_call cWellFormed (vs := [cnfValue n (units m)]) rfl, wellFormed_run] at h1
       obtain ⟨k, e, hu⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
       cases Int.ofNat.inj e
       obtain ⟨x, y, hx, hy, hlt⟩ := lt_eval h2
       cases hx
-      rw [eval_call c6 (vs := [cnfValue n (units m)]) rfl, count_run hu] at hy
+      rw [eval_call cCount (vs := [cnfValue n (units m)]) rfl, count_run hu] at hy
       cases hy
-      rw [eval_call c7 (vs := [cnfValue n (units m), cls cs]) rfl, entails_run hu hc] at h3
+      rw [eval_call cEntails (vs := [cnfValue n (units m), cls cs]) rfl, entails_run hu hc] at h3
       obtain ⟨σ, hσ⟩ := (count_pos hu).mp (by have := hlt.mp rfl; omega)
       exact ⟨⟨units_scope.mp hu, σ, cnf_units.mp hσ⟩, fun τ hτ =>
         (entails_all hu hc).mp (Value.bool.inj (Option.some.inj h3)) τ (cnf_units.mpr hτ)⟩
@@ -128,7 +128,7 @@ theorem correct_iff {cs : List (List Int)} {b : Bool} {m : List Int} (hc : InSco
       cases hy
       obtain ⟨x, hx', hy⟩ := eq_true h2
       cases hy
-      rw [eval_call c6 (vs := [cnfValue n cs]) rfl, count_run hc] at hx'
+      rw [eval_call cCount (vs := [cnfValue n cs]) rfl, count_run hc] at hx'
       have h0 := Value.int.inj (Option.some.inj hx')
       ev_at hx [answerValue]
       exact ⟨hx, fun h => by have := (count_pos hc).mpr h; omega⟩
@@ -136,7 +136,7 @@ theorem correct_iff {cs : List (List Int)} {b : Bool} {m : List Int} (hc : InSco
     refine call_run (seq_run (e := [cnfValue n cs, answerValue b m, cnfValue n (units m), .int 0])
       (e' := [cnfValue n cs, answerValue b m, cnfValue n (units m), .bool true]) ?_ (ite_run (r := b) rfl ?_)) rfl
     · refine (exec_set [cnfValue n cs, answerValue b m, .int 0, .int 0] 2 _).trans ?_
-      rw [unitClauses_eval c8]; rfl
+      rw [unitClauses_eval cUnitClauses]; rfl
     · cases b with
       | true =>
         obtain ⟨⟨hu, σ, hσ⟩, hall⟩ := h
@@ -144,15 +144,15 @@ theorem correct_iff {cs : List (List Int)} {b : Bool} {m : List Int} (hc : InSco
         have hpos := (count_pos hu).mpr ⟨σ, cnf_units.mpr hσ⟩
         refine (exec_set _ _ _).trans ?_
         have e := eval_op2 (C := sat.correct.calls) (o := .and) (x := .bool true) (y := .bool true) (eval_op2 (o := .and) (x := .bool true) (y := .bool true)
-          (a := .call 2 (.op2 .push (.const (.list #[])) (.var 2)))
-          (b := .op2 .lt (.const (.int 0)) (.call 6 (.op2 .push (.const (.list #[])) (.var 2)))) ?_ ?_)
-          (b := .call 7 (.op2 .push (.op2 .push (.const (.list #[])) (.var 2)) (.op2 .get (.var 0) (.const (.int 1)))))
+          (a := .call sat.wellFormed.pos (.op2 .push (.const (.list #[])) (.var 2)))
+          (b := .op2 .lt (.const (.int 0)) (.call sat.count.pos (.op2 .push (.const (.list #[])) (.var 2)))) ?_ ?_)
+          (b := .call sat.entails.pos (.op2 .push (.op2 .push (.const (.list #[])) (.var 2)) (.op2 .get (.var 0) (.const (.int 1)))))
           (env := [cnfValue n cs, answerValue true m, cnfValue n (units m), .int 0]) ?_
         · rw [e]; rfl
-        · rw [eval_call c2 (vs := [cnfValue n (units m)]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hu⟩]
-        · rw [eval_op2 (eval_const _ _) ((eval_call c6 (vs := [cnfValue n (units m)]) rfl).trans (count_run hu)), op_lt,
+        · rw [eval_call cWellFormed (vs := [cnfValue n (units m)]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hu⟩]
+        · rw [eval_op2 (eval_const _ _) ((eval_call cCount (vs := [cnfValue n (units m)]) rfl).trans (count_run hu)), op_lt,
             decide_eq_true (by omega)]
-        · rw [eval_call c7 (vs := [cnfValue n (units m), cls cs]) rfl, entails_run hu hc,
+        · rw [eval_call cEntails (vs := [cnfValue n (units m), cls cs]) rfl, entails_run hu hc,
             (entails_all hu hc).mpr fun τ hτ => hall τ (cnf_units.mp hτ)]
       | false =>
         obtain ⟨rfl, hn⟩ := h
@@ -160,15 +160,15 @@ theorem correct_iff {cs : List (List Int)} {b : Bool} {m : List Int} (hc : InSco
         refine (exec_set _ _ _).trans ?_
         rw [eval_op2 (x := .bool true) (y := .bool true) rfl ?_]
         · rfl
-        · rw [eval_op2 ((eval_call c6 (vs := [cnfValue n cs]) rfl).trans (count_run hc)) (eval_const _ _), op_eq]
+        · rw [eval_op2 ((eval_call cCount (vs := [cnfValue n cs]) rfl).trans (count_run hc)) (eval_const _ _), op_eq]
           rw [decide_eq_true (congrArg Value.int (by omega))]
 
 def IsSolved (v : Value) : Prop :=
   ∃ (n : Nat) (cs : List (List Int)) (b : Bool) (m : List Int), InScope n cs ∧ Correct n cs b m ∧ v = .list #[cnfValue n cs, answerValue b m]
 
-theorem solved_iff (hC : C[10]? = some sat.Solved.invariant.call) {v : Value} : sat.Solved.Ok C v ↔ IsSolved v := by
-  have c2 : sat.Solved.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c9 : sat.Solved.invariant.calls[9]? = some sat.correct.call := rfl
+theorem solved_iff (hC : C[sat.Solved.invariant.pos]? = some sat.Solved.invariant.call) {v : Value} : sat.Solved.Ok C v ↔ IsSolved v := by
+  have cWellFormed : sat.Solved.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cCorrect : sat.Solved.invariant.calls[sat.correct.pos]? = some sat.correct.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, ⟨z, _, rfl, ⟨b, rfl⟩, w, _, e1, hm, e2⟩, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''; cases e1; cases e2
@@ -178,16 +178,16 @@ theorem solved_iff (hC : C[10]? = some sat.Solved.invariant.call) {v : Value} : 
     obtain ⟨n, cs, rfl⟩ := cnf_ok.mp hF
     obtain ⟨m, rfl⟩ := (ints_ok _).mp hm
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
-    rw [eval_call c9 (vs := [cnfValue n cs, answerValue b m]) rfl] at h2
+    rw [eval_call cCorrect (vs := [cnfValue n cs, answerValue b m]) rfl] at h2
     exact ⟨n, cs, b, m, hc, (correct_iff hc).mp h2, rfl⟩
   · rintro ⟨n, cs, b, m, hc, hr, rfl⟩
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, _, rfl, ⟨b, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨m, rfl⟩, rfl⟩, rfl⟩,
       _, _, hC, rfl, call_run rfl ?_⟩
     refine (eval_op2 (x := .bool true) (y := .bool true) ?_ ?_).trans rfl
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
-    · exact (eval_call c9 (vs := [cnfValue n cs, answerValue b m]) rfl).trans ((correct_iff hc).mpr hr)
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · exact (eval_call cCorrect (vs := [cnfValue n cs, answerValue b m]) rfl).trans ((correct_iff hc).mpr hr)
 
 /-! `Derivation` -/
 
@@ -195,9 +195,9 @@ def IsDerivation (v : Value) : Prop :=
   ∃ (n : Nat) (cs : List (List Int)) (m : Nat) (ds : List (List Int)), InScope n cs ∧ InScope m ds ∧ (Model cs → Model ds) ∧
     v = .list #[cnfValue n cs, cnfValue m ds]
 
-theorem derivation_iff (hC : C[12]? = some sat.Derivation.invariant.call) {v : Value} : sat.Derivation.Ok C v ↔ IsDerivation v := by
-  have c2 : sat.Derivation.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c6 : sat.Derivation.invariant.calls[6]? = some cnf.count.call := rfl
+theorem derivation_iff (hC : C[sat.Derivation.invariant.pos]? = some sat.Derivation.invariant.call) {v : Value} : sat.Derivation.Ok C v ↔ IsDerivation v := by
+  have cWellFormed : sat.Derivation.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cCount : sat.Derivation.invariant.calls[cnf.count.pos]? = some cnf.count.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, hG, e'⟩, _, _, hr, e3, h⟩
     cases e; cases e'; cases e3
@@ -208,8 +208,8 @@ theorem derivation_iff (hC : C[12]? = some sat.Derivation.invariant.call) {v : V
     obtain ⟨m, ds, rfl⟩ := cnf_ok.mp hG
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
-    rw [eval_call c2 (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue m ds]) rfl, wellFormed_run] at h2
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨m, rfl, hd⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h2))
     refine ⟨n, cs, m, ds, hc, hd, fun hm => ?_, rfl⟩
@@ -218,21 +218,21 @@ theorem derivation_iff (hC : C[12]? = some sat.Derivation.invariant.call) {v : V
     rcases or_true h3 with h | h
     · obtain ⟨z, h4, h5⟩ := eq_true h
       cases h5
-      rw [eval_call c6 (vs := [cnfValue n cs]) rfl, count_run hc] at h4
+      rw [eval_call cCount (vs := [cnfValue n cs]) rfl, count_run hc] at h4
       have := Value.int.inj (Option.some.inj h4)
       omega
     · obtain ⟨a, b, ha, hb, hlt⟩ := lt_eval h
       cases ha
-      rw [eval_call c6 (vs := [cnfValue m ds]) rfl, count_run hd] at hb
+      rw [eval_call cCount (vs := [cnfValue m ds]) rfl, count_run hd] at hb
       cases hb
       have := hlt.mp rfl
       omega
   · rintro ⟨n, cs, m, ds, hc, hd, hk, rfl⟩
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
-    refine (eval_op2 (eval_op2 ((eval_call c2 (vs := [cnfValue n cs]) rfl).trans (wellFormed_run _ _))
-      ((eval_call c2 (vs := [cnfValue m ds]) rfl).trans (wellFormed_run _ _)))
-      (eval_op2 ((eval_op2 ((eval_call c6 (vs := [cnfValue n cs]) rfl).trans (count_run hc)) (eval_const _ _)).trans (op_eq _ _))
-        ((eval_op2 (eval_const _ _) ((eval_call c6 (vs := [cnfValue m ds]) rfl).trans (count_run hd))).trans (op_lt _ _)))).trans ?_
+    refine (eval_op2 (eval_op2 ((eval_call cWellFormed (vs := [cnfValue n cs]) rfl).trans (wellFormed_run _ _))
+      ((eval_call cWellFormed (vs := [cnfValue m ds]) rfl).trans (wellFormed_run _ _)))
+      (eval_op2 ((eval_op2 ((eval_call cCount (vs := [cnfValue n cs]) rfl).trans (count_run hc)) (eval_const _ _)).trans (op_eq _ _))
+        ((eval_op2 (eval_const _ _) ((eval_call cCount (vs := [cnfValue m ds]) rfl).trans (count_run hd))).trans (op_lt _ _)))).trans ?_
     rw [wellFormedB_iff.mpr ⟨n, rfl, hc⟩, wellFormedB_iff.mpr ⟨m, rfl, hd⟩, op_and]
     have : (decide (Value.int ((table n).countP fun r => cnf (ofRow r) cs) = .int 0) ||
         decide ((0 : Int) < ((table m).countP fun r => cnf (ofRow r) ds : Nat))) = true := by

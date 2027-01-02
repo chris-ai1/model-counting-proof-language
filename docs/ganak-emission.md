@@ -33,15 +33,17 @@ nothing yet. What is missing for a weighted `ganak.lib`:
    and a second header. If it imports `weights` first, the proof of `weights` applies as it is, and `ProofKit/Import.lean` carries
    the proofs of the others over, as for `ganak.lib`. This part is short.
 2. **A way from a `Component` to a `WComponent`.** Tables, diagrams and covers end in a `Component`: a number between two bounds.
-   `wproduct` and `wwhole` take a `WComponent`: the sum of the weights of a set of ways. There is no function from one to the
-   other. One that is right and not hard to prove: for a component whose shown variables all have the weights 1 and 1, the number
-   of the `Component` is the sum. That covers parts without weights, and parts with only hidden variables.
+   `wproduct` and `wwhole` take a `WComponent`: the sum of the weights of a set of ways. `wany` of `warjun.lib` is this way, proven,
+   for the two cases where the bounds say enough: the number is 0, or the component has no shown variable. So a part with only hidden
+   variables can be counted by tables, diagrams or covers. For a part whose shown variables all have the weights 1 and 1, the number
+   would be the sum as well, but that does not follow from the two bounds of a `Component`: they are about numbers of ways, and a
+   `WComponent` needs one set of ways. See [weighted-projected.md](weighted-projected.md).
 3. **Weighted tables, diagrams and covers**, for the parts that do have weights. Each is a new function with its own proof, where
    the proofs of today count ways (`countP`) and the new ones add weights: a table entry is a sum of weights in place of a number of
    ways, and `sumOut` of a shown variable multiplies by its two weights; `ddCount` multiplies by the weight of the branch at a node,
    and by the sum of both weights for a variable that a path skips; `covered` gives the product of these sums over the shown
    variables, minus the weight of the cube.
-4. **Arjun's part with weights.** `Reduced(P, Q, k)` says that the count of `P` is `2^k` times that of `Q`. With weights the factor of
-   a shown variable that goes away is the sum of its two weights, not 2, and a step that defines a shown variable by others has to
-   move its weights. `weights.lib` has `scale` and `renumber` for the end of a certificate, but no record like `Reduced`.
-   `hideBlocked` only takes out clauses that are blocked on a hidden variable, so it keeps the ways and needs no change.
+4. **Arjun's part with weights.** `warjun.lib` has, proven: a unit of a shown variable (`wunit`), two shown variables that are equal
+   or opposite (`wequal`), a shown variable in no clause (`wfree`), other shown variables (`wreproject`), literals with the weight 0
+   (`wzero`), and steps that change the clauses, such as the elimination of a hidden variable (`keep` and `wmove`, with Arjun's
+   certificate as it is). `hideBlocked` only takes out clauses that are blocked on a hidden variable, so it keeps the ways. See [weighted-projected.md](weighted-projected.md).

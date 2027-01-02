@@ -41,7 +41,7 @@ theorem restrict_run {r : List Bool} (hr : r ∈ table n) (V : Nat) :
   · ev []
   · intro k h a
     have h : k < r.length := by simpa using h
-    ev [get_row h, show components.restrict.calls[9]? = some components.has.call from rfl, has_run]
+    ev [get_row h, show components.restrict.calls[components.has.pos]? = some components.has.call from rfl, has_run]
   · have : (cut n V (ofRow r)).map Value.bool = (List.range r.length).map fun v => .bool (ofRow r v && V.testBit v) := by
       rw [cut, List.map_map, table_length hr]
       apply List.map_congr_left
@@ -55,16 +55,16 @@ theorem restrict_run {r : List Bool} (hr : r ∈ table n) (V : Nat) :
 
 theorem fixes_run {r : List Bool} {l : Int} {V : Nat} (hr : r.length = n + 1) (hl : l.natAbs ≤ n) :
     components.fixes.call [.int l, .int V, rowValue r] = some (.bool (V.testBit l.natAbs && lit (ofRow r) l)) := by
-  have c0 : components.fixes.calls[9]? = some components.has.call := rfl
-  have c1 : components.fixes.calls[3]? = some cnf.litHolds.call := rfl
+  have cHas : components.fixes.calls[components.has.pos]? = some components.has.call := rfl
+  have cLitHolds : components.fixes.calls[cnf.litHolds.pos]? = some cnf.litHolds.call := rfl
   have run := has_run V l.natAbs
   unfold components.fixes.call Fn.run components.fixes
   by_cases h : l < 0
   · have e : -l = (l.natAbs : Nat) := by omega
-    ev [Stmt.exec, List.replicate, h, update, Value.put, c0, c1, litHolds_run hr hl, e, run]
+    ev [Stmt.exec, List.replicate, h, update, Value.put, cHas, cLitHolds, litHolds_run hr hl, e, run]
   · have e : l = (l.natAbs : Nat) := by omega
     rw [← e] at run
-    ev [Stmt.exec, List.replicate, h, update, Value.put, c0, c1, litHolds_run hr hl, run]
+    ev [Stmt.exec, List.replicate, h, update, Value.put, cHas, cLitHolds, litHolds_run hr hl, run]
 
 theorem clauseSettled_run {r : List Bool} {c : List Int} {V : Nat} (hr : r.length = n + 1) (hc : Scope n c) :
     components.clauseSettled.call [ints c, .int V, rowValue r] = some (.bool (c.any fun l => V.testBit l.natAbs && lit (ofRow r) l)) := by
@@ -74,7 +74,7 @@ theorem clauseSettled_run {r : List Bool} {c : List Int} {V : Nat} (hr : r.lengt
   · ev []
   · intro k h b
     have := hc _ (List.getElem_mem h)
-    ev [get_ints h, show components.clauseSettled.calls[11]? = some components.fixes.call from rfl, fixes_run hr this.2]
+    ev [get_ints h, show components.clauseSettled.calls[components.fixes.pos]? = some components.fixes.call from rfl, fixes_run hr this.2]
 
 def settledB (cs : List (List Int)) (V K : Nat) (σ : Assignment) : Bool :=
   (List.range cs.length).all fun i => !K.testBit i || (cs.getD i []).any fun l => V.testBit l.natAbs && lit σ l
@@ -105,8 +105,8 @@ theorem settled_run {r : List Bool} {cs : List (List Int)} {V K : Nat} (hr : r.l
   · ev []
   · intro k h b
     have h : k < cs.length := by simpa using h
-    ev [get_cls h, show components.settled.calls[9]? = some components.has.call from rfl, has_run,
-      show components.settled.calls[12]? = some components.clauseSettled.call from rfl, clauseSettled_run hr (hc _ (List.getElem_mem h)), h]
+    ev [get_cls h, show components.settled.calls[components.has.pos]? = some components.has.call from rfl, has_run,
+      show components.settled.calls[components.clauseSettled.pos]? = some components.clauseSettled.call from rfl, clauseSettled_run hr (hc _ (List.getElem_mem h)), h]
 
 def extB (cs : List (List Int)) (n V : Nat) (outer : List Int) (b : List Bool) : Bool :=
   (table n).any fun r => (cnf (ofRow r) cs && !clause (ofRow r) outer) && decide (cut n V (ofRow r) = b)
@@ -120,9 +120,9 @@ theorem extendsToModel_run {b : List Bool} {cs : List (List Int)} {V : Nat} {out
   · ev []
   · intro k h a
     have hm := List.getElem_mem h
-    ev [get_rows h, show components.extendsToModel.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
-      show components.extendsToModel.calls[4]? = some cnf.clauseHolds.call from rfl, clauseHolds_run (table_length hm) ho,
-      show components.extendsToModel.calls[10]? = some components.restrict.call from rfl, restrict_run hm, row_inj]
+    ev [get_rows h, show components.extendsToModel.calls[cnf.holds.pos]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
+      show components.extendsToModel.calls[cnf.clauseHolds.pos]? = some cnf.clauseHolds.call from rfl, clauseHolds_run (table_length hm) ho,
+      show components.extendsToModel.calls[components.restrict.pos]? = some components.restrict.call from rfl, restrict_run hm, row_inj]
 
 theorem extendableCount_run {cs : List (List Int)} {V : Nat} {outer : List Int} (hc : InScope n cs) (ho : Scope n outer) :
     components.extendableCount.call [cnfValue n cs, .int V, ints outer] = some (.int ((table n).countP (extB cs n V outer))) := by
@@ -131,8 +131,8 @@ theorem extendableCount_run {cs : List (List Int)} {V : Nat} {outer : List Int} 
   · exact places
   · ev []
   · intro k h a
-    ev [get_rows h, show components.extendableCount.calls[14]? = some components.extendsToModel.call from rfl, extendsToModel_run hc ho]
-  · rw [exec_put]; ev [components.extendableCount, List.replicate, show components.extendableCount.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+    ev [get_rows h, show components.extendableCount.calls[components.extendsToModel.pos]? = some components.extendsToModel.call from rfl, extendsToModel_run hc ho]
+  · rw [exec_put]; ev [components.extendableCount, List.replicate, show components.extendableCount.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
 
 /-! `setOf` -/
 
@@ -235,8 +235,8 @@ theorem settledWay_run {b : List Bool} {cs : List (List Int)} {V W K : Nat} (hc 
   · ev []
   · intro k h a
     have hm := List.getElem_mem h
-    ev [get_rows h, show components.settledWay.calls[13]? = some components.settled.call from rfl, settled_run (table_length hm) hc,
-      show components.settledWay.calls[10]? = some components.restrict.call from rfl, restrict_run hm, row_inj]
+    ev [get_rows h, show components.settledWay.calls[components.settled.pos]? = some components.settled.call from rfl, settled_run (table_length hm) hc,
+      show components.settledWay.calls[components.restrict.pos]? = some components.restrict.call from rfl, restrict_run hm, row_inj]
 
 theorem settledCount_run {cs : List (List Int)} {V W K : Nat} (hc : InScope n cs) :
     components.settledCount.call [cnfValue n cs, .int V, .int W, .int K] = some (.int ((table n).countP (wayB cs n V W K))) := by
@@ -246,8 +246,8 @@ theorem settledCount_run {cs : List (List Int)} {V W K : Nat} (hc : InScope n cs
   · exact places
   · ev []
   · intro k h a
-    ev [get_rows h, show components.settledCount.calls[18]? = some components.settledWay.call from rfl, settledWay_run hc]
-  · rw [exec_put]; ev [components.settledCount, List.replicate, show components.settledCount.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+    ev [get_rows h, show components.settledCount.calls[components.settledWay.pos]? = some components.settledWay.call from rfl, settledWay_run hc]
+  · rw [exec_put]; ev [components.settledCount, List.replicate, show components.settledCount.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
 
 /-! `determines` -/
 
@@ -263,8 +263,8 @@ theorem agreeWith_run {cs : List (List Int)} {S O : Nat} {a : List Bool} (hc : I
   · ev []
   · intro k h b
     have hm := List.getElem_mem h
-    ev [get_rows h, show components.agreeWith.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
-      show components.agreeWith.calls[10]? = some components.restrict.call from rfl, restrict_run hm, restrict_run ha, row_inj, Bool.or_assoc]
+    ev [get_rows h, show components.agreeWith.calls[cnf.holds.pos]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
+      show components.agreeWith.calls[components.restrict.pos]? = some components.restrict.call from rfl, restrict_run hm, restrict_run ha, row_inj, Bool.or_assoc]
 
 theorem determines_run {cs : List (List Int)} {S O : Nat} (hc : InScope n cs) :
     components.determines.call [cnfValue n cs, .int S, .int O] =
@@ -276,9 +276,9 @@ theorem determines_run {cs : List (List Int)} {S O : Nat} (hc : InScope n cs) :
   · ev []
   · intro k h b
     have hm := List.getElem_mem h
-    ev [get_rows h, show components.determines.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
-      show components.determines.calls[21]? = some components.agreeWith.call from rfl, agreeWith_run hc hm]
-  · rw [exec_put]; ev [components.determines, List.replicate, show components.determines.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+    ev [get_rows h, show components.determines.calls[cnf.holds.pos]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
+      show components.determines.calls[components.agreeWith.pos]? = some components.agreeWith.call from rfl, agreeWith_run hc hm]
+  · rw [exec_put]; ev [components.determines, List.replicate, show components.determines.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
 
 theorem determines_iff {cs : List (List Int)} {S O : Nat} (hc : InScope n cs) :
     ((table n).all fun r => !cnf (ofRow r) cs || agreeB cs n S O r) = true ↔ Determines cs n S O := by

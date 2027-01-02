@@ -18,10 +18,10 @@ def IsTable (v : Value) : Prop :=
 
 variable {C : Calls}
 
-theorem table_iff (hC : C[77]? = some tables.Table.invariant.call) {v : Value} : tables.Table.Ok C v ↔ IsTable v := by
-  have c2 : tables.Table.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c74 : tables.Table.invariant.calls[74]? = some tables.entriesHold.call := rfl
-  have c76 : tables.Table.invariant.calls[76]? = some tables.ascending.call := rfl
+theorem table_iff (hC : C[tables.Table.invariant.pos]? = some tables.Table.invariant.call) {v : Value} : tables.Table.Ok C v ↔ IsTable v := by
+  have cWellFormed : tables.Table.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cEntriesHold : tables.Table.invariant.calls[tables.entriesHold.pos]? = some tables.entriesHold.call := rfl
+  have cAscending : tables.Table.invariant.calls[tables.ascending.pos]? = some tables.ascending.call := rfl
   constructor
   · rintro ⟨⟨x1, _, rfl, hF, x2, _, e1, ⟨S, rfl⟩, x3, _, e2, ⟨O, rfl⟩, x4, _, e3, ⟨V, rfl⟩, x5, _, e4, ho, x6, _, e5, ⟨K, rfl⟩,
       x7, _, e6, hm, e7⟩, _, _, hr, e8, h⟩
@@ -40,16 +40,16 @@ theorem table_iff (hC : C[77]? = some tables.Table.invariant.call) {v : Value} :
     obtain ⟨h, h4⟩ := and_true h
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h2)
     obtain ⟨O, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h3)
     have hSO := subset_some h4 rfl rfl
     obtain ⟨V, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h5)
     obtain ⟨K, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h6)
-    rw [eval_call c76 (vs := [.int n, ints U]) rfl, ascending_run] at h7
+    rw [eval_call cAscending (vs := [.int n, ints U]) rfl, ascending_run] at h7
     have hU := ascB_iff.mp (Value.bool.inj (Option.some.inj h7))
-    rw [eval_call c74 (vs := [cnfValue n cs, .int S, .int O, .int V, ints U, .int K, ints ms]) rfl, entriesHold_run hc hU] at h9
+    rw [eval_call cEntriesHold (vs := [cnfValue n cs, .int S, .int O, .int V, ints U, .int K, ints ms]) rfl, entriesHold_run hc hU] at h9
     have hB := Value.bool.inj (Option.some.inj h9)
     obtain ⟨ns, rfl⟩ := entries_nat hB
     have hs : ns.length = 2 ^ U.length := by
@@ -60,16 +60,16 @@ theorem table_iff (hC : C[77]? = some tables.Table.invariant.call) {v : Value} :
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩,
       _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval ?_ ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact subset_eval hSO rfl rfl
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
-    · rw [eval_call c76 (vs := [.int n, ints U]) rfl, ascending_run, ascB_iff.mpr hU]
+    · rw [eval_call cAscending (vs := [.int n, ints U]) rfl, ascending_run, ascB_iff.mpr hU]
     · have : ((nats ns).length : Int) = ((2 ^ U.length : Nat) : Int) := by simp [nats, ht.size]
       ev [this]
-    · rw [eval_call c74 (vs := [cnfValue n cs, .int S, .int O, .int V, ints U, .int K, ints (nats ns)]) rfl, entriesHold_run hc hU]
+    · rw [eval_call cEntriesHold (vs := [cnfValue n cs, .int S, .int O, .int V, ints U, .int K, ints (nats ns)]) rfl, entriesHold_run hc hU]
       exact congrArg (fun b => some (Value.bool b)) ((entries_iff hc hU ht.size).mpr ht)
 
 end Cert.Tables

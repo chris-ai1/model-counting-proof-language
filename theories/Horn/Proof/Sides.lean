@@ -174,9 +174,9 @@ def sidesV (b lo up hd : Int) (f : Bool) : Value := .list #[.int b, .int lo, .in
 theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {skip : Int} {atoms ws : List Int} {res : Value}
     (h : horn.sides.call [hornV H, ints c, .int skip, ints atoms, ints ws] = some res) :
     ∃ b lo up hd f, res = sidesV b lo up hd f ∧ SidesInv H skip c b lo up hd f := by
-  have c9 : horn.sides.calls[9]? = some components.has.call := rfl
-  have c96 : horn.sides.calls[96]? = some horn.look.call := rfl
-  have c64 : horn.sides.calls[64]? = some horn.nodeAt.call := rfl
+  have cHas : horn.sides.calls[components.has.pos]? = some components.has.call := rfl
+  have cLook : horn.sides.calls[horn.look.pos]? = some horn.look.call := rfl
+  have cNodeAt : horn.sides.calls[horn.nodeAt.pos]? = some horn.nodeAt.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
   obtain ⟨-, hfx, hfn, hup, h2, hout, hv, -⟩ := gateShapedB_facts ok.shape
   let E (b lo up hd : Int) (f : Bool) (w : Int) (a b' c' d e : Value) : Env :=
@@ -247,7 +247,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
         have hw : 0 ≤ w ∧ w < ws.length := by
           apply Classical.byContradiction; intro hw
           ev_at hx [E, hornV, get11, get14, get_ints_none hw]
-        obtain ⟨lo', rfl, hlo⟩ := look_eval c96 ok.good ok.ffit (w := iget ws w.toNat) (both := false) (a := lo) (b := iget H.func l.natAbs) hx
+        obtain ⟨lo', rfl, hlo⟩ := look_eval cLook ok.good ok.ffit (w := iget ws w.toNat) (both := false) (a := lo) (b := iget H.func l.natAbs) hx
           (by ev [E, hornV, get11, get14, get_int_ints hw.1 hw.2, get_ints' hfY])
         obtain ⟨e1, h1, h⟩ := seq_some h
         obtain ⟨x, hx, rfl⟩ := set_some h1
@@ -255,7 +255,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
         have hw1 : 0 ≤ w + 1 ∧ w + 1 < ws.length := by
           apply Classical.byContradiction; intro hw1
           ev_at hx [E, hornV, get12, get14, get_ints_none hw1]
-        obtain ⟨up', rfl, hup'⟩ := look_eval c96 ok.good ok.ffit (w := iget ws (w + 1).toNat) (both := false) (a := up) (b := iget H.up l.natAbs) hx
+        obtain ⟨up', rfl, hup'⟩ := look_eval cLook ok.good ok.ffit (w := iget ws (w + 1).toNat) (both := false) (a := up) (b := iget H.up l.natAbs) hx
           (by ev [E, hornV, get12, get14, get_int_ints hw1.1 hw1.2, get_ints' huY])
         obtain ⟨x, hx, rfl⟩ := set_some h
         obtain rfl : x = .int (w + 2) := Option.some.inj (hx.symm.trans (by ev [E]))
@@ -284,7 +284,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
               obtain rfl : x = .int (iget atoms k) := Option.some.inj (hx.symm.trans (by ev [E, get_ints' ha]))
               obtain ⟨e2, h3, h1⟩ := seq_some h1
               obtain ⟨x, hx, rfl⟩ := set_some h3
-              obtain ⟨X, eX, hX', rfl⟩ := node_eval c64 ok.nfit (x := iget atoms k) hx (by ev [E, hornV, get13])
+              obtain ⟨X, eX, hX', rfl⟩ := node_eval cNodeAt ok.nfit (x := iget atoms k) hx (by ev [E, hornV, get13])
               rw [ok.nall] at hX' h1
               obtain ⟨hq, rfl⟩ := require_some h1
               have hnode : (rget H.ds X).1 = (l.natAbs : Int) ∧ ((l < 0 ∧ (rget H.ds X).2.1 = 0 ∧ (rget H.ds X).2.2 = 1) ∨
@@ -309,7 +309,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
                 rw [ifn hfl] at this; exact this
           · have hz : iget H.lit l.natAbs ≠ 0 := by ev_at hc [E, hornV, get_ints' hY]; exact hc
             obtain ⟨hq, rfl⟩ := require_some h1
-            rw [eval_call c9 (vs := [.int H.K, .int l.natAbs]) (by ev [E, hornV, get10]), has_run] at hq
+            rw [eval_call cHas (vs := [.int H.K, .int l.natAbs]) (by ev [E, hornV, get10]), has_run] at hq
             have hk : H.K.testBit l.natAbs = true := Value.bool.inj (Option.some.inj hq)
             exact ⟨_, _, rfl, hF.1, hF.2.1, ok.other_gate hl0 hln hz hh hk⟩
         obtain ⟨X, a', rfl, hX0, hX1, hX⟩ := key
@@ -318,7 +318,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
         have hw : 0 ≤ w ∧ w < ws.length := by
           apply Classical.byContradiction; intro hw
           ev_at hx [E, hornV, get14, get_ints_none hw]
-        obtain ⟨b2, rfl, hb2⟩ := look_eval c96 ok.good ok.ffit (w := iget ws w.toNat) (both := true) (a := b) (b := X) hx
+        obtain ⟨b2, rfl, hb2⟩ := look_eval cLook ok.good ok.ffit (w := iget ws w.toNat) (both := true) (a := b) (b := X) hx
           (by ev [E, hornV, get14, get_int_ints hw.1 hw.2])
         obtain ⟨x, hx, rfl⟩ := set_some h
         obtain rfl : x = .int (w + 1) := Option.some.inj (hx.symm.trans (by ev [E]))

@@ -149,7 +149,7 @@ theorem holds_run {cs : List (List Lit)} {r : List Bool} (h : ∀ c ∈ cs, ∀ 
     count.holds.call [clausesValue cs, rowValue r] = some (.bool (cs.all (Cert.clauseHolds (ofRow r)))) := by
   obtain ⟨e, h1, w, h2⟩ := loop_total (C := count.holds.calls) (n := cs.length)
     (s := 3) (bound := .op1 .len (.var 0)) (body := .set 2 noPath (.op2 .and (.var 2)
-      (.call 1
+      (.call count.clauseHolds.pos
         (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.var 3))) (.var 1)))))
     (env := [clausesValue cs, rowValue r, .bool true, .int 0])
     (fun k e => ∃ w, e = [clausesValue cs, rowValue r, .bool ((cs.take k).all (Cert.clauseHolds (ofRow r))), w])
@@ -261,7 +261,7 @@ theorem holds_args {cs v : Value} {rs : List (List Bool)} {j : Nat} (hj : j < rs
   simp [Expr.eval, Op2.eval, rowsValue, get_map _ _ hj, get1]
 
 theorem count_run {F : Formula} (hF : F.InScope) : count.count.call [F.value] = some (.int F.count) := by
-  have hrows : (Stmt.set 1 noPath (.call 0
+  have hrows : (Stmt.set 1 noPath (.call count.assignments.pos
       (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 0)))))).exec count.count.calls [F.value, .int 0, .int 0, .int 0] =
       some [F.value, rowsValue (rows F.size), .int 0, .int 0] := by
     rw [exec_set, eval_call (C := count.count.calls) (run := count.assignments.call) rfl (vs := [.int F.size]) (by simp [Expr.eval, Op2.eval, Formula.value, get0]),
@@ -269,7 +269,7 @@ theorem count_run {F : Formula} (hF : F.InScope) : count.count.call [F.value] = 
     rfl
   obtain ⟨e, h1, w, h2⟩ := loop_total (C := count.count.calls) (n := (rows F.size).length)
     (s := 3) (bound := .op1 .len (.var 1)) (body := .ite
-      (.call 2
+      (.call count.holds.pos
         (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 1)))) (.op2 .get (.var 1) (.var 3))))
       (.set 2 noPath (.op2 .add (.var 2) (.const (.int 1)))) .skip)
     (env := [F.value, rowsValue (rows F.size), .int 0, .int 0])
@@ -327,7 +327,7 @@ theorem count_scope {n : Int} {cs : List (List RawLit)} {v}
 def IsCounted (v : Value) : Prop :=
   ∃ F : Formula, F.InScope ∧ v = .list #[F.value, .int F.count]
 
-theorem counted_iff (hC : C[4]? = some count.Counted.invariant.call) {v : Value} : count.Counted.Ok C v ↔ IsCounted v := by
+theorem counted_iff (hC : C[count.Counted.invariant.pos]? = some count.Counted.invariant.call) {v : Value} : count.Counted.Ok C v ↔ IsCounted v := by
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, ⟨n, rfl⟩, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''

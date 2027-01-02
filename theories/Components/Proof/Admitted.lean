@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Components.Proof.Extend
 /-
 The proof of `components.lib`: every function keeps the invariants.
@@ -19,10 +20,20 @@ theorem promised3 {C : Calls} {t1 t2 t3 : Ty} {args : List Value} (h : Promised 
   match args, h with
   | [a, b, c], h => exact ⟨a, b, c, rfl, h.1, h.2.1, h.2.2.1⟩
 
+theorem promised4 {C : Calls} {t1 t2 t3 t4 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4] args) :
+    ∃ a b c d, args = [a, b, c, d] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d := by
+  match args, h with
+  | [a, b, c, d], h => exact ⟨a, b, c, d, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+
 theorem promised5 {C : Calls} {t1 t2 t3 t4 t5 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5] args) :
     ∃ a b c d e, args = [a, b, c, d, e] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e := by
   match args, h with
   | [a, b, c, d, e], h => exact ⟨a, b, c, d, e, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
+
+theorem promised6 {C : Calls} {t1 t2 t3 t4 t5 t6 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5, t6] args) :
+    ∃ a b c d e f, args = [a, b, c, d, e, f] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e ∧ t6.Ok C f := by
+  match args, h with
+  | [a, b, c, d, e, f], h => exact ⟨a, b, c, d, e, f, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 /-! `tautology` -/
 
@@ -170,8 +181,8 @@ theorem learn_some {n : Nat} {cs ds : List (List Int)} {steps : List (List Int �
 
 /-! The functions. `hF`, `hP`, `hD`, `hN`, `hI`: the numbers of the invariants in `C`. -/
 
-variable (hF : C[8]? = some components.Implied.invariant.call) (hP : C[20]? = some components.Component.invariant.call) (hD : C[23]? = some components.Determined.invariant.call)
-  (hN : C[24]? = some components.Counted.invariant.call) (hI : C[31]? = some components.Index.invariant.call)
+variable (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) (hP : C[components.Component.invariant.pos]? = some components.Component.invariant.call) (hD : C[components.Determined.invariant.pos]? = some components.Determined.invariant.call)
+  (hN : C[components.Counted.invariant.pos]? = some components.Counted.invariant.call) (hI : C[components.Index.invariant.pos]? = some components.Index.invariant.call)
 
 include hF in
 theorem start_ok : Keeps C components.start components.start.call := by
@@ -308,8 +319,8 @@ theorem product_ok : Keeps C components.product components.product.call := by
 
 /-- The check before `extendBy`. -/
 theorem check_some {C : Calls} {D O S H N B P : Expr} {env : Env} {d o s h n b p : Value}
-    (h26 : C[35]? = some components.propagate.call) (h27 : C[36]? = some components.branchHolds.call)
-    (hc : (Expr.call 36 (.op2 .push (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.call 35
+    (h26 : C[components.propagate.pos]? = some components.propagate.call) (h27 : C[components.branchHolds.pos]? = some components.branchHolds.call)
+    (hc : (Expr.call components.branchHolds.pos (.op2 .push (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.call components.propagate.pos
       (.op2 .push (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) D) O) S) H))) N) B) P)).eval C env = some (.bool true))
     (hD : D.eval C env = some d) (hO : O.eval C env = some o) (hS : S.eval C env = some s) (hH : H.eval C env = some h)
     (hN : N.eval C env = some n) (hB : B.eval C env = some b) (hP : P.eval C env = some p) :
@@ -658,21 +669,16 @@ theorem formula_ok : Keeps C components.formula components.formula.call := by
     exact cnf_ok.mpr ⟨_, _, rfl⟩
 
 theorem admitted : components.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 29 | 30
-  | 31 | 35 | 36 | 37 | 38 | 39 | 44 => cases hf; cases hc
-  | 25 => cases hf; cases hr; exact start_ok rfl
-  | 26 => cases hf; cases hr; exact learn_ok rfl
-  | 32 => cases hf; cases hr; exact index_ok rfl rfl
-  | 33 => cases hf; cases hr; exact empty_ok rfl rfl
-  | 34 => cases hf; cases hr; exact product_ok rfl
-  | 40 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 41 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 42 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | 43 => cases hf; cases hr; exact same_ok rfl
-  | 45 => cases hf; cases hr; exact whole_ok rfl rfl rfl
-  | 46 => cases hf; cases hr; exact formula_ok
-  | _ + 47 => cases hf
+  admitted_by components with
+    | start => start_ok rfl
+    | learn => learn_ok rfl
+    | index => index_ok rfl rfl
+    | empty => empty_ok rfl rfl
+    | product => product_ok rfl
+    | imply => imply_ok rfl rfl rfl
+    | split => split_ok rfl rfl rfl
+    | unsat => unsat_ok rfl rfl
+    | same => same_ok rfl
+    | whole => whole_ok rfl rfl rfl
 
 end Cert.Components

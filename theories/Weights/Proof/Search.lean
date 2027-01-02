@@ -28,7 +28,7 @@ theorem fw_get {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) {m : Nat} (hm :
 
 theorem shownWeight_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat) {l : Int} (h0 : l ≠ 0) (hn : l.natAbs ≤ n) :
     weights.shownWeight.call [wsValue wl, .int S, .int l] = some (swF wl S l).value := by
-  have c9 : weights.shownWeight.calls[9]? = some components.has.call := rfl
+  have cHas : weights.shownWeight.calls[components.has.pos]? = some components.has.call := rfl
   obtain ⟨m, hm⟩ : ∃ m : Nat, l.natAbs = m + 1 := ⟨l.natAbs - 1, by omega⟩
   obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := m) (by omega)
   have g0 : Op2.eval .get (pairValue wl[m]) (.int 0) = some wl[m][0].value := get_pair (l := wl[m]) (k := 0) i0
@@ -44,22 +44,22 @@ theorem shownWeight_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : N
     have a2 : (m : Int) + 1 + -1 = m := by omega
     cases hS : S.testBit (m + 1)
     · rw [hS] at run
-      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, c9, h, a1, run, fone, Frac.value]
+      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, cHas, h, a1, run, fone, Frac.value]
     · rw [hS] at run
-      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, c9, h, hp, a1, a2, run, get_ws hi, g1, e1]
+      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, cHas, h, hp, a1, a2, run, get_ws hi, g1, e1]
   · obtain rfl : l = (m : Int) + 1 := by omega
     have hp : 0 < (m : Int) + 1 := by omega
     have a2 : (m : Int) + 1 + -1 = m := by omega
     cases hS : S.testBit (m + 1)
     · rw [hS] at run
-      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, c9, h, run, fone, Frac.value]
+      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, cHas, h, run, fone, Frac.value]
     · rw [hS] at run
-      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, c9, h, hp, a2, run, get_ws hi, g0, e0]
+      simp [Stmt.exec, Expr.eval, op_lt, op_add, op_mul, op_push, List.replicate, update, Value.put, cHas, h, hp, a2, run, get_ws hi, g0, e0]
 
 theorem shownSum_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat) {v : Int} (h0 : 0 < v) (hn : v ≤ n) :
     weights.shownSum.call [wsValue wl, .int S, .int v] = some (ssF wl S v).value := by
-  have c9 : weights.shownSum.calls[9]? = some components.has.call := rfl
-  have c47 : weights.shownSum.calls[47]? = some weights.numAdd.call := rfl
+  have cHas : weights.shownSum.calls[components.has.pos]? = some components.has.call := rfl
+  have cNumAdd : weights.shownSum.calls[weights.numAdd.pos]? = some weights.numAdd.call := rfl
   obtain ⟨m, hm⟩ : ∃ m : Nat, v.natAbs = m + 1 := ⟨v.natAbs - 1, by omega⟩
   obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := m) (by omega)
   have g0 : Op2.eval .get (pairValue wl[m]) (.int 0) = some wl[m][0].value := get_pair (l := wl[m]) (k := 0) i0
@@ -72,17 +72,17 @@ theorem shownSum_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat)
   have a2 : (m : Int) + 1 + -1 = m := by omega
   cases hS : S.testBit (m + 1)
   · rw [hS] at run
-    simp [Stmt.exec, Expr.eval, op_add, op_mul, op_push, List.replicate, update, Value.put, c9, run, fone, Frac.value]
+    simp [Stmt.exec, Expr.eval, op_add, op_mul, op_push, List.replicate, update, Value.put, cHas, run, fone, Frac.value]
   · rw [hS] at run
-    simp [Stmt.exec, Expr.eval, op_add, op_mul, op_push, List.replicate, update, Value.put, c9, c47, a2, run, get_ws hi, g0, g1, e0, e1,
+    simp [Stmt.exec, Expr.eval, op_add, op_mul, op_push, List.replicate, update, Value.put, cHas, cNumAdd, a2, run, get_ws hi, g0, g1, e0, e1,
       numAdd_run]
 
 theorem factor_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat) {lits free : List Int} (chosen hints : List Int)
     (hl : ∀ l ∈ lits, l ≠ 0 ∧ l.natAbs ≤ n) (hf : ∀ v ∈ free, 0 < v ∧ v ≤ n) :
     weights.factor.call [wsValue wl, .int S, branchValue lits chosen free hints] = some (factorF wl S lits free).value := by
-  have c48 : weights.factor.calls[48]? = some weights.numMul.call := rfl
-  have c65 : weights.factor.calls[65]? = some weights.shownWeight.call := rfl
-  have c66 : weights.factor.calls[66]? = some weights.shownSum.call := rfl
+  have cNumMul : weights.factor.calls[weights.numMul.pos]? = some weights.numMul.call := rfl
+  have cShownWeight : weights.factor.calls[weights.shownWeight.pos]? = some weights.shownWeight.call := rfl
+  have cShownSum : weights.factor.calls[weights.shownSum.pos]? = some weights.shownSum.call := rfl
   refine (fold_loop lits (fun x l => fmul x (swF wl S l)) Frac.value (b := fone)
     (E := fun a w => [wsValue wl, .int S, branchValue lits chosen free hints, a, w]) (w := .int 0) ?_ ?_ ?_).elim fun w1 h1 =>
     (fold_loop free (fun x v => fmul x (ssF wl S v)) Frac.value (b := lits.foldl (fun x l => fmul x (swF wl S l)) fone)
@@ -92,12 +92,12 @@ theorem factor_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat) {
   · ev [branchValue]
   · intro k h b
     have := hl _ (List.getElem_mem h)
-    simp [Expr.eval, c48, c65, op_push, op_get, get0, branchValue, get_ints h, shownWeight_run hw S this.1 this.2, numMul_run]
+    simp [Expr.eval, cNumMul, cShownWeight, op_push, op_get, get0, branchValue, get_ints h, shownWeight_run hw S this.1 this.2, numMul_run]
   · exact places
   · ev [branchValue]
   · intro k h b
     have := hf _ (List.getElem_mem h)
-    simp [Expr.eval, c48, c66, op_push, op_get, get2, branchValue, get_ints h, shownSum_run hw S this.1 this.2, numMul_run]
+    simp [Expr.eval, cNumMul, cShownSum, op_push, op_get, get2, branchValue, get_ints h, shownSum_run hw S this.1 this.2, numMul_run]
 
 theorem prod_num {α} (g : α → Frac) (hg : ∀ a, 0 < (g a).den) : ∀ (xs : List α) (c : Frac), 0 < c.den →
     0 < (xs.foldl (fun x a => fmul x (g a)) c).den ∧ (xs.foldl (fun x a => fmul x (g a)) c).num = xs.foldl (fun x a => x * (g a).num) c.num

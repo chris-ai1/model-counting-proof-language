@@ -37,7 +37,7 @@ theorem HornD.Ok.rel {H : HornD} (ok : H.Ok) {P : Nat} (hP : P < H.ps.length) {V
       apply Classical.byContradiction; intro h0; simp [h0] at hg
     rw [least_free (ok := toGates_ok ok.gates ok.forcing) (σ := ofRow r) h0, a v h1 h2]
 
-variable {C : Calls} (hH : C[91]? = some horn.Horn.invariant.call) (hR : C[51]? = some diagrams.Relation.invariant.call)
+variable {C : Calls} (hH : C[horn.Horn.invariant.pos]? = some horn.Horn.invariant.call) (hR : C[diagrams.Relation.invariant.pos]? = some diagrams.Relation.invariant.call)
 
 include hH hR in
 theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call := by
@@ -47,9 +47,9 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
   obtain ⟨vs, rfl⟩ := (ints_ok _).mp hvs
   obtain ⟨w, rfl⟩ := (ints_ok _).mp hw
-  have c16 : horn.hornRelation.calls[16]? = some components.setOf.call := rfl
-  have c96 : horn.hornRelation.calls[96]? = some horn.look.call := rfl
-  have c66 : horn.hornRelation.calls[66]? = some horn.nodeList.call := rfl
+  have cSetOf : horn.hornRelation.calls[components.setOf.pos]? = some components.setOf.call := rfl
+  have cLook : horn.hornRelation.calls[horn.look.pos]? = some horn.look.call := rfl
+  have cNodeList : horn.hornRelation.calls[horn.nodeList.pos]? = some horn.nodeList.call := rfl
   let E (a b : Value) : Env := [hornV H, .int p, ints vs, .int R, ints w, a, b]
   obtain ⟨env, h, hr⟩ := call_some h
   have eE : [hornV H, .int p, ints vs, .int R, ints w] ++ List.replicate horn.hornRelation.locals (Value.int 0) =
@@ -68,7 +68,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   obtain ⟨KP, eKP⟩ := Int.eq_ofNat_of_zero_le hp1
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
-  obtain ⟨m, rfl, -, -, -, -, hm0, hm1, hm⟩ := look_eval c96 ok.good ok.ffit (w := iget w 0) (both := false) (a := (pget H.ps P).bad)
+  obtain ⟨m, rfl, -, -, -, -, hm0, hm1, hm⟩ := look_eval cLook ok.good ok.ffit (w := iget w 0) (both := false) (a := (pget H.ps P).bad)
     (b := H.out) hx (by
       have : 0 < w.length := by
         apply Classical.byContradiction; intro hw0
@@ -80,7 +80,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   have hw1 : 1 < w.length := by
     apply Classical.byContradiction; intro hw1
     ev_at hz [E, hornV, get14, get_ints_none (show ¬ (0 ≤ (1 : Int) ∧ (1 : Int) < w.length) by omega)]
-  obtain ⟨z0, rfl, hR0, hR1, -, -, -, -, h0⟩ := look_eval c96 ok.good ok.ffit (w := iget w 1) (both := true) (a := R) (b := m) hz
+  obtain ⟨z0, rfl, hR0, hR1, -, -, -, -, h0⟩ := look_eval cLook ok.good ok.ffit (w := iget w 1) (both := true) (a := R) (b := m) hz
     (by ev [E, hornV, get14, get_int_ints (cs := w) (j := 1) (by omega) (by omega)])
   obtain rfl : z0 = 0 := by ev_at hz0 []; exact hz0.symm
   obtain ⟨hq, rfl⟩ := require_some h
@@ -88,7 +88,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   have hw2 : 2 < w.length := by
     apply Classical.byContradiction; intro hw2
     ev_at hz [E, hornV, get14, get_ints_none (show ¬ (0 ≤ (2 : Int) ∧ (2 : Int) < w.length) by omega)]
-  obtain ⟨z1, rfl, -, -, -, -, -, -, h1⟩ := look_eval c96 ok.good ok.ffit (w := iget w 2) (both := false) (a := R) (b := m) hz
+  obtain ⟨z1, rfl, -, -, -, -, -, -, h1⟩ := look_eval cLook ok.good ok.ffit (w := iget w 2) (both := false) (a := R) (b := m) hz
     (by ev [E, hornV, get14, get_int_ints (cs := w) (j := 2) (by omega) (by omega)])
   obtain rfl : z1 = 1 := by ev_at hz1 []; exact hz1.symm
   obtain ⟨RN, rfl⟩ := Int.eq_ofNat_of_zero_le hR0
@@ -104,14 +104,14 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
     revert a0 a1
     cases ev (nds H.ds) σ RN <;> cases ev (nds H.ds) σ m.toNat <;> simp
   cases hset : components.setOf.call [.int H.n, ints vs] with
-  | none => ev_at hr [E, horn.hornRelation, c16, hset, hornV, cnfValue, partV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
+  | none => ev_at hr [E, horn.hornRelation, cSetOf, hset, hornV, cnfValue, partV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15]
   | some s =>
     obtain ⟨-, rfl⟩ := setOf_some hset
     have hG := gates_full ok.gates
     refine ⟨H.n, H.cs, H.S, H.O, VP ||| setN vs, KP, H.G, H.ds, RN, ok.scope, ok.so,
       hG, ok.shaped, by omega, hG ▸ ok.rel hP eVP eKP eR _, ?_⟩
     refine Option.some.inj (hr.symm.trans ?_)
-    ev [E, horn.hornRelation, c16, c66, hset, hornV, cnfValue, relV, partV, eVP, eKP, op_join, get15, get5, get6, get7, get8, get9, get10, get11, get12,
+    ev [E, horn.hornRelation, cSetOf, cNodeList, hset, hornV, cnfValue, relV, partV, eVP, eKP, op_join, get15, get5, get6, get7, get8, get9, get10, get11, get12,
       get13, get14, nodeList_run, ok.nall]
 
 end Cert.Horn

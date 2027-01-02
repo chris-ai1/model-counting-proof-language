@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Tables.Proof.Ok
 import ProofKit.Frame
 /-
@@ -24,7 +25,7 @@ theorem placed_some {U c ats : List Int} (h : tables.placed.call [ints U, ints c
     intro t h1 h2
     have hz := hall t h1
     obtain ⟨z, hz1, hz2⟩ := eq_true hz
-    rw [eval_call (show tables.placed.calls[49]? = some arjun.variable.call from rfl) (vs := [.int c[t]]) (by ev [get_ints h1]),
+    rw [eval_call (show tables.placed.calls[arjun.variable.pos]? = some arjun.variable.call from rfl) (vs := [.int c[t]]) (by ev [get_ints h1]),
       variable_run] at hz2
     cases hz2
     obtain ⟨a, b, ha, hb, hg⟩ := op2_some hz1
@@ -55,7 +56,7 @@ theorem clauseTrue_run (c : List Int) {ps : List Nat} (hl : ps.length = c.length
   · ev []
   · intro k h b
     have h : k < c.length := by simpa using h
-    ev [get_ints h, nats_get (ps := ps) (k := k) (by omega), show tables.clauseTrue.calls[9]? = some components.has.call from rfl, has_run,
+    ev [get_ints h, nats_get (ps := ps) (k := k) (by omega), show tables.clauseTrue.calls[components.has.pos]? = some components.has.call from rfl, has_run,
       List.getD_eq_getElem?_getD (l := c), List.getElem?_eq_getElem h]
 
 theorem narrow_run (j : Nat) (ps : List Nat) : tables.narrow.call [.int j, ints (nats ps)] = some (.int (pickN j ps)) := by
@@ -65,8 +66,8 @@ theorem narrow_run (j : Nat) (ps : List Nat) : tables.narrow.call [.int j, ints 
   · ev [nats]
   · intro k h b
     have h : k < ps.length := by simpa using h
-    ev [nats_get h, show tables.narrow.calls[9]? = some components.has.call from rfl, has_run,
-      show tables.narrow.calls[78]? = some tables.truth.call from rfl, truth_run]
+    ev [nats_get h, show tables.narrow.calls[components.has.pos]? = some components.has.call from rfl, has_run,
+      show tables.narrow.calls[tables.truth.pos]? = some tables.truth.call from rfl, truth_run]
     by_cases hb : j.testBit (ps[k]?.getD 0) = true <;> simp [hb]
 
 theorem widen_run (j k : Nat) (b : Bool) : tables.widen.call [.int j, .int k, .int (if b then 1 else 0)] = some (.int (ins j k b)) := by
@@ -116,14 +117,12 @@ theorem without_run {vs : List Int} {k : Nat} (hk : k < vs.length) : tables.with
 
 /-! The functions that return a table or a component -/
 
-theorem get5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
-theorem get6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
 
 theorem ints_nats {α} (xs : List α) (f : α → Nat) : Value.list (xs.map fun j => Value.int (f j : Nat)).toArray = ints (nats (xs.map f)) := by
   simp [ints, nats, List.map_map, Function.comp_def]
 
-variable {C : Calls} (hF : C[8]? = some components.Implied.invariant.call) (hP : C[20]? = some components.Component.invariant.call)
-  (hT : C[77]? = some tables.Table.invariant.call)
+variable {C : Calls} (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) (hP : C[components.Component.invariant.pos]? = some components.Component.invariant.call)
+  (hT : C[tables.Table.invariant.pos]? = some tables.Table.invariant.call)
 
 include hF hT in
 theorem leaf_keeps : Keeps C tables.leaf tables.leaf.call := by
@@ -160,10 +159,10 @@ theorem leaf_keeps : Keeps C tables.leaf tables.leaf.call := by
     obtain ⟨_, h1, h⟩ := seq_some h
     obtain ⟨hq, rfl⟩ := require_some h1
     obtain ⟨h1, h2⟩ := and_true hq
-    rw [eval_call (show tables.leaf.calls[76]? = some tables.ascending.call from rfl) (vs := [.int n, ints U]) (by ev [cnfValue]),
+    rw [eval_call (show tables.leaf.calls[tables.ascending.pos]? = some tables.ascending.call from rfl) (vs := [.int n, ints U]) (by ev [cnfValue]),
       ascending_run] at h1
     have hU := ascB_iff.mp (Value.bool.inj (Option.some.inj h1))
-    rw [eval_call (show tables.leaf.calls[79]? = some tables.placed.call from rfl) (vs := [ints U, ints c, ints ats]) (by ev [])] at h2
+    rw [eval_call (show tables.leaf.calls[tables.placed.pos]? = some tables.placed.call from rfl) (vs := [ints U, ints c, ints ats]) (by ev [])] at h2
     obtain ⟨ps, rfl, hl, hat⟩ := placed_some h2
     obtain ⟨e3, h1, h⟩ := seq_some h
     obtain ⟨z, hz, he⟩ := set_some h1
@@ -173,16 +172,16 @@ theorem leaf_keeps : Keeps C tables.leaf tables.leaf.call := by
       (fun j => Value.int ((if trueAt c ps j then 1 else 0 : Nat) : Int))
       (E := fun a w => [.list #[cnfValue n cs, cls ds], .int S, .int O, .int i, ints U, ints (nats ps), cnfValue n cs, ints c, a, w])
       (s := 8) (i := 9) (bound := .op1 .bit (.op1 .len (.var 4)))
-      (e := .call 78 (.op2 .push (.const (.list #[])) (.call 80 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 7)) (.var 5)) (.var 9)))))
+      (e := .call tables.truth.pos (.op2 .push (.const (.list #[])) (.call tables.clauseTrue.pos (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 7)) (.var 5)) (.var 9)))))
       (w := .int 0) places (by ev []) (fun k hk a => by
-        ev [show tables.leaf.calls[80]? = some tables.clauseTrue.call from rfl, clauseTrue_run c hl,
-          show tables.leaf.calls[78]? = some tables.truth.call from rfl, truth_run]
+        ev [show tables.leaf.calls[tables.clauseTrue.pos]? = some tables.clauseTrue.call from rfl, clauseTrue_run c hl,
+          show tables.leaf.calls[tables.truth.pos]? = some tables.truth.call from rfl, truth_run]
         split <;> rfl)
     cases h.symm.trans hw
     rw [ints_nats] at hr
     refine ⟨n, cs, S, O, setN U, U, 2 ^ i, _, hc, hSO, hU, leaf_ok hc' (hc c (List.mem_of_getElem? hc')) hU hat, ?_⟩
     refine Option.some.inj (hr.symm.trans ?_)
-    ev [tables.leaf, show tables.leaf.calls[16]? = some components.setOf.call from rfl, setOf_run hU.vars, tableValue, cnfValue]
+    ev [tables.leaf, show tables.leaf.calls[components.setOf.pos]? = some components.setOf.call from rfl, setOf_run hU.vars, tableValue, cnfValue]
 
 
 include hT in
@@ -218,13 +217,13 @@ theorem join_keeps : Keeps C tables.join tables.join.call := by
   subst e
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, he⟩ := set_some h1
-  rw [eval_call (show tables.join.calls[16]? = some components.setOf.call from rfl) (vs := [.int n, ints Ux]) (by ev [tableValue]),
+  rw [eval_call (show tables.join.calls[components.setOf.pos]? = some components.setOf.call from rfl) (vs := [.int n, ints Ux]) (by ev [tableValue]),
     setOf_run hUx.vars] at hz
   cases hz
   obtain rfl : e1 = [tableValue n cs S O V Ux K (nats xs), tableValue n cs S O W Uy K' (nats ys), ints U, ints ax, ints ay, .int n, .int (setN Ux), .int 0, .int 0, .int 0] := he
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, he⟩ := set_some h1
-  rw [eval_call (show tables.join.calls[16]? = some components.setOf.call from rfl) (vs := [.int n, ints Uy]) (by ev [tableValue]),
+  rw [eval_call (show tables.join.calls[components.setOf.pos]? = some components.setOf.call from rfl) (vs := [.int n, ints Uy]) (by ev [tableValue]),
     setOf_run hUy.vars] at hz
   cases hz
   obtain rfl : e1 = [tableValue n cs S O V Ux K (nats xs), tableValue n cs S O W Uy K' (nats ys), ints U, ints ax, ints ay, .int n, .int (setN Ux), .int (setN Uy), .int 0, .int 0] := he
@@ -234,9 +233,9 @@ theorem join_keeps : Keeps C tables.join tables.join.call := by
   obtain ⟨e0, h1, h⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
   obtain ⟨h1, h2⟩ := and_true hq
-  rw [eval_call (show tables.join.calls[76]? = some tables.ascending.call from rfl) (vs := [.int n, ints U]) (by ev []), ascending_run] at h1
+  rw [eval_call (show tables.join.calls[tables.ascending.pos]? = some tables.ascending.call from rfl) (vs := [.int n, ints U]) (by ev []), ascending_run] at h1
   have hU := ascB_iff.mp (Value.bool.inj (Option.some.inj h1))
-  have hs1 := (eval_call (show tables.join.calls[16]? = some components.setOf.call from rfl) (vs := [.int n, ints U])
+  have hs1 := (eval_call (show tables.join.calls[components.setOf.pos]? = some components.setOf.call from rfl) (vs := [.int n, ints U])
     (env := [tableValue n cs S O V Ux K (nats xs), tableValue n cs S O W Uy K' (nats ys), ints U, ints ax, ints ay, .int n, .int (setN Ux),
       .int (setN Uy), .int 0, .int 0]) (args := .op2 .push (.op2 .push (.const (.list #[])) (.var 5)) (.var 2)) (by ev [])).trans (setOf_run hU.vars)
   have hset : setN U = setN Ux ||| setN Uy :=
@@ -244,9 +243,9 @@ theorem join_keeps : Keeps C tables.join tables.join.call := by
   obtain ⟨e0, h1, h⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
   obtain ⟨hp1, hp2⟩ := and_true hq
-  have hp1 := (eval_call (show tables.join.calls[79]? = some tables.placed.call from rfl) (vs := [ints U, ints Ux, ints ax])
+  have hp1 := (eval_call (show tables.join.calls[tables.placed.pos]? = some tables.placed.call from rfl) (vs := [ints U, ints Ux, ints ax])
     (by ev [tableValue])).symm.trans hp1
-  have hp2 := (eval_call (show tables.join.calls[79]? = some tables.placed.call from rfl) (vs := [ints U, ints Uy, ints ay])
+  have hp2 := (eval_call (show tables.join.calls[tables.placed.pos]? = some tables.placed.call from rfl) (vs := [ints U, ints Uy, ints ay])
     (by ev [tableValue])).symm.trans hp2
   obtain ⟨px, rfl, hlx, hpx⟩ := placed_some hp1
   obtain ⟨py, rfl, hly, hpy⟩ := placed_some hp2
@@ -264,11 +263,11 @@ theorem join_keeps : Keeps C tables.join tables.join.call := by
     (fun j => Value.int ((xs.getD (pickN j px) 0 * ys.getD (pickN j py) 0 : Nat) : Int))
     (E := fun a w => [tableValue n cs S O V Ux K (nats xs), tableValue n cs S O W Uy K' (nats ys), ints U, ints (nats px), ints (nats py), .int n, .int (setN Ux), .int (setN Uy), a, w])
     (s := 8) (i := 9) (bound := .op1 .bit (.op1 .len (.var 2)))
-    (e := .op2 .mul (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call 82 (.op2 .push (.op2 .push (.const (.list #[])) (.var 9)) (.var 3)))) (.op2 .get (.op2 .get (.var 1) (.const (.int 6))) (.call 82 (.op2 .push (.op2 .push (.const (.list #[])) (.var 9)) (.var 4)))))
+    (e := .op2 .mul (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call tables.narrow.pos (.op2 .push (.op2 .push (.const (.list #[])) (.var 9)) (.var 3)))) (.op2 .get (.op2 .get (.var 1) (.const (.int 6))) (.call tables.narrow.pos (.op2 .push (.op2 .push (.const (.list #[])) (.var 9)) (.var 4)))))
     (w := .int 0) places (by ev []) (fun j hj a => by
       have h0 : pickN j px < xs.length := by rw [htx.size, ← hlx]; exact pickN_lt j px
       have h1 : pickN j py < ys.length := by rw [hty.size, ← hly]; exact pickN_lt j py
-      ev [show tables.join.calls[82]? = some tables.narrow.call from rfl, narrow_run, tableValue, get6, nats_get (ps := xs) h0, nats_get (ps := ys) h1])
+      ev [show tables.join.calls[tables.narrow.pos]? = some tables.narrow.call from rfl, narrow_run, tableValue, get6, nats_get (ps := xs) h0, nats_get (ps := ys) h1])
   cases h.symm.trans hw
   rw [ints_nats] at hr
   refine ⟨n, cs, S, O, V ||| W, U, K ||| K', _, hc, hSO, hU, join_ok htx hty hUx hUy hU hset hcom hlx hpx hly hpy, ?_⟩
@@ -292,12 +291,12 @@ theorem sumOut_keeps : Keeps C tables.sumOut tables.sumOut.call := by
     obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h1)
     have hk : k < U.length := by ev_at h2 [tableValue]; omega
     have hpos := hU.pos k hk
-    rw [eval_call (show tables.sumOut.calls[9]? = some components.has.call from rfl) (vs := [.int O, .int (U[k].natAbs : Nat)])
+    rw [eval_call (show tables.sumOut.calls[components.has.pos]? = some components.has.call from rfl) (vs := [.int O, .int (U[k].natAbs : Nat)])
       (by ev [tableValue, get_ints hk]; omega), has_run] at h3
     have hO : O.testBit U[k].natAbs = true := Value.bool.inj (Option.some.inj h3)
     obtain ⟨e1, h1, h⟩ := seq_some h
     obtain ⟨z, hz, he⟩ := set_some h1
-    rw [eval_call (show tables.sumOut.calls[85]? = some tables.without.call from rfl) (vs := [ints U, .int k]) (by ev [tableValue]),
+    rw [eval_call (show tables.sumOut.calls[tables.without.pos]? = some tables.without.call from rfl) (vs := [ints U, .int k]) (by ev [tableValue]),
       without_run hk] at hz
     cases hz
     obtain rfl : e1 = [tableValue n cs S O V U K (nats xs), .int k, ints (U.eraseIdx k), .int 0, .int 0] := he
@@ -309,14 +308,14 @@ theorem sumOut_keeps : Keeps C tables.sumOut tables.sumOut.call := by
       (fun j => Value.int ((xs.getD (ins j k false) 0 + xs.getD (ins j k true) 0 : Nat) : Int))
       (E := fun a w => [tableValue n cs S O V U K (nats xs), .int k, ints (U.eraseIdx k), a, w])
       (s := 3) (i := 4) (bound := .op1 .bit (.op1 .len (.var 2)))
-      (e := (.op2 .add (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call 84 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 0))))) (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call 84 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 1)))))))
+      (e := (.op2 .add (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call tables.widen.pos (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 0))))) (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call tables.widen.pos (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 1)))))))
       (w := .int 0) places (by ev []) (fun j hj a => by
         have hj : j < 2 ^ (U.eraseIdx k).length := by simpa using hj
         have h0 := ins_inside hk ht.size hj false
         have h1 := ins_inside hk ht.size hj true
         have w0 : tables.widen.call [.int j, .int k, .int 0] = some (.int (ins j k false)) := widen_run j k false
         have w1 : tables.widen.call [.int j, .int k, .int 1] = some (.int (ins j k true)) := widen_run j k true
-        ev [show tables.sumOut.calls[84]? = some tables.widen.call from rfl, w0, w1, tableValue, get6, nats_get (ps := xs) h0, nats_get (ps := xs) h1])
+        ev [show tables.sumOut.calls[tables.widen.pos]? = some tables.widen.call from rfl, w0, w1, tableValue, get6, nats_get (ps := xs) h0, nats_get (ps := xs) h1])
     cases h.symm.trans hw
     rw [ints_nats] at hr
     refine ⟨n, cs, S, O, V, U.eraseIdx k, K, _, hc, hSO, hU.erase k, sum_ok ht hU hk hO, ?_⟩
@@ -341,17 +340,17 @@ theorem anyOut_keeps : Keeps C tables.anyOut tables.anyOut.call := by
     have hk : k < U.length := by ev_at h2 [tableValue]; omega
     have hpos := hU.pos k hk
     have h3 := not_true h3
-    rw [eval_call (show tables.anyOut.calls[9]? = some components.has.call from rfl) (vs := [.int S, .int (U[k].natAbs : Nat)])
+    rw [eval_call (show tables.anyOut.calls[components.has.pos]? = some components.has.call from rfl) (vs := [.int S, .int (U[k].natAbs : Nat)])
       (by ev [tableValue, get_ints hk]; omega), has_run] at h3
     have hS : S.testBit U[k].natAbs = false := Value.bool.inj (Option.some.inj h3)
     obtain ⟨e0, h1, h⟩ := seq_some h
     obtain ⟨hq, rfl⟩ := require_some h1
     have hin : V &&& S &&& setN U = V &&& S := subset_some hq (S := V &&& S) (O := setN U) (by ev [tableValue])
-      ((eval_call (show tables.anyOut.calls[16]? = some components.setOf.call from rfl) (vs := [.int n, ints U]) (by ev [tableValue, cnfValue])).trans
+      ((eval_call (show tables.anyOut.calls[components.setOf.pos]? = some components.setOf.call from rfl) (vs := [.int n, ints U]) (by ev [tableValue, cnfValue])).trans
         (setOf_run hU.vars))
     obtain ⟨e1, h1, h⟩ := seq_some h
     obtain ⟨z, hz, he⟩ := set_some h1
-    rw [eval_call (show tables.anyOut.calls[85]? = some tables.without.call from rfl) (vs := [ints U, .int k]) (by ev [tableValue]),
+    rw [eval_call (show tables.anyOut.calls[tables.without.pos]? = some tables.without.call from rfl) (vs := [ints U, .int k]) (by ev [tableValue]),
       without_run hk] at hz
     cases hz
     obtain rfl : e1 = [tableValue n cs S O V U K (nats xs), .int k, ints (U.eraseIdx k), .int 0, .int 0] := he
@@ -363,14 +362,14 @@ theorem anyOut_keeps : Keeps C tables.anyOut tables.anyOut.call := by
       (fun j => Value.int ((if 0 < xs.getD (ins j k false) 0 + xs.getD (ins j k true) 0 then 1 else 0 : Nat) : Int))
       (E := fun a w => [tableValue n cs S O V U K (nats xs), .int k, ints (U.eraseIdx k), a, w])
       (s := 3) (i := 4) (bound := .op1 .bit (.op1 .len (.var 2)))
-      (e := (.call 78 (.op2 .push (.const (.list #[])) (.op2 .lt (.const (.int 0)) (.op2 .add (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call 84 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 0))))) (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call 84 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 1))))))))))
+      (e := (.call tables.truth.pos (.op2 .push (.const (.list #[])) (.op2 .lt (.const (.int 0)) (.op2 .add (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call tables.widen.pos (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 0))))) (.op2 .get (.op2 .get (.var 0) (.const (.int 6))) (.call tables.widen.pos (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 4)) (.var 1)) (.const (.int 1))))))))))
       (w := .int 0) places (by ev []) (fun j hj a => by
         have hj : j < 2 ^ (U.eraseIdx k).length := by simpa using hj
         have h0 := ins_inside hk ht.size hj false
         have h1 := ins_inside hk ht.size hj true
         have w0 : tables.widen.call [.int j, .int k, .int 0] = some (.int (ins j k false)) := widen_run j k false
         have w1 : tables.widen.call [.int j, .int k, .int 1] = some (.int (ins j k true)) := widen_run j k true
-        ev [show tables.anyOut.calls[84]? = some tables.widen.call from rfl, w0, w1, tableValue, get6, nats_get (ps := xs) h0, nats_get (ps := xs) h1, show tables.anyOut.calls[78]? = some tables.truth.call from rfl, truth_run]
+        ev [show tables.anyOut.calls[tables.widen.pos]? = some tables.widen.call from rfl, w0, w1, tableValue, get6, nats_get (ps := xs) h0, nats_get (ps := xs) h1, show tables.anyOut.calls[tables.truth.pos]? = some tables.truth.call from rfl, truth_run]
         split <;> split <;> first | rfl | (exfalso; omega))
     cases h.symm.trans hw
     rw [ints_nats] at hr
@@ -395,40 +394,14 @@ theorem close_keeps : Keeps C tables.close tables.close.call := by
     refine Option.some.inj (hr.symm.trans ?_)
     ev [tables.close, tableValue, componentValue, get5, get6, nats, ints]
 
+theorem has_arjun : Imports arjun.lib tables.lib id := Library.imports_ok (by decide +kernel)
+
 theorem admitted : tables.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 29 | 30
-  | 31 | 35 | 36 | 37 | 38 | 39 | 44 | 47 | 48 | 49 | 55 | 57 | 60 | 61 | 62 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78
-  | 79 | 80 | 82 | 84 | 85 => cases hf; cases hc
-  | 25 => cases hf; cases hr; exact start_ok rfl
-  | 26 => cases hf; cases hr; exact learn_ok rfl
-  | 32 => cases hf; cases hr; exact index_ok rfl rfl
-  | 33 => cases hf; cases hr; exact empty_ok rfl rfl
-  | 34 => cases hf; cases hr; exact product_ok rfl
-  | 40 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 41 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 42 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | 43 => cases hf; cases hr; exact same_ok rfl
-  | 45 => cases hf; cases hr; exact whole_ok rfl rfl rfl
-  | 46 => cases hf; cases hr; exact formula_ok
-  | 50 => cases hf; cases hr; exact pick_ok
-  | 51 => cases hf; cases hr; exact follows_ok rfl rfl
-  | 52 => cases hf; cases hr; exact define_ok rfl
-  | 53 => cases hf; cases hr; exact big_ok rfl
-  | 54 => cases hf; cases hr; exact reduce_ok rfl rfl
-  | 56 => cases hf; cases hr; exact twice_ok
-  | 58 => cases hf; cases hr; exact determined_ok rfl rfl
-  | 59 => cases hf; cases hr; exact reproject_ok rfl rfl
-  | 63 => cases hf; cases hr; exact flips_ok rfl rfl
-  | 64 => cases hf; cases hr; exact left_ok rfl
-  | 65 => cases hf; cases hr; exact chain_ok rfl
-  | 66 => cases hf; cases hr; exact back_ok rfl rfl
-  | 81 => cases hf; cases hr; exact leaf_keeps rfl rfl
-  | 83 => cases hf; cases hr; exact join_keeps rfl
-  | 86 => cases hf; cases hr; exact sumOut_keeps rfl
-  | 87 => cases hf; cases hr; exact anyOut_keeps rfl
-  | 88 => cases hf; cases hr; exact close_keeps rfl rfl
-  | _ + 89 => cases hf
+  admitted_by tables after arjun by fun _ h => has_arjun.admitted Arjun.admitted h with
+    | leaf => leaf_keeps rfl rfl
+    | join => join_keeps rfl
+    | sumOut => sumOut_keeps rfl
+    | anyOut => anyOut_keeps rfl
+    | close => close_keeps rfl rfl
 
 end Cert.Tables

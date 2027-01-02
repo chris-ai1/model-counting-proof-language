@@ -59,6 +59,12 @@ Run `check` in this directory.
 - `weights.lib` imports `components.lib`, and has another answer: the weighted count. Each literal of a shown variable has a weight, a rational
   or complex number, written as three integers `[re, im, den]` for `(re + im i) / den`. Its functions are those of the search with weights
   (`wempty`, `wproduct`, `wimply`, `wsplit`, `wwhole`), and `scale` for a factor on both weights of a variable. See section 17 of [SPEC.md](SPEC.md).
+- `warjun.lib` imports `weights.lib` and `arjun.lib`, for weighted counts with projection as Arjun and Ganak do them: units, equal and
+  free shown variables with their weights, other shown variables, parts below the shown variables that are counted without weights,
+  and Arjun's steps that change the clauses (`wmove`: the proof of `arjun.lib` for the same number of ways, with one more line that gives the same ways).
+  See section 18 of [SPEC.md](SPEC.md) and [docs/weighted-projected.md](docs/weighted-projected.md).
+- `scaled.lib` imports `warjun.lib`, for inputs with a line `c MUST MULTIPLY BY F 0`: the answer is `F` times the weighted count, with the `F`
+  of the input (`unscaled`, `scaled`). See section 19 of [SPEC.md](SPEC.md).
 - `simplify.lib` is `arjun.lib` with another answer: not a count, but a simpler problem, and by which power of 2 the counts differ. For Arjun on its
   own: `arjun --unicert F.cert F.cnf`, then `check-simplify F.cert F.cnf`.
 - `tables.lib` imports `arjun.lib`, and adds counting by tables: `leaf`, `join`, `sumOut`, `anyOut` and `close`, for formulas of small width. The
@@ -91,7 +97,7 @@ library header makes the input file available at address 0.
      │       │            ├───── tables ──────┐
      │       │            └── cover ── cubes ─┼── ganak
      │       ├── diagrams ────────────────────┘
-     │       └── weights
+     │       └── weights ── warjun ── scaled          (warjun also imports arjun)
      └──── sat
     count ── clauses                 small examples, with other literals
 
@@ -140,7 +146,7 @@ It compares the library that it runs with the proven one. With `check` and `lake
 To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
-2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `CountsWeighted`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`.
+2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `CountsWeighted`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`. Proofs name functions, never their numbers: `foo.f.pos` is the number of `f`, and `admitted_by` (`ProofKit/Admit.lean`) proves `foo.lib.Admitted` from one proof for each function by its name, so a proof stays the same when functions are added to an imported library.
 3. For `check-foo`, write `Check.lean`, like that of `Arjun`. This also compiles the library; nothing has to be proven for it.
 4. Add a block for it to `lakefile.toml`.
 
@@ -151,11 +157,15 @@ read in `Meaning/Claim.lean`. `IsCount`: the input is a CNF, and the answer is i
 `arjun.lib`: the input also has a list of variables, and the answer is the number of ways to set these that are part of a model. `IsReduction`, for `simplify.lib`: the
 answer is another problem and k, and the count is 2^k times as large. `IsDecided`, for `sat.lib`: the answer is a model, or that there is none.
 `IsWeightedCount`, for `weights.lib`, is in `Meaning/Weighted.lean`: the input also has a pair of weights for each variable, and the answer is the sum,
-over the ways to set the shown variables that are part of a model, of the product of the weights of their literals. They use the CNFs of `Meaning/Model.lean`,
+over the ways to set the shown variables that are part of a model, of the product of the weights of their literals. `IsScaledCount`, for `scaled.lib`:
+the input also has a factor, and the answer is the factor times that sum. They use the CNFs of `Meaning/Model.lean`,
 and say how they are written (`Formula.value` or `Formula.signed`, see `certified` of the library). The libraries, their invariants, their parser and
 `Admitted` are not trusted: they are steps of the proof.
 
 ## Not there yet
 
-Ganak does not write certificates for `weights.lib` yet; `tools/weighted_cert.py` makes them for small CNFs, for the tests. A weighted certificate
-starts from the formula of the input: the steps of Arjun (`arjun.lib`) have no weighted version yet. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.
+Ganak and Arjun do not write certificates for `warjun.lib` yet: there are drafts (meelgroup/ganak#214 for the search, meelgroup/arjun#70 for
+Arjun's steps, which end in `wmove`), and no certificate of them is in the tests. `tools/weighted_cert.py` and `tools/warjun_cert.py` make weighted
+certificates for small CNFs, for the tests. Weights of hidden variables do not count, in the reader as in Ganak, and inputs with
+`c MUST MULTIPLY BY` have certificates of `scaled.lib`. The reader refuses a weighted input with `c p optshow`, as some of Arjun's outputs
+are: Ganak multiplies by the weights of those variables. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

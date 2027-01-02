@@ -25,7 +25,7 @@ def Resolvents (n : Nat) (ds : List (List Int)) (c : List Int) (p : Int) (gs : L
 
 theorem resolvents_some {cs : List (List Int)} {c : List Int} {p : Int} {v} (hs : InScope n cs) (hc : Scope n c)
     (h : sat.resolvents.call [cls cs, ints c, .int p] = some v) : ∃ gs, v = cls gs ∧ Resolvents n cs c p gs := by
-  have c14 : sat.resolvents.calls[14]? = some sat.contains.call := rfl
+  have cContains : sat.resolvents.calls[sat.contains.pos]? = some sat.contains.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h2⟩ := seq_some h
   cases h1
@@ -82,9 +82,9 @@ theorem resolvents_some {cs : List (List Int)} {c : List Int} {p : Int} {v} (hs 
         · exact hall d h h1 h2
         · cases List.mem_singleton.mp h
           have e1 : (0 : Int) + -1 * p = -p := by omega
-          rw [eval_op2 (x := .bool true) (y := .bool true) ((eval_call c14 (vs := [ints cs[i], .int (-p)]) (by ev [])).trans (by
+          rw [eval_op2 (x := .bool true) (y := .bool true) ((eval_call cContains (vs := [ints cs[i], .int (-p)]) (by ev [])).trans (by
               rw [contains_run, decide_eq_true h1]))
-            ((eval_op1 ((eval_call c14 (vs := [ints cs[i], .int p]) (by ev [])).trans (contains_run _ _))).trans (by
+            ((eval_op1 ((eval_call cContains (vs := [ints cs[i], .int p]) (by ev [])).trans (contains_run _ _))).trans (by
               rw [op_not, decide_eq_false h2]; rfl))] at hq
           cases hq)
   rw [List.take_length] at hall
