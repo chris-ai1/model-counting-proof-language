@@ -198,13 +198,80 @@ fn occurrences(F: Formula) -> list(int):
       occ[F.nvars + c[k]] := occ[F.nvars + c[k]] | bit(i)
   return occ
 
-# These sets for F, computed once and then used by all calls of split and imply.
-record Index(F: Formula, occ: list(int))
-  invariant occ == occurrences(F)
+# Big sets in pieces of 30 elements. Piece w of a set has its elements 30 w + r as bit(r), so it is below bit(30), and a list of pieces
+# needs no big numbers. One of them can be changed in place, where a change of a set as a number makes a new copy of all of it.
+
+# The same sets as occurrences, in pieces: at place nvars + l, pairs [w, m], for the clauses 30 w + r with bit(r) in m, by w.
+fn pieces(F: Formula) -> list(list(list(int))):
+  n := F.nvars
+  ps := array(2 * n + 1, [])
+  w := 0
+  m := 1
+  for i < len(F.clauses):
+    c := F.clauses[i]
+    for k < len(c):
+      j := n + c[k]
+      last := len(ps[j]) - 1
+      fresh := true
+      if 0 <= last:
+        if ps[j][last][0] == w:
+          fresh := false
+      if fresh:
+        ps[j] := push(ps[j], [w, m])
+      else:
+        ps[j][last][1] := ps[j][last][1] | m
+    m := m + m
+    if m == bit(30):
+      w := w + 1
+      m := 1
+  return ps
+
+# Where 0, 1, .., k are in pieces: [w, bit(r)] for 30 w + r.
+fn places(k: int) -> list(list(int)):
+  ps := []
+  w := 0
+  m := 1
+  for i < k + 1:
+    ps := push(ps, [w, m])
+    m := m + m
+    if m == bit(30):
+      w := w + 1
+      m := 1
+  return ps
+
+# The set with these pieces: the sum of ws[w] * bit(30 w). Neighbours are put together, then pairs of them, and so on, so each step
+# makes numbers of about the same size.
+fn gather(ws: list(int)) -> int:
+  xs := ws
+  s := 30
+  for t < len(ws):
+    if 1 < len(xs):
+      ys := []
+      odd := false
+      x := 0
+      for i < len(xs):
+        if odd:
+          ys := push(ys, x + xs[i] * bit(s))
+        else:
+          x := xs[i]
+        odd := not odd
+      if odd:
+        ys := push(ys, x)
+      xs := ys
+      s := s + s
+  r := 0
+  if 0 < len(xs):
+    r := xs[0]
+  return r
+
+# These sets for F, computed once and then used by all calls of split and imply. parts and at have them in pieces; at goes up to the
+# larger of the numbers of variables and clauses.
+record Index(F: Formula, occ: list(int), parts: list(list(list(int))), at: list(list(int)))
+  invariant occ == occurrences(F) and parts == pieces(F) and at == places(F.nvars + len(F.clauses))
 
 # Makes the index for the formula of D.
 fn index(D: Implied) -> Index:
-  return Index(D.F, occurrences(D.F))
+  return Index(D.F, occurrences(D.F), pieces(D.F), places(D.F.nvars + len(D.F.clauses)))
 
 # Components.
 
@@ -259,9 +326,8 @@ fn branchHolds(no: list(bool), n: int, b: Branch, p: Component) -> bool:
 # The fields that a component gets. No Component yet, as nothing has been checked: anyone can make one of these.
 record Extended(vars: int, clauseSet: int, n: int)
 
-# p together with the literals and the free variables of b. The new variables may not be in p yet.
-# The clauses with a literal of b are true now. The count is that of p, times 2 for each free variable in opt.
-fn extendBy(X: Index, p: Component, b: Branch) -> Extended:
+# extendBy, one element at a time, for a small branch.
+fn extendDense(X: Index, p: Component, b: Branch) -> Extended:
   n := X.F.nvars
   vars := p.vars
   clauses := p.clauseSet
@@ -286,6 +352,62 @@ fn extendBy(X: Index, p: Component, b: Branch) -> Extended:
     if not p.opt & bit(b.free[k]) == 0:
       twos := twos + 1
   return Extended(vars, clauses, p.n * bit(twos))
+
+# extendBy with the new variables and clauses in pieces, for a large branch. Each literal costs as much as the clauses it is in.
+fn extendWords(X: Index, p: Component, b: Branch) -> Extended:
+  n := X.F.nvars
+  vs := array(X.at[n][0] + 1, 0)
+  for k < len(b.lits):
+    l := b.lits[k]
+    if l < 0:
+      l := 0 - l
+    require 0 < l and l <= n
+    q := X.at[l]
+    require vs[q[0]] & q[1] == 0
+    vs[q[0]] := vs[q[0]] | q[1]
+  for k < len(b.chosen):
+    l := b.chosen[k]
+    if l < 0:
+      l := 0 - l
+    require 0 < l and l <= n and p.show & bit(l) == 0
+    q := X.at[l]
+    require vs[q[0]] & q[1] == 0
+    vs[q[0]] := vs[q[0]] | q[1]
+  twos := 0
+  for k < len(b.free):
+    f := b.free[k]
+    require 0 < f and f <= n
+    q := X.at[f]
+    require vs[q[0]] & q[1] == 0
+    vs[q[0]] := vs[q[0]] | q[1]
+    if not p.opt & bit(f) == 0:
+      twos := twos + 1
+  new := gather(vs)
+  require p.vars & new == 0
+  cs := array(X.at[len(X.F.clauses)][0] + 1, 0)
+  for k < len(b.lits):
+    ps := X.parts[n + b.lits[k]]
+    for j < len(ps):
+      cs[ps[j][0]] := cs[ps[j][0]] | ps[j][1]
+  for k < len(b.chosen):
+    ps := X.parts[n + b.chosen[k]]
+    for j < len(ps):
+      cs[ps[j][0]] := cs[ps[j][0]] | ps[j][1]
+  return Extended(p.vars | new, p.clauseSet | gather(cs), p.n * bit(twos))
+
+# p together with the literals and the free variables of b. The new variables may not be in p yet.
+# The clauses with a literal of b are true now. The count is that of p, times 2 for each free variable in opt.
+# Both give the same. extendWords costs a fixed amount per branch, for the size of all sets, and more than extendDense per element;
+# extendDense costs for the size of the sets per element. The bounds are from Ganak's certificates: extendWords pays off for large
+# formulas, and there only for large branches.
+fn extendBy(X: Index, p: Component, b: Branch) -> Extended:
+  r := Extended(0, 0, 0)
+  size := X.at[X.F.nvars][0] + X.at[len(X.F.clauses)][0]
+  if size < 1000 or len(b.lits) + len(b.chosen) + len(b.free) < 32:
+    r := extendDense(X, p, b)
+  else:
+    r := extendWords(X, p, b)
+  return r
 
 # No decision: under the assumption, the literals of b follow, and with them the component p is what is left.
 fn imply(D: Implied, X: Index, p: Component, assumedFalse: list(int), b: Branch) -> Component:

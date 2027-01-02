@@ -220,7 +220,7 @@ class Writer:
             r = self.count(k, dec)
             if r[0] == 'fail':
                 return r
-            return ('comp', self.call('wany', r[1], self.show, self.W), ONE)
+            return ('comp', self.call('wany', r[1], self.empty), ONE)
         r = self.model(k, dec)
         if r[0] == 'fail':
             return r

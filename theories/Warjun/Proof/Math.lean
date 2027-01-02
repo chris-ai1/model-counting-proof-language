@@ -1,4 +1,5 @@
 import Weights.Proof.Admitted
+import Arjun.Proof.Math
 /-
 The mathematics of `warjun.lib`. Nothing here is about the language or the library.
 -/
@@ -22,7 +23,7 @@ theorem ways_any {cs : List (List Int)} {n S' O V K k : Nat} {outer : List Int} 
     refine ⟨fun _ => false, ⟨fun _ _ _ => rfl, fun σ hσ => ?_, fun σ hσ => by cases hσ⟩, ?_⟩
     · obtain ⟨τ, hτ, -⟩ := hcov σ hσ
       cases hτ
-    · rw [if_pos rfl]; exact total_false _ _ _
+    · rw [ite_eq_left rfl]; exact total_false _ _ _
   · have hVS := hk.resolve_left hk0
     obtain ⟨L, hL, -, hall⟩ := h.lower
     match L, hL, hall with
@@ -32,7 +33,7 @@ theorem ways_any {cs : List (List Int)} {n S' O V K k : Nat} {outer : List Int} 
       · rw [hVS] at hv
         have := hv.2.2
         simp at this
-      · rw [if_neg hk0, hVS]
+      · rw [ite_eq_right hk0, hVS]
         have := total_none n S w
         rwa [Nat.zero_and] at this
 
@@ -112,7 +113,7 @@ theorem wt_one {w : Nat → Bool → Num} {P x : Nat} (hx : P.testBit x = true) 
     · subst e
       refine ⟨fun _ _ => ?_, fun h => by omega⟩
       show (if P.testBit (k + 1) = true then _ else _) = (if P.testBit (k + 1) = true then _ else _) * _
-      rw [if_pos hx, if_pos hx, b (Nat.lt_succ_self k)]
+      rw [ite_eq_left hx, ite_eq_left hx, b (Nat.lt_succ_self k)]
       have : one w (k + 1) (k + 1) (σ (k + 1)) = 1 := by simp [one]
       rw [this, mul_one]
     · have same : one w x (k + 1) (σ (k + 1)) = w (k + 1) (σ (k + 1)) := by simp [one, e]
@@ -400,5 +401,34 @@ theorem opposite_of_clauses {τ : Assignment} {a b : Int} (ha : 0 < a) (hb : 0 <
   simp only [clause, lit, List.any_cons, List.any_nil, Bool.or_false, n1, n2, n3, n4, ite_true, ite_false, Int.natAbs_neg] at h1 h2
   revert h1 h2
   cases τ a.natAbs <;> cases τ b.natAbs <;> simp
+
+/-! Steps that change the clauses -/
+
+/-- If `p` implies `q` on a list, and both hold as often, they agree on it. -/
+theorem countP_agree {α} {p q : α → Bool} : ∀ {L : List α}, (∀ x ∈ L, p x = true → q x = true) →
+    L.countP p = L.countP q → ∀ x ∈ L, p x = q x
+  | [], _, _, x, hx => by cases hx
+  | a :: L, hi, he, x, hx => by
+    have hi' : ∀ x ∈ L, p x = true → q x = true := fun x h => hi x (List.mem_cons_of_mem _ h)
+    have hle : L.countP p ≤ L.countP q := List.countP_mono_left hi'
+    have ha := hi a List.mem_cons_self
+    rw [List.countP_cons, List.countP_cons] at he
+    have key : p a = q a ∧ L.countP p = L.countP q := by
+      cases hp : p a <;> cases hq : q a <;> simp [hp, hq] at he ha ⊢ <;> omega
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact key.1
+    · exact countP_agree hi' key.2 x hx
+
+/-- Each model of `cs` is one of `ds`, over the same variables, with the same shown ones, and both have the same count. Then they have
+the same ways, and so the same weighted count. -/
+theorem total_move {cs ds : List (List Int)} {n S : Nat} (hsub : ∀ σ, cnf σ cs = true → cnf σ ds = true)
+    (he : projected n cs S = projected n ds S) (w : Nat → Bool → Num) :
+    total n S w (ext cs n S) = total n S w (ext ds n S) := by
+  have imp : ∀ b ∈ table n, extB cs n S [] b = true → extB ds n S [] b = true := by
+    intro b _ h
+    obtain ⟨r, hr, h1, h2⟩ := Arjun.extB_iff.mp h
+    exact Arjun.extB_iff.mpr ⟨r, hr, hsub _ h1, h2⟩
+  have eq := countP_agree imp he
+  exact total_congr w fun σ => eq _ (cut_mem n S σ)
 
 end Cert.Warjun

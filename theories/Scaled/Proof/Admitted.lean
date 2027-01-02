@@ -1,7 +1,7 @@
 import Warjun.Proof.Admitted
 /-
-The proof of `scaled.lib`: `scaled` keeps the invariant of `Scaled`. `warjun` is its only import, so the 106 functions of
-`warjun.lib` keep their numbers, and its proof holds as it is. The invariant of `Scaled` is function 106.
+The proof of `scaled.lib`: `scaled` keeps the invariant of `Scaled`. `warjun` is its only import, so the 112 functions of
+`warjun.lib` keep their numbers, and its proof holds as it is. The invariant of `Scaled` is function 112.
 -/
 namespace Cert.Scaled
 open Cert Cert.Count Cert.Cnf Cert.Components Cert.Weights
@@ -32,12 +32,12 @@ theorem sproblem_ok {v : Value} : scaled.SProblem.Ok C v ↔ ∃ n cs vs wl f, v
   · rintro ⟨n, cs, vs, wl, f, rfl⟩
     exact ⟨_, _, rfl, wproblem_ok.mpr ⟨_, _, _, _, rfl⟩, _, _, rfl, (num_ok _).mpr ⟨_, rfl⟩, rfl⟩
 
-theorem scaled_iff (hC : C[106]? = some scaled.Scaled.invariant.call) {v : Value} : scaled.Scaled.Ok C v ↔ IsScaled v := by
+theorem scaled_iff (hC : C[112]? = some scaled.Scaled.invariant.call) {v : Value} : scaled.Scaled.Ok C v ↔ IsScaled v := by
   have c2 : scaled.Scaled.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c43 : scaled.Scaled.invariant.calls[43]? = some weights.numMul.call := rfl
-  have c44 : scaled.Scaled.invariant.calls[44]? = some weights.numEqual.call := rfl
-  have c47 : scaled.Scaled.invariant.calls[47]? = some weights.okWeights.call := rfl
-  have c50 : scaled.Scaled.invariant.calls[50]? = some weights.weightedCount.call := rfl
+  have c48 : scaled.Scaled.invariant.calls[48]? = some weights.numMul.call := rfl
+  have c49 : scaled.Scaled.invariant.calls[49]? = some weights.numEqual.call := rfl
+  have c52 : scaled.Scaled.invariant.calls[52]? = some weights.okWeights.call := rfl
+  have c55 : scaled.Scaled.invariant.calls[55]? = some weights.weightedCount.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hP, y, _, e, hy, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''
@@ -52,15 +52,15 @@ theorem scaled_iff (hC : C[106]? = some scaled.Scaled.invariant.call) {v : Value
     obtain ⟨h1, h2⟩ := and_true h
     rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
-    rw [eval_call c47 (vs := [.int n, wsValue wl]) rfl, okWeights_run] at h2
+    rw [eval_call c52 (vs := [.int n, wsValue wl]) rfl, okWeights_run] at h2
     have hw := okB_iff.mp (Value.bool.inj (Option.some.inj h2))
     have hf := den_some h3 rfl
     have hd := den_some h4 rfl
     cases e : weights.weightedCount.call [wproblemValue n cs vs wl] with
-    | none => simp [Expr.eval, c43, c44, c50, op_push, op_get, get0, get1, e, sproblemValue] at h5
+    | none => simp [Expr.eval, c48, c49, c55, op_push, op_get, get0, get1, e, sproblemValue] at h5
     | some a =>
       obtain ⟨hv, rfl⟩ := weightedCount_some hc hw e
-      simp [Expr.eval, c43, c44, c50, op_push, op_get, get0, get1, e, sproblemValue, numMul_run, numEqual_run] at h5
+      simp [Expr.eval, c48, c49, c55, op_push, op_get, get0, get1, e, sproblemValue, numMul_run, numEqual_run] at h5
       have hm := fmul_den hf (countF_num hw cs (setN vs)).1
       refine ⟨n, cs, vs, wl, f, q, hc, hv, hw, hf, hd, ?_, rfl⟩
       rw [(feq_iff (by omega) (by omega)).mp h5, fmul_num (by omega) (by have := (countF_num hw cs (setN vs)).1; omega)]
@@ -69,13 +69,13 @@ theorem scaled_iff (hC : C[106]? = some scaled.Scaled.invariant.call) {v : Value
     have hm := fmul_den hf (countF_num hw cs (setN vs)).1
     refine and_eval (and_eval (and_eval (and_eval ?_ ?_) (den_eval rfl hf)) (den_eval rfl hd)) ?_
     · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
-    · rw [eval_call c47 (vs := [.int n, wsValue wl]) rfl, okWeights_run, okB_iff.mpr hw]
+    · rw [eval_call c52 (vs := [.int n, wsValue wl]) rfl, okWeights_run, okB_iff.mpr hw]
     · have : feq q (fmul f (countF n cs (setN vs) wl)) = true := by
         refine (feq_iff (by omega) (by omega)).mpr ?_
         rw [hx, fmul_num (by omega) (by have := (countF_num hw cs (setN vs)).1; omega)]
-      simp [Expr.eval, c43, c44, c50, op_push, op_get, get0, get1, sproblemValue, weightedCount_run hc hv hw, numMul_run, numEqual_run, this]
+      simp [Expr.eval, c48, c49, c55, op_push, op_get, get0, get1, sproblemValue, weightedCount_run hc hv hw, numMul_run, numEqual_run, this]
 
-variable (hN : C[51]? = some weights.Weighted.invariant.call) (hS : C[106]? = some scaled.Scaled.invariant.call)
+variable (hN : C[56]? = some weights.Weighted.invariant.call) (hS : C[112]? = some scaled.Scaled.invariant.call)
 
 include hN hS in
 theorem scaled_ok : Keeps C scaled.scaled scaled.scaled.call := by
@@ -98,7 +98,7 @@ theorem scaled_ok : Keeps C scaled.scaled scaled.scaled.call := by
   refine ⟨n, cs, vs, wl, f, fmul f x, hc, hv, hw, hf, fmul_den hf hd, by rw [fmul_num (by omega) (by omega), e], ?_⟩
   refine Option.some.inj (hr.symm.trans ?_)
   simp [scaled.scaled, Expr.eval, op_get, op_push, get0, get1, sproblemValue, wproblemValue, loc, List.replicate,
-    show scaled.scaled.calls[43]? = some weights.numMul.call from rfl, numMul_run]
+    show scaled.scaled.calls[48]? = some weights.numMul.call from rfl, numMul_run]
 
 /-! All functions -/
 
@@ -107,11 +107,11 @@ theorem has_warjun : Imports warjun.lib scaled.lib id := Library.imports_ok (by 
 set_option maxRecDepth 100000 in
 theorem admitted : scaled.lib.Admitted := by
   refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 109 := hi
-  by_cases h1 : i < 106
+  have hi : i < 115 := hi
+  by_cases h1 : i < 112
   · exact has_warjun.admitted Warjun.admitted (i := i) h1
   · intro f run hf hr hc
-    have : i = 106 ∨ i = 107 ∨ i = 108 := by omega
+    have : i = 112 ∨ i = 113 ∨ i = 114 := by omega
     rcases this with rfl | rfl | rfl
     · cases hf; cases hc
     · cases hf; cases hc

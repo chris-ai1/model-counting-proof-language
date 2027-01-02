@@ -1,0 +1,6 @@
+c 2 is shown and in no clause, so flips takes it out of the shown variables, with a factor of 2.
+p cnf 2 1
+c t pwmc
+c p show 1 2 0
+c p weight 1 0.5 0
+1 0

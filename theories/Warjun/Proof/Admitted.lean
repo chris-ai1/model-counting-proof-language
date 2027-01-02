@@ -3,9 +3,9 @@ import ProofKit.Import
 /-
 The proof of `warjun.lib`: every function keeps the invariants.
 
-`weights` comes first and keeps the numbers of its 70 functions, 42 of which are those of `components`. `arjun` has these 42 at
+`weights` comes first and keeps the numbers of its 75 functions, 47 of which are those of `components`. `arjun` has these 47 at
 their old places, and its own 20 behind `weights`. `ProofKit/Import.lean` carries both proofs over. The functions of `warjun.lib`
-itself come after these 90.
+itself come after these 95.
 -/
 namespace Cert.Warjun
 open Cert Cert.Count Cert.Cnf Cert.Components Cert.Weights
@@ -14,29 +14,24 @@ set_option linter.unusedSimpArgs false
 
 variable {C : Calls}
 
-theorem get5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
-theorem get6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
 
 /-! The functions. `hK`, `hP`, `hN`: the numbers of the invariants in `C`. -/
 
-variable (hK : C[20]? = some components.Component.invariant.call) (hP : C[55]? = some weights.WComponent.invariant.call)
-  (hN : C[51]? = some weights.Weighted.invariant.call)
+variable (hK : C[20]? = some components.Component.invariant.call) (hP : C[60]? = some weights.WComponent.invariant.call)
+  (hN : C[56]? = some weights.Weighted.invariant.call)
 
 include hK hP in
 theorem wany_ok : Keeps C warjun.wany warjun.wany.call := by
   intro args v ha h
   refine (wcomponent_iff hP).mpr ?_
-  obtain ⟨x, y, z, rfl, hx, hy, hz⟩ := promised3 ha
+  obtain ⟨x, y, rfl, hx, hy⟩ := promised2 ha
   obtain ⟨n, cs, S', O, V, outer, K, k, hc, ho, hSO, hok, rfl⟩ := (component_iff hK).mp hx
-  obtain ⟨S, rfl⟩ := hy
-  obtain ⟨wl, rfl⟩ := (ws_ok _).mp hz
+  obtain ⟨n1, cs1, S, V1, wl, o1, K1, x1, W1, -, hw, -, -, -, -, rfl⟩ := (wcomponent_iff hP).mp hy
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h2⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
-  obtain ⟨q1, q2⟩ := and_true hq
-  obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some q1)
-  rw [eval_call (run := weights.okWeights.call) rfl (vs := [.int n, wsValue wl]) rfl, okWeights_run] at q2
-  have hw := okB_iff.mp (Value.bool.inj (Option.some.inj q2))
+  obtain ⟨e, rfl⟩ := same_cnf (n := n) (cs := cs) (m := n1) (ds := cs1) hq rfl rfl
+  cases e
   obtain ⟨hq, rfl⟩ := require_some h2
   have hk : k = 0 ∨ V &&& S = 0 := by
     rcases or_true hq with e | e
@@ -50,18 +45,18 @@ theorem wany_ok : Keeps C warjun.wany warjun.wany.call := by
       rw [eval_op2 (x := .int V) (y := .int S) rfl rfl, op_meet] at e1
       exact Int.ofNat.inj (Value.int.inj (Option.some.inj e1))
   obtain ⟨W, hW, e⟩ := ways_any hok S hk (wfun wl)
-  refine ⟨n, cs, S, V, wl, outer, K, if k = 0 then fzero else fone, W, hc, hw, ho, by split <;> decide, hW, ?_, ?_⟩
+  refine ⟨n, cs1, S, V, wl, outer, K, if k = 0 then fzero else fone, W, hc, hw, ho, by split <;> decide, hW, ?_, ?_⟩
   · rw [e]; split
     · exact fzero_num
     · exact fone_num
   · refine Option.some.inj (hr.symm.trans ?_)
     by_cases hk0 : k = 0
     · subst hk0
-      simp [warjun.wany, Expr.eval, componentValue, op_get, get0, get3, get4, get5, get6, op_push, op_eq,
-        show warjun.wany.calls[45]? = some weights.choose.call from rfl, choose_run, wcomponentValue, fzero, Frac.value]
+      simp [warjun.wany, Expr.eval, componentValue, wcomponentValue, op_get, get0, get1, get2, get3, get4, get5, get6, op_push, op_eq,
+        show warjun.wany.calls[50]? = some weights.choose.call from rfl, choose_run, fzero, Frac.value]
     · have : ((k : Int) = 0) = False := by simp; omega
-      simp [warjun.wany, Expr.eval, componentValue, op_get, get0, get3, get4, get5, get6, op_push, op_eq, this, hk0,
-        show warjun.wany.calls[45]? = some weights.choose.call from rfl, choose_run, wcomponentValue, fone, Frac.value]
+      simp [warjun.wany, Expr.eval, componentValue, wcomponentValue, op_get, get0, get1, get2, get3, get4, get5, get6, op_push, op_eq,
+        this, hk0, show warjun.wany.calls[50]? = some weights.choose.call from rfl, choose_run, fone, Frac.value]
 
 /-! `wreproject` -/
 
@@ -89,15 +84,32 @@ theorem wreproject_ok : Keeps C warjun.wreproject warjun.wreproject.call := by
   obtain ⟨hws, rfl⟩ := setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints ws]) rfl).symm.trans hx)
   obtain ⟨hq, rfl⟩ := require_some h4
   obtain ⟨hp, rfl⟩ := require_some h5
-  rw [eval_call (run := warjun.plain.call) rfl (vs := [wsValue wl, .int S, .int O]) rfl, plain_run hw] at hp
-  have hp : plainB wl S O = true := Value.bool.inj (Option.some.inj hp)
+  -- the variables of O are in one of the two lists
+  have hO : ∀ v, O.testBit v = true → ∃ w ∈ vs ++ ws, w.natAbs = v := by
+    intro v hb
+    rcases or_true hq with hq | hq
+    · have e := Int.ofNat.inj (same_int (a := setN ws) (b := O) (and_true hq).2 rfl rfl)
+      obtain ⟨w, hm, e⟩ := setN_bit.mp (by rw [e]; exact hb)
+      exact ⟨w, List.mem_append_right _ hm, e⟩
+    · have e := Int.ofNat.inj (same_int (a := setN vs) (b := O) (and_true hq).1 rfl rfl)
+      obtain ⟨w, hm, e⟩ := setN_bit.mp (by rw [e]; exact hb)
+      exact ⟨w, List.mem_append_left _ hm, e⟩
+  have hvw : Components.Vars n (vs ++ ws) := fun v h => by
+    rcases List.mem_append.mp h with h | h
+    · exact hv v h
+    · exact hws v h
+  have cat : Op2.eval .cat (ints vs) (ints ws) = some (ints (vs ++ ws)) := by simp [ints, op_cat]
+  rw [eval_call (run := warjun.plain.call) rfl (vs := [wsValue wl, .int S, .int O, ints (vs ++ ws)])
+    (by ev [wproblemValue, cat]), plain_run hw _ _ hvw] at hp
+  have hp : plainB wl S O (vs ++ ws) = true := Value.bool.inj (Option.some.inj hp)
   have hone : ∀ v, 1 ≤ v → v ≤ n → O.testBit v = true → S.testBit v = false → ∀ b, wfun wl v b = 1 := by
-    intro v h1 hn hO hS b
-    have := List.all_eq_true.mp hp (v - 1) (List.mem_range.mpr (by rw [hw.1]; omega))
-    rw [show v - 1 + 1 = v by omega, hO, hS] at this
+    intro v h1 hn hO' hS b
+    obtain ⟨w, hm, rfl⟩ := hO v hO'
+    have := List.all_eq_true.mp hp w hm
+    rw [hO', hS] at this
     simp only [Bool.not_true, Bool.or_self, Bool.false_or, Bool.and_eq_true] at this
-    have d := fw_den hw v b
-    have := (feq_iff (a := fw wl v b) (b := fone) (by omega) (by decide)).mp (by cases b <;> simp [this.1, this.2])
+    have d := fw_den hw w.natAbs b
+    have := (feq_iff (a := fw wl w.natAbs b) (b := fone) (by omega) (by decide)).mp (by cases b <;> simp [this.1, this.2])
     rw [fone_num] at this
     exact this
   have key := total_det hc hSO hd hone
@@ -116,11 +128,6 @@ theorem wreproject_ok : Keeps C warjun.wreproject warjun.wreproject.call := by
     exact ex.trans key
 
 /-! `wunit` -/
-
-theorem promised6 {C : Calls} {t1 t2 t3 t4 t5 t6 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4, t5, t6] args) :
-    ∃ a b c d e f, args = [a, b, c, d, e, f] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d ∧ t5.Ok C e ∧ t6.Ok C f := by
-  match args, h with
-  | [a, b, c, d, e, f], h => exact ⟨a, b, c, d, e, f, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 variable (hF : C[8]? = some components.Implied.invariant.call)
 
@@ -154,19 +161,16 @@ theorem wunit_ok : Keeps C warjun.wunit warjun.wunit.call := by
   obtain ⟨m, rfl⟩ : ∃ m : Nat, v = (m : Int) + 1 := ⟨(v - 1).toNat, by omega⟩
   obtain ⟨hq, rfl⟩ := require_some h2
   -- the literal, and which of the two weights is its own
-  have c9 : warjun.wunit.calls[9]? = some components.has.call := rfl
-  have c16 : warjun.wunit.calls[16]? = some components.setOf.call := rfl
-  have c43 : warjun.wunit.calls[43]? = some weights.numMul.call := rfl
-  have c44 : warjun.wunit.calls[44]? = some weights.numEqual.call := rfl
+  have c96 : warjun.wunit.calls[96]? = some warjun.among.call := rfl
+  have c48 : warjun.wunit.calls[48]? = some weights.numMul.call := rfl
+  have c49 : warjun.wunit.calls[49]? = some weights.numEqual.call := rfl
   have one : Value.list #[.int 1, .int 0, .int 1] = fone.value := rfl
   have loc : warjun.wunit.locals = 1 := rfl
   have abs0 : ((m : Int) + 1).natAbs = m + 1 := by omega
   -- the variable is shown
   obtain ⟨hq3, rfl⟩ := require_some h3
-  have run := has_run (setN vs) (m + 1)
-  push_cast at run
-  simp [Expr.eval, op_get, op_push, get0, get1, get_size, wproblemValue, c9, c16, setOf_run hv, run] at hq3
-  have hS : (setN vs).testBit (m + 1) = true := hq3
+  simp [Expr.eval, op_get, op_push, get0, get1, wproblemValue, c96, among_run] at hq3
+  have hS : (setN vs).testBit (m + 1) = true := setN_bit.mpr ⟨_, hq3, by omega⟩
   cases h4
   obtain ⟨hi, i0, i1, e0, e1⟩ := fw_get hw (m := m) (by omega)
   have g0 : Op2.eval .get (pairValue wl[m]) (.int 0) = some wl[m][0].value := get_pair (l := wl[m]) (k := 0) i0
@@ -210,7 +214,7 @@ theorem wunit_ok : Keeps C warjun.wunit warjun.wunit.call := by
     ev_at z2 []
     ev_at z1 []
     have hl := lits (unit (l := (m : Int) + 1) z1 z2)
-    simp [Expr.eval, op_get, op_push, op_add, op_mul, a2, get_ws hi, g0, g1, c44, one, numEqual_run, loc, List.replicate] at hq5
+    simp [Expr.eval, op_get, op_push, op_add, op_mul, a2, get_ws hi, g0, g1, c49, one, numEqual_run, loc, List.replicate] at hq5
     have h1 := (feq_iff (a := wl[m][0]) (b := fone) (by omega) (by decide)).mp hq5
     rw [fone_num] at h1
     have key := total_unit (l := (m : Int) + 1) (S := setN vs) (w := wfun wl) (w' := wfun (wl.set m [p0, p1])) hc1 (by omega)
@@ -223,14 +227,14 @@ theorem wunit_ok : Keeps C warjun.wunit warjun.wunit.call := by
     · rw [fmul_num (by omega) (by omega), ex, (countF_num hw cs1 _).2, (countF_num hw' cs1 _).2]
       exact key.symm
     · refine Option.some.inj (hr.symm.trans ?_)
-      simp [warjun.wunit, Expr.eval, op_get, op_push, get0, get1, wproblemValue, c43, n0, numMul_run]
+      simp [warjun.wunit, Expr.eval, op_get, op_push, get0, get1, wproblemValue, c48, n0, numMul_run]
   · obtain ⟨s1, s2⟩ := and_true hq
     cases same_int (a := side) (b := 1) s1 rfl rfl
     obtain ⟨z, z1, z2⟩ := eq_true s2
     ev_at z2 []
     ev_at z1 []
     have hl := lits (unit (l := -((m : Int) + 1)) z1 (by rw [← z2]; simp [ints]))
-    simp [Expr.eval, op_get, op_push, op_add, op_mul, a2, get_ws hi, g0, g1, c44, one, numEqual_run, loc, List.replicate] at hq5
+    simp [Expr.eval, op_get, op_push, op_add, op_mul, a2, get_ws hi, g0, g1, c49, one, numEqual_run, loc, List.replicate] at hq5
     have h1 := (feq_iff (a := wl[m][1]) (b := fone) (by omega) (by decide)).mp hq5
     rw [fone_num] at h1
     have abs : (-((m : Int) + 1)).natAbs = m + 1 := by omega
@@ -244,7 +248,7 @@ theorem wunit_ok : Keeps C warjun.wunit warjun.wunit.call := by
     · rw [fmul_num (by omega) (by omega), ex, (countF_num hw cs1 _).2, (countF_num hw' cs1 _).2]
       exact key.symm
     · refine Option.some.inj (hr.symm.trans ?_)
-      simp [warjun.wunit, Expr.eval, op_get, op_push, get0, get1, wproblemValue, c43, n1, numMul_run]
+      simp [warjun.wunit, Expr.eval, op_get, op_push, get0, get1, wproblemValue, c48, n1, numMul_run]
 
 /-! `wfree` -/
 
@@ -308,7 +312,7 @@ theorem wfree_ok : Keeps C warjun.wfree warjun.wfree.call := by
     exact key.symm
   · refine Option.some.inj (hr.symm.trans ?_)
     simp [warjun.wfree, Expr.eval, op_get, op_push, op_add, op_mul, get0, get1, get2, wproblemValue, a2, get_ws hi, g0, g1,
-      show warjun.wfree.calls[43]? = some weights.numMul.call from rfl, show warjun.wfree.calls[42]? = some weights.numAdd.call from rfl,
+      show warjun.wfree.calls[48]? = some weights.numMul.call from rfl, show warjun.wfree.calls[47]? = some weights.numAdd.call from rfl,
       numMul_run, numAdd_run]
 
 /-! `wequal` -/
@@ -344,8 +348,7 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
   obtain ⟨e4, h4, h⟩ := seq_some h
   obtain ⟨e5, h5, h⟩ := seq_some h
   obtain ⟨e6, h6, h⟩ := seq_some h
-  obtain ⟨e7, h7, h⟩ := seq_some h
-  obtain ⟨e8, h8, h9⟩ := seq_some h
+  obtain ⟨e7, h7, h8⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
   obtain ⟨hq, q8⟩ := and_true hq
   obtain ⟨hq, q7⟩ := and_true hq
@@ -369,25 +372,19 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
   obtain ⟨my, rfl⟩ : ∃ m : Nat, vy = (m : Int) + 1 := ⟨(vy - 1).toNat, by omega⟩
   have hne : mx ≠ my := fun e => by subst e; exact q6 rfl
   obtain ⟨hq2, rfl⟩ := require_some h2
-  have c9 : warjun.wequal.calls[9]? = some components.has.call := rfl
-  have c16 : warjun.wequal.calls[16]? = some components.setOf.call := rfl
-  have c43 : warjun.wequal.calls[43]? = some weights.numMul.call := rfl
-  have c44 : warjun.wequal.calls[44]? = some weights.numEqual.call := rfl
+  have c96 : warjun.wequal.calls[96]? = some warjun.among.call := rfl
+  have c48 : warjun.wequal.calls[48]? = some weights.numMul.call := rfl
+  have c49 : warjun.wequal.calls[49]? = some weights.numEqual.call := rfl
   have one : Value.list #[.int 1, .int 0, .int 1] = fone.value := rfl
-  have loc : warjun.wequal.locals = 2 := rfl
+  have loc : warjun.wequal.locals = 1 := rfl
   have absx : ((mx : Int) + 1).natAbs = mx + 1 := by omega
   have absy : ((my : Int) + 1).natAbs = my + 1 := by omega
   -- both are shown
-  obtain ⟨s, hs, rfl⟩ := set_some h3
-  obtain ⟨-, rfl⟩ := setOf_some ((eval_call (run := components.setOf.call) rfl (vs := [.int n, ints vs]) rfl).symm.trans hs)
-  obtain ⟨hq4, rfl⟩ := require_some h4
-  have runx := has_run (setN vs) (mx + 1)
-  have runy := has_run (setN vs) (my + 1)
-  push_cast at runx runy
-  simp [Expr.eval, op_and, op_push, c9, runx, runy, loc, List.replicate, update] at hq4
-  have hSx : (setN vs).testBit (mx + 1) = true := hq4.1
-  have hSy : (setN vs).testBit (my + 1) = true := hq4.2
-  obtain ⟨w0, hw0, rfl⟩ := set_some h5
+  obtain ⟨hq3, rfl⟩ := require_some h3
+  simp [Expr.eval, op_get, op_and, op_push, get0, get1, wproblemValue, c96, among_run] at hq3
+  have hSx : (setN vs).testBit (mx + 1) = true := setN_bit.mpr ⟨_, hq3.1, by omega⟩
+  have hSy : (setN vs).testBit (my + 1) = true := setN_bit.mpr ⟨_, hq3.2, by omega⟩
+  obtain ⟨w0, hw0, rfl⟩ := set_some h4
   cases hw0
   obtain ⟨hix, ix0, ix1, ex0, ex1⟩ := fw_get hw (m := mx) (by omega)
   obtain ⟨hiy, iy0, iy1, ey0, ey1⟩ := fw_get hw (m := my) (by omega)
@@ -407,23 +404,23 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
   have dx1 := dmx.2 _ (List.getElem_mem ix1)
   have dy0 := dmy.2 _ (List.getElem_mem iy0)
   have dy1 := dmy.2 _ (List.getElem_mem iy1)
-  obtain ⟨hq6, rfl⟩ := require_some h6
-  simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ax, get_ws hix, gx0, gx1, c44, one, numEqual_run, loc, List.replicate,
+  obtain ⟨hq6, rfl⟩ := require_some h5
+  simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ax, get_ws hix, gx0, gx1, c49, one, numEqual_run, loc, List.replicate,
     update] at hq6
   have x1t := (feq_iff (a := wl[mx][0]) (b := fone) (by omega) (by decide)).mp hq6.1
   have x1f := (feq_iff (a := wl[mx][1]) (b := fone) (by omega) (by decide)).mp hq6.2
   rw [fone_num] at x1t x1f
-  obtain ⟨hq7, rfl⟩ := require_some h7
+  obtain ⟨hq7, rfl⟩ := require_some h6
   let wl' := (wl.set mx [a0, a1]).set my [b0, b1]
   have hix' : mx < (wl.set mx [a0, a1]).length := by rw [List.length_set]; exact hix
   have hiy' : my < (wl.set mx [a0, a1]).length := by rw [List.length_set]; exact hiy
   have hput1 : Value.put (pairValue [a0, a1]) [.int mx] (wsValue wl) = some (wsValue (wl.set mx [a0, a1])) := put_map pairValue wl hix rfl
   have hput2 : Value.put (pairValue [b0, b1]) [.int my] (wsValue (wl.set mx [a0, a1])) = some (wsValue wl') :=
     put_map pairValue (wl.set mx [a0, a1]) hiy' rfl
-  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, op_get, ax, update, hput1, loc, List.replicate] at h8
+  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, op_get, ax, update, hput1, loc, List.replicate] at h7
+  subst h7
+  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, op_get, ay, update, hput2, loc, List.replicate] at h8
   subst h8
-  simp [Stmt.exec, Expr.eval, op_push, op_add, op_mul, op_get, ay, update, hput2, loc, List.replicate] at h9
-  subst h9
   have hw' : OkW n wl' := ⟨by simp only [wl', List.length_set]; exact hw.1, fun l hl => by
     rcases List.mem_or_eq_of_mem_set hl with hl | rfl
     · rcases List.mem_or_eq_of_mem_set hl with hl | rfl
@@ -473,7 +470,7 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
       ev_at z2 []
       ev_at z1 []
       have m2 := two (a := (mx : Int) + 1) (b := -((my : Int) + 1)) z1 (by rw [← z2]; simp [ints] <;> omega)
-      simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ay, get_ws hiy, gy0, gy1, na0, na1, nb0, nb1, c43, c44, numEqual_run,
+      simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ay, get_ws hiy, gy0, gy1, na0, na1, nb0, nb1, c48, c49, numEqual_run,
         numMul_run, loc, List.replicate, update] at hq7
       have y0 := (feq_iff (a := wl[my][0]) (b := fmul b0 a0) (by omega) (by have := fmul_den db0 da0; omega)).mp hq7.1
       have y1 := (feq_iff (a := wl[my][1]) (b := fmul b1 a1) (by omega) (by have := fmul_den db1 da1; omega)).mp hq7.2
@@ -498,7 +495,7 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
       ev_at z2 []
       ev_at z1 []
       have m2 := two (a := (mx : Int) + 1) (b := (my : Int) + 1) z1 (by rw [← z2]; simp [ints] <;> omega)
-      simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ay, get_ws hiy, gy0, gy1, na0, na1, nb0, nb1, c43, c44, numEqual_run,
+      simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, ay, get_ws hiy, gy0, gy1, na0, na1, nb0, nb1, c48, c49, numEqual_run,
         numMul_run, loc, List.replicate, update] at hq7
       have y0 := (feq_iff (a := wl[my][0]) (b := fmul b0 a1) (by omega) (by have := fmul_den db0 da1; omega)).mp hq7.1
       have y1 := (feq_iff (a := wl[my][1]) (b := fmul b1 a0) (by omega) (by have := fmul_den db1 da0; omega)).mp hq7.2
@@ -517,8 +514,6 @@ theorem wequal_ok : Keeps C warjun.wequal warjun.wequal.call := by
 
 /-! `wzero` -/
 
-theorem cat_cls (a b : List (List Int)) : Op2.eval .cat (cls a) (cls b) = some (cls (a ++ b)) := by simp [cls, Op2.eval]
-
 include hN in
 theorem wzero_ok : Keeps C warjun.wzero warjun.wzero.call := by
   intro args r ha h
@@ -528,40 +523,31 @@ theorem wzero_ok : Keeps C warjun.wzero warjun.wzero.call := by
   obtain ⟨m, cs, vs, wl, rfl⟩ := wproblem_ok.mp hp
   obtain ⟨ls, rfl⟩ := (ints_ok _).mp hz
   obtain ⟨env, h, hr⟩ := call_some h
-  obtain ⟨e1, h1, h⟩ := seq_some h
-  obtain ⟨e2, h2, h3⟩ := seq_some h
-  obtain ⟨q, hq, rfl⟩ := set_some h1
-  ev_at hq [wproblemValue]
-  subst hq
-  have loc : warjun.wzero.locals = 1 := rfl
+  obtain ⟨e1, h1, h2⟩ := seq_some h
+  have loc : warjun.wzero.locals = 0 := rfl
   have c16 : warjun.wzero.calls[16]? = some components.setOf.call := rfl
-  have c98 : warjun.wzero.calls[98]? = some warjun.against.call := rfl
-  have c99 : warjun.wzero.calls[99]? = some warjun.zeros.call := rfl
-  obtain ⟨hq, rfl⟩ := require_some h2
-  obtain ⟨hq, q3⟩ := and_true hq
-  obtain ⟨q1, q2⟩ := and_true hq
-  obtain ⟨rfl, rfl⟩ := same_cnf (n := n) (cs := cs') (m := m) (ds := cs ++ against ls) q1
-    (by ev [loc, List.replicate, wproblemValue]) (by ev [loc, List.replicate, wproblemValue, cnfValue, c98, against_run, cat_cls])
-  obtain ⟨z, z1, z2⟩ := eq_true q2
-  ev_at z1 [loc, List.replicate, wproblemValue]
-  ev_at z2 [loc, List.replicate, wproblemValue]
-  cases ints_inj (z1.trans z2.symm)
-  have ew := same_ws (a := wl') (b := wl) q3 (by ev [loc, List.replicate, wproblemValue]) (by ev [loc, List.replicate, wproblemValue])
-  subst ew
+  have c105 : warjun.wzero.calls[105]? = some warjun.zeros.call := rfl
+  have c106 : warjun.wzero.calls[106]? = some warjun.wunits.call := rfl
+  obtain ⟨hq, rfl⟩ := require_some h1
+  obtain ⟨z, z1, z2⟩ := eq_true hq
+  ev_at z1 [loc, List.replicate]
+  ev_at z2 [loc, List.replicate, c106, wunits_run]
+  obtain ⟨e1, rfl, rfl, rfl⟩ := wproblem_inj (z1.trans z2.symm)
+  subst e1
   -- the literals are those of the unit clauses, so they are variables of the formula
   have hs : Scope n ls := by
     intro l hl
     have := hc [-l] (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩)) (-l) (by simp)
     exact ⟨by omega, by simpa using this.2⟩
-  obtain ⟨hq, rfl⟩ := require_some h3
-  ev_at hq [loc, List.replicate, wproblemValue, c16, c99, setOf_run hv, zeros_run hw (setN vs') hs]
+  obtain ⟨hq, rfl⟩ := require_some h2
+  ev_at hq [loc, List.replicate, wproblemValue, c16, c105, setOf_run hv, zeros_run hw (setN vs') hs]
   have hz : ∀ l ∈ ls, (setN vs').testBit l.natAbs = true ∧ wfun wl' l.natAbs (decide (0 < l)) = 0 := by
     intro l hl
     have := List.all_eq_true.mp hq l hl
     obtain ⟨t1, t2⟩ := Bool.and_eq_true _ _ ▸ this
     refine ⟨t1, ?_⟩
     unfold swF at t2
-    rw [if_pos t1] at t2
+    rw [ite_eq_left t1] at t2
     have := (feq_iff (a := fw wl' l.natAbs (decide (0 < l))) (b := fzero) (by have := fw_den hw l.natAbs (decide (0 < l)); omega)
       (by decide)).mp t2
     rw [fzero_num] at this
@@ -573,39 +559,6 @@ theorem wzero_ok : Keeps C warjun.wzero warjun.wzero.call := by
     simp [warjun.wzero, Expr.eval, op_get, op_push, get0, get1, wproblemValue, loc, List.replicate]
 
 /-! Steps that change the clauses -/
-
-/-- If `p` implies `q` on a list, and both hold as often, they agree on it. -/
-theorem countP_agree {α} {p q : α → Bool} : ∀ {L : List α}, (∀ x ∈ L, p x = true → q x = true) →
-    L.countP p = L.countP q → ∀ x ∈ L, p x = q x
-  | [], _, _, x, hx => by cases hx
-  | a :: L, hi, he, x, hx => by
-    have hi' : ∀ x ∈ L, p x = true → q x = true := fun x h => hi x (List.mem_cons_of_mem _ h)
-    have hle : L.countP p ≤ L.countP q := List.countP_mono_left hi'
-    have ha := hi a List.mem_cons_self
-    rw [List.countP_cons, List.countP_cons] at he
-    have key : p a = q a ∧ L.countP p = L.countP q := by
-      cases hp : p a <;> cases hq : q a <;> simp [hp, hq] at he ha ⊢ <;> omega
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact key.1
-    · exact countP_agree hi' key.2 x hx
-
-/-- Each model of `cs` is one of `ds`, over the same variables, with the same shown ones, and both have the same count. Then they have
-the same ways, and so the same weighted count. -/
-theorem total_move {cs ds : List (List Int)} {n S : Nat} (hsub : ∀ σ, cnf σ cs = true → cnf σ ds = true)
-    (he : projected n cs S = projected n ds S) (w : Nat → Bool → Num) :
-    total n S w (ext cs n S) = total n S w (ext ds n S) := by
-  have imp : ∀ b ∈ table n, extB cs n S [] b = true → extB ds n S [] b = true := by
-    intro b _ h
-    obtain ⟨r, hr, h1, h2⟩ := Arjun.extB_iff.mp h
-    exact Arjun.extB_iff.mpr ⟨r, hr, hsub _ h1, h2⟩
-  have eq := countP_agree imp he
-  exact total_congr w fun σ => eq _ (cut_mem n S σ)
-
-theorem wproblem_inj {n m : Int} {cs ds : List (List Int)} {vs ws : List Int} {wl wl' : List (List Frac)}
-    (h : wproblemValue n cs vs wl = wproblemValue m ds ws wl') : n = m ∧ cs = ds ∧ vs = ws ∧ wl = wl' := by
-  simp only [wproblemValue, Value.list.injEq, Array.mk.injEq, List.cons.injEq, and_true] at h
-  obtain ⟨h1, h2⟩ := cnf_inj h.1
-  exact ⟨h1, h2, ints_inj h.2.1, ws_inj h.2.2.1⟩
 
 include hF in
 theorem keep_ok : Keeps C warjun.keep warjun.keep.call := by
@@ -631,7 +584,7 @@ theorem keep_ok : Keeps C warjun.keep warjun.keep.call := by
   refine ⟨n, cs, es, hc, fun c h => hd c (hes c h), fun σ hσ => ?_, (Option.some.inj hr).symm⟩
   exact List.all_eq_true.mpr fun c h => List.all_eq_true.mp (hf σ hσ) c (hes c h)
 
-variable (hR : C[71]? = some warjun.Reduced.invariant.call)
+variable (hR : C[76]? = some warjun.Reduced.invariant.call)
 
 include hR in
 theorem reduced_of (v : Value) (h : warjun.Reduced.Ok C v) : Arjun.IsReduced v := by
@@ -712,7 +665,7 @@ theorem wmove_ok : Keeps C warjun.wmove warjun.wmove.call := by
 /-! All functions -/
 
 /-- Where function `i` of `arjun.lib` is in `warjun.lib`. -/
-def atArjun (i : Nat) : Nat := if i < 42 then i else i + 28
+def atArjun (i : Nat) : Nat := if i < 47 then i else i + 28
 
 theorem has_weights : Imports weights.lib warjun.lib id := Library.imports_ok (by decide +kernel)
 
@@ -721,18 +674,19 @@ theorem has_arjun : Imports arjun.lib warjun.lib atArjun := Library.imports_ok (
 set_option maxRecDepth 100000 in
 theorem admitted : warjun.lib.Admitted := by
   refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 106 := hi
-  by_cases h1 : i < 70
+  have hi : i < 112 := hi
+  by_cases h1 : i < 75
   · exact has_weights.admitted Weights.admitted (i := i) h1
-  · by_cases h2 : i < 90
-    · have := has_arjun.admitted Arjun.admitted (i := i - 28) (show i - 28 < 62 by omega)
-      rw [show atArjun (i - 28) = i by unfold atArjun; rw [if_neg (by omega)]; omega] at this
+  · by_cases h2 : i < 95
+    · have := has_arjun.admitted Arjun.admitted (i := i - 28) (show i - 28 < 67 by omega)
+      rw [show atArjun (i - 28) = i by unfold atArjun; rw [ite_eq_right (by omega)]; omega] at this
       exact this
     · intro f run hf hr hc
-      have : i = 90 ∨ i = 91 ∨ i = 92 ∨ i = 93 ∨ i = 94 ∨ i = 95 ∨ i = 96 ∨ i = 97 ∨ i = 98 ∨ i = 99 ∨ i = 100 ∨ i = 101 ∨
-        i = 102 ∨ i = 103 ∨ i = 104 ∨ i = 105 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      have : i = 95 ∨ i = 96 ∨ i = 97 ∨ i = 98 ∨ i = 99 ∨ i = 100 ∨ i = 101 ∨ i = 102 ∨ i = 103 ∨ i = 104 ∨ i = 105 ∨ i = 106 ∨
+        i = 107 ∨ i = 108 ∨ i = 109 ∨ i = 110 ∨ i = 111 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · cases hf; cases hr; exact wany_ok rfl rfl
+      · cases hf; cases hc
       · cases hf; cases hc
       · cases hf; cases hr; exact wreproject_ok rfl rfl
       · cases hf; cases hr; exact wunit_ok rfl rfl

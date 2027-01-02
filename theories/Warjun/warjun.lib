@@ -9,7 +9,8 @@
 #
 #     D := start F       X := index D       w := weights P        show := literal int ..
 #     c := ..            a Component with c.vars & show == 0, by empty, split, imply, product with any 'show' and 'opt' of its own
-#     p := wany c show w                    then wproduct, wsplit, wimply, wwhole as in weights.lib
+#     e := wempty D show w
+#     p := wany c e                         then wproduct, wsplit, wimply, wwhole as in weights.lib
 import weights
 import arjun
 
@@ -22,18 +23,27 @@ answer Weighted
 #                      This holds also if it has shown variables
 #   otherwise          it has no shown variable. There is one way to set no variable, with the weight 1, and it makes the
 #                      clauses of the component true, as the number is at most the number of such ways
-fn wany(c: Component, show: int, weights: list(list(Num))) -> WComponent:
-  require 0 <= show and okWeights(c.F.nvars, weights)
-  require c.n == 0 or c.vars & show == 0
-  return WComponent(c.F, show, weights, c.vars, c.assumedFalse, c.clauseSet, choose(c.n == 0, Num(0, 0, 1), Num(1, 0, 1)))
+# The shown variables and the weights are those of e, a WComponent of the same formula, such as the one of wempty.
+fn wany(c: Component, e: WComponent) -> WComponent:
+  require c.F == e.F
+  require c.n == 0 or c.vars & e.show == 0
+  return WComponent(c.F, e.show, e.weights, c.vars, c.assumedFalse, c.clauseSet, choose(c.n == 0, Num(0, 0, 1), Num(1, 0, 1)))
 
 # Other shown variables.
 
-# Has each variable that is in big but not in small the weights 1 and 1?
-fn plain(weights: list(list(Num)), small: int, big: int) -> bool:
+# Is v in the list?
+fn among(vs: list(int), v: int) -> bool:
+  found := false
+  for k < len(vs):
+    found := found or vs[k] == v
+  return found
+
+# Has each variable of vs that is in big but not in small the weights 1 and 1? The variables of vs are between 1 and the
+# number of weights.
+fn plain(weights: list(list(Num)), small: int, big: int, vs: list(int)) -> bool:
   all := true
-  for i < len(weights):
-    all := all and (has(small, i + 1) or not has(big, i + 1) or (numEqual(weights[i][0], Num(1, 0, 1)) and numEqual(weights[i][1], Num(1, 0, 1))))
+  for k < len(vs):
+    all := all and (has(small, vs[k]) or not has(big, vs[k]) or (numEqual(weights[vs[k] - 1][0], Num(1, 0, 1)) and numEqual(weights[vs[k] - 1][1], Num(1, 0, 1))))
   return all
 
 # It does not matter if variables are shown that the other shown ones determine, if their weights are 1 and 1: one of the two
@@ -46,7 +56,7 @@ fn wreproject(d: Determined, c: Weighted, show: list(int)) -> Weighted:
   a := setOf(d.F.nvars, c.problem.show)
   b := setOf(d.F.nvars, show)
   require a == d.small and b == d.big or a == d.big and b == d.small
-  require plain(c.problem.weights, d.small, d.big)
+  require plain(c.problem.weights, d.small, d.big, c.problem.show ++ show)
   return Weighted(WProblem(c.problem.formula, show, c.problem.weights), c.n)
 
 # What Arjun does to a weighted problem. Each function takes the answer for the problem after the step, and gives the answer
@@ -58,7 +68,7 @@ fn wreproject(d: Determined, c: Weighted, show: list(int)) -> Weighted:
 fn wunit(D: Implied, i: int, c: Weighted, v: int, side: int, pair: list(Num)) -> Weighted:
   require D.F == c.problem.formula and 0 < v and v <= D.F.nvars and okPair(pair)
   require side == 0 and D.clauses[i] == [v] or side == 1 and D.clauses[i] == [0 - v]
-  require has(setOf(D.F.nvars, c.problem.show), v)
+  require among(c.problem.show, v)
   w := c.problem.weights
   require numEqual(w[v - 1][side], Num(1, 0, 1))
   w[v - 1] := pair
@@ -94,8 +104,7 @@ fn wfree(c: Weighted, v: int, show: list(int)) -> Weighted:
 fn wequal(D: Implied, i: int, j: int, c: Weighted, x: int, y: int, flip: int, px: list(Num), py: list(Num)) -> Weighted:
   require D.F == c.problem.formula and 0 < x and x <= D.F.nvars and 0 < y and y <= D.F.nvars and not x == y and okPair(px) and okPair(py)
   require flip == 0 and D.clauses[i] == [0 - x, y] and D.clauses[j] == [x, 0 - y] or flip == 1 and D.clauses[i] == [0 - x, 0 - y] and D.clauses[j] == [x, y]
-  s := setOf(D.F.nvars, c.problem.show)
-  require has(s, x) and has(s, y)
+  require among(c.problem.show, x) and among(c.problem.show, y)
   w := c.problem.weights
   require numEqual(w[x - 1][0], Num(1, 0, 1)) and numEqual(w[x - 1][1], Num(1, 0, 1))
   require numEqual(w[y - 1][0], numMul(py[0], px[flip])) and numEqual(w[y - 1][1], numMul(py[1], px[1 - flip]))
@@ -127,8 +136,7 @@ fn wunits(P: WProblem, lits: list(int)) -> WProblem:
 # P has the weighted count of wunits(P, lits), where these ways are gone, and c is the answer for that problem. This is what
 # Arjun and Ganak do with such literals before anything else, so a certificate has this line last.
 fn wzero(c: Weighted, P: WProblem, lits: list(int)) -> Weighted:
-  Q := c.problem
-  require Q.formula == Formula(P.formula.nvars, P.formula.clauses ++ against(lits)) and Q.show == P.show and Q.weights == P.weights
+  require c.problem == wunits(P, lits)
   require zeros(P.weights, setOf(P.formula.nvars, P.show), lits)
   return Weighted(P, c.n)
 

@@ -156,6 +156,12 @@ t "REJECTED 89 := wequal .. is refused" check-warjun tests/wequal-flip.cert exam
 t "REJECTED 89 := wequal .. is refused" check-warjun tests/wequal-pair.cert examples/warjun.cnf
 t "REJECTED 79 := wreproject .. is refused" check-warjun tests/wreproject-weight.cert examples/warjun.cnf
 t "REJECTED 27 := wany .. is refused" check-warjun tests/wany-shown.cert examples/warjun.cnf
+# A show list that is neither of the two of 'determined', a variable that is shown already, a show list without the variable, a
+# unit whose literal has a weight that is not 1.
+t "REJECTED 79 := wreproject .. is refused" check-warjun tests/wreproject-show.cert examples/warjun.cnf
+t "REJECTED 67 := wfree .. is refused" check-warjun tests/wfree-twice.cert examples/warjun.cnf
+t "REJECTED 66 := wfree .. is refused" check-warjun tests/wfree-show.cert examples/warjun.cnf
+t "REJECTED 97 := wunit .. is refused" check-warjun tests/wunit-twice.cert examples/warjun.cnf
 # The weight of the literal that is false in all models does not change the count, but it is part of the input.
 t "REJECTED the last entry is not an answer for this input" check-warjun tests/wunit-other.cert examples/warjun.cnf
 # Literals with the weight 0 (wzero): the count is that of the problem with unit clauses against them. The first certificate has
@@ -172,6 +178,13 @@ both "[21, 0, 8]" warjun examples/warjun-move.cert examples/warjun-move.cnf
 # keep without one of the clauses of Arjun's output, or with one clause twice: then the clauses are not those of the output.
 t "REJECTED 26 := wmove .. is refused" check-warjun tests/wmove-keep.cert examples/warjun-move.cnf
 t "REJECTED 26 := wmove .. is refused" check-warjun tests/wmove-more.cert examples/warjun-move.cnf
+# keep with a clause that D does not have. wmove with a reduction by a factor 2 (flips), with E about the clauses of Arjun's
+# output, with c for other weights (scale), and with r that ends in a problem with more variables (chain).
+t "REJECTED 6 := keep .. is refused" check-warjun tests/keep-range.cert examples/warjun-move.cnf
+t "REJECTED 12 := wmove .. is refused" check-warjun tests/wmove-flip.cert tests/wmove-flip.cnf
+t "REJECTED 29 := wmove .. is refused" check-warjun tests/wmove-formula.cert examples/warjun-move.cnf
+t "REJECTED 27 := wmove .. is refused" check-warjun tests/wmove-weights.cert examples/warjun-move.cnf
+t "REJECTED 28 := wmove .. is refused" check-warjun tests/wmove-nvars.cert examples/warjun-move.cnf
 # Weights of hidden variables do not count: the certificate of warjun.cnf is one of whidden.cnf.
 both "[35, -7, 24]" warjun examples/warjun.cert examples/whidden.cnf
 # scaled: a line 'c MUST MULTIPLY BY f 0'. The count is f times the weighted count, with the factor of the input; the last line counts.

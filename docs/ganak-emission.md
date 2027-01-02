@@ -44,6 +44,6 @@ nothing yet. What is missing for a weighted `ganak.lib`:
    and by the sum of both weights for a variable that a path skips; `covered` gives the product of these sums over the shown
    variables, minus the weight of the cube.
 4. **Arjun's part with weights.** `warjun.lib` has, proven: a unit of a shown variable (`wunit`), two shown variables that are equal
-   or opposite (`wequal`), a shown variable in no clause (`wfree`), and other shown variables (`wreproject`). Missing: steps that
-   change the clauses, such as the elimination of a hidden variable. `hideBlocked` only takes out clauses that are blocked on a
-   hidden variable, so it keeps the ways. See [weighted-projected.md](weighted-projected.md).
+   or opposite (`wequal`), a shown variable in no clause (`wfree`), other shown variables (`wreproject`), literals with the weight 0
+   (`wzero`), and steps that change the clauses, such as the elimination of a hidden variable (`keep` and `wmove`, with Arjun's
+   certificate as it is). `hideBlocked` only takes out clauses that are blocked on a hidden variable, so it keeps the ways. See [weighted-projected.md](weighted-projected.md).
