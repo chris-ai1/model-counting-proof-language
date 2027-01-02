@@ -4,9 +4,10 @@ Reads a DIMACS CNF as data: `[[variables, clauses], shown]`. Clauses and literal
 those that say nothing. `shown`: the variables of the line `c p show .. 0`, ascending and each once; all if there is none.
 With weights (`c p weight LITERAL WEIGHT 0`, or `c t wmc`), it is `[[variables, clauses], shown, weights]`: for each variable
 `[weight of v, weight of -v]`, and a weight is `[re, im, den]` for the number `(re + im·i) / den`, in lowest terms with `den > 0`.
-A weight of a variable that is not shown does not count, as in Ganak, which drops it: such a variable has `[1, 1]`. So
-`IsWeightedCount` has the weights of the shown variables only. A weighted file with `c p optshow` is an error: Ganak keeps the
-weights of those variables.
+In a weighted file the shown variables are those of `c p show` and those of `c p optshow`, as Ganak multiplies by the weights
+of both; two lines `c p optshow` are an error there. Without weights `c p optshow` is not read. A weight of a variable that is not
+shown does not count, as in Ganak, which drops it: such a variable has `[1, 1]`. So `IsWeightedCount` has the weights of the
+shown variables only.
 With a line `c MUST MULTIPLY BY FACTOR 0` it is `[[[variables, clauses], shown, weights], factor]`, and the count is the factor
 times the weighted count. The factor is a number as a weight is, and an integer with `c t mc` or `c t pmc`. With more than one
 such line the last one counts, as in Ganak.
@@ -104,8 +105,8 @@ structure State where
   weights : List (Int × Weight) := []
   /-- The line `c MUST MULTIPLY BY`, the last one if there are more. -/
   factor : Option Weight := none
-  /-- Is there a line `c p optshow`? -/
-  optshow : Bool := false
+  /-- The words after `c p optshow` of each such line, the last one first. -/
+  optshow : List (List String) := []
   clauses : Array Value := #[]
   clause : Array Value := #[]
 
@@ -138,7 +139,7 @@ def weightLine : List String → R (Int × Weight)
 def comment (s : State) : List String → R State
   | "c" :: "p" :: "show" :: vs => if s.shown.isSome then .error "two lines 'c p show'" else .ok { s with shown := some vs }
   | "c" :: "p" :: "weight" :: ws => do .ok { s with weights := (← weightLine ws) :: s.weights }
-  | "c" :: "p" :: "optshow" :: _ => .ok { s with optshow := true }
+  | "c" :: "p" :: "optshow" :: vs => .ok { s with optshow := vs :: s.optshow }
   | "c" :: "MUST" :: "MULTIPLY" :: "BY" :: ws => do .ok { s with factor := some (← weightWords factorForm ws) }
   | "c" :: "MUST" :: _ => .error factorForm
   | "c" :: "t" :: t :: _ =>
@@ -180,14 +181,14 @@ partial def lines (b : ByteArray) (i : Nat) (n : Nat) (s : State) : R State :=
           lines b j n { s with clause := s.clause.push (.int (if c == 45 then -(v : Int) else v)) }
   else .ok s
 
-/-- Marks the variables of the line `c p show`. -/
-def mark (n : Nat) (m : Array Bool) : List String → R (Array Bool)
+/-- Marks the variables of the line `c p LINE`, `show` or `optshow`. -/
+def mark (line : String) (n : Nat) (m : Array Bool) : List String → R (Array Bool)
   | ["0"] => .ok m
-  | [] => .error "the line 'c p show' has to end in 0"
+  | [] => .error s!"the line 'c p {line}' has to end in 0"
   | w :: ws => do
     let v ← nat w
-    if v = 0 || v > n then .error s!"'c p show': there is no variable {w}"
-    mark n (m.set! v true) ws
+    if v = 0 || v > n then .error s!"'c p {line}': there is no variable {w}"
+    mark line n (m.set! v true) ws
 
 /-- As data, in lowest terms: `[re, im, den]` with `den > 0` and no common divisor. So everyone writes a weight in the same way. -/
 def Weight.value (w : Weight) : Value :=
@@ -216,15 +217,20 @@ def read (b : ByteArray) : R Value := do
   let some (n, m) := s.header | .error "no header"
   if s.clause.size ≠ 0 then .error "the last clause does not end in 0"
   if s.clauses.size ≠ m then .error s!"{s.clauses.size} clauses, but the header says {m}"
+  let weighted := s.task.map Task.weighted
+  let plain := s.weights.isEmpty && weighted != some true && s.factor.isNone
   let marks ← match s.shown with
     | none => pure (Array.replicate (n + 1) true)
-    | some ws => mark n (Array.replicate (n + 1) false) ws
+    | some ws => mark "show" n (Array.replicate (n + 1) false) ws
+  -- With weights, the variables of `c p optshow` are shown too.
+  let marks ← match plain, s.optshow with
+    | true, _ | false, [] => pure marks
+    | false, [ws] => mark "optshow" n marks ws
+    | false, _ => .error "two lines 'c p optshow'"
   let shown := (Array.range (n + 1)).filterMap fun v => if v ≠ 0 && marks[v]! then some (.int v) else none
   let problem := #[.list #[.int n, .list s.clauses], .list shown]
-  let weighted := s.task.map Task.weighted
-  if s.weights.isEmpty && weighted != some true && s.factor.isNone then return .list problem
+  if plain then return .list problem
   if !s.weights.isEmpty && weighted == some false then .error "there are weights, but a line 'c t' says that there are none"
-  if s.optshow then .error "'c p optshow' is not supported with weights"
   if let some f := s.factor then
     if weighted == some false && (f.im ≠ 0 || f.re % f.den ≠ 0) then .error "with 'c t mc' or 'c t pmc', the factor has to be an integer"
   let got ← place n (Array.replicate (2 * n + 2) none) s.weights
@@ -306,11 +312,22 @@ private def wrong (cnf : String) : Bool := match read cnf.toUTF8 with | .error _
 #guard wrong "c t mc\np cnf 1 0\nc MUST MULTIPLY BY 1/2 0\n"
 #guard wrong "c t pmc\np cnf 1 0\nc MUST MULTIPLY BY 0.5 0\n"
 #guard wrong "c t mc\np cnf 1 0\nc MUST MULTIPLY BY 2+1i 0\n"
--- 'c p optshow' says nothing about a count without weights. With weights it is an error: Ganak multiplies by the weights of
--- those variables, here 0.5 and 0.5 for 2, and prints 1.
+-- 'c p optshow' says nothing about a count without weights: it is not read, also if there are two or it is not well formed.
 #guard same "p cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\n" "[[2,[[1,-2],[-1,2]]],[1]]"
-#guard wrong "c t pwmc\np cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\nc p weight 2 0.5 0\n"
-#guard wrong "c t pwmc\np cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\n"
-#guard wrong "p cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\nc MUST MULTIPLY BY 2 0\n"
+#guard same "c t pmc\np cnf 2 0\nc p show 1 0\nc p optshow 2 0\nc p optshow 3\n" "[[2,[]],[1]]"
+-- With weights its variables are shown too: Ganak multiplies by their weights, here 0.5 and 0.5 for 2, and prints 1.
+#guard same "c t pwmc\np cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\nc p weight 2 0.5 0\n"
+  "[[2,[[1,-2],[-1,2]]],[1,2],[[[1,0,1],[1,0,1]],[[1,0,2],[1,0,2]]]]"
+-- Before 'c p show', in it too, without it (then all are shown), with a factor and no 'c t'. The weight of 3 still does not count.
+#guard same "c t wmc\np cnf 3 0\nc p optshow 2 1 2 0\nc p show 1 0\nc p weight 2 0.5 0\nc p weight 3 0.5 0\n"
+  "[[3,[]],[1,2],[[[1,0,1],[1,0,1]],[[1,0,2],[1,0,2]],[[1,0,1],[1,0,1]]]]"
+#guard same "c t pwmc\np cnf 2 0\nc p optshow 1 0\nc p weight 2 0.5 0\n" "[[2,[]],[1,2],[[[1,0,1],[1,0,1]],[[1,0,2],[1,0,2]]]]"
+#guard same "p cnf 2 0\nc p show 1 0\nc p optshow 1 2 0\nc MUST MULTIPLY BY 2 0\n"
+  "[[[2,[]],[1,2],[[[1,0,1],[1,0,1]],[[1,0,1],[1,0,1]]]],[2,0,1]]"
+#guard same "c t pwmc\np cnf 2 0\nc p show 1 0\nc p optshow 0\nc p weight 2 0.5 0\n" "[[2,[]],[1],[[[1,0,1],[1,0,1]],[[1,0,1],[1,0,1]]]]"
+-- Two lines (Ganak takes the last one), one without 0, one with a variable that is not there.
+#guard wrong "c t pwmc\np cnf 2 0\nc p show 1 0\nc p optshow 1 2 0\nc p optshow 1 0\n"
+#guard wrong "c t pwmc\np cnf 2 0\nc p show 1 0\nc p optshow 1 2\n"
+#guard wrong "c t pwmc\np cnf 2 0\nc p show 1 0\nc p optshow 1 3 0\n"
 
 end Cert.Dimacs

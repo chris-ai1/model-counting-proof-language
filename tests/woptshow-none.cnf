@@ -1,0 +1,6 @@
+c As tests/woptshow.cnf, without the line c p optshow: 2 is hidden and its weights do not count. Ganak counts 2.
+p cnf 2 2
+1 -2 0
+-1 2 0
+c p show 1 0
+c p weight 2 0.5 0
