@@ -253,9 +253,9 @@ theorem relates_run {n : Nat} {cs : List (List Int)} {V K H : Nat} {ds : List Ra
       generalize ((table n).take k).all g = acc
       have hv := value_get (ns := nds ds) (ofRow (table n)[k]) (i := root) (by simpa using hroot)
       ev [diagrams.relates, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, update, Value.put, get_rows hk,
-        show diagrams.relates.calls[43]? = some diagrams.values.call from rfl, values_run hs (table_length hm), hv,
+        show diagrams.relates.calls[48]? = some diagrams.values.call from rfl, values_run hs (table_length hm), hv,
         show diagrams.relates.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
-        show diagrams.relates.calls[44]? = some diagrams.completes.call from rfl, completes_run hc hm, g, Bool.and_assoc])
+        show diagrams.relates.calls[49]? = some diagrams.completes.call from rfl, completes_run hc hm, g, Bool.and_assoc])
   have e : (table n).take (table n).length = table n := List.take_length
   rw [e] at h1
   have eW : (2 : Int) ^ (n + 1) + -1 + -(H : Int) = ((others n H : Nat) : Int) := by
@@ -338,7 +338,7 @@ theorem cofactors_run {n : Nat} {xs ds : List Raw} {at_ v root : Nat} {b : Bool}
       have hval := values_run (r := (table n)[k].set v b) hx hl'
       rw [ofRow_set _ _ _ (by omega)] at hval
       ev [diagrams.cofactors, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, update, Value.put, get_rows hk, hp,
-        show diagrams.cofactors.calls[43]? = some diagrams.values.call from rfl, values_run hs hl, hval, hv, hv', g])
+        show diagrams.cofactors.calls[48]? = some diagrams.values.call from rfl, values_run hs hl, hval, hv, hv', g])
   have e : (table n).take (table n).length = table n := List.take_length
   rw [e] at h1
   refine call_run (seq_run (e := [.int n, nodesV xs, .int at_, .int v, .bool b, nodesV ds, .int root, rowsValue (table n), .int 0, .int 0, .int 0]) ?_
