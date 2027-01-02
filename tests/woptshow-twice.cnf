@@ -1,0 +1,9 @@
+c Two lines 'c p optshow' in a weighted file: Ganak takes the last one, here that is an error.
+c t pwmc
+p cnf 2 2
+1 -2 0
+-1 2 0
+c p show 1 0
+c p optshow 1 2 0
+c p optshow 1 0
+c p weight 2 0.5 0

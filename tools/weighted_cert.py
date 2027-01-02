@@ -94,7 +94,7 @@ def triple(x):
 
 def read(path):
     n = None
-    clauses, clause, shown, given = [], [], None, {}
+    clauses, clause, shown, given, opt = [], [], None, {}, []
     for line in open(path):
         ws = line.split()
         if not ws:
@@ -102,6 +102,8 @@ def read(path):
         if ws[0] == 'c':
             if ws[1:3] == ['p', 'show']:
                 shown = sorted(set(int(v) for v in ws[3:-1]))
+            elif ws[1:3] == ['p', 'optshow']:     # with weights, these are shown too
+                opt = [int(v) for v in ws[3:-1]]
             elif ws[1:3] == ['p', 'weight']:
                 given[int(ws[3])] = weight(''.join(ws[4:-1]))
         elif ws[0] == 'p':
@@ -115,6 +117,7 @@ def read(path):
                     clause.append(int(w))
     if shown is None:
         shown = list(range(1, n + 1))
+    shown = sorted(set(shown) | set(opt))
     weights = []
     for v in range(1, n + 1):
         p, q = given.get(v), given.get(-v)

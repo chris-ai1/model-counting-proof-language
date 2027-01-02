@@ -147,9 +147,12 @@ With weights, as Ganak and the model counting competition write them, the value 
 - `weights` has, for each variable `v`, at place `v - 1`, the pair of the weights of `v` and of `-v`. A weight is `[re, im, den]`, for
   `(re + im i) / den`, in lowest terms, with `den > 0`.
 - If only one literal of a variable has a weight `W`, the other has `1 - W`. If none has, both have 1. This is what Ganak does.
+- `shown` has the variables of `c p show` and those of `c p optshow .. 0` (all if there is no `c p show`), as Ganak multiplies by the
+  weights of both. Arjun writes `c p optshow` for variables that the shown ones determine, and then this is Ganak's count. Two lines
+  `c p optshow` are an error (Ganak takes the last one). Without weights, `c p optshow` is not read: the shown variables are those of
+  `c p show`.
 - A weight of a variable that is not shown does not count: the variable has `[1, 1]`, whatever the file says. Ganak drops such weights
-  too, so this is the count that Ganak prints. Without weights, `c p optshow` is not read: the shown variables are those of `c p show`.
-  A weighted file with `c p optshow` is an error, as Ganak multiplies by the weights of those variables.
+  too, so this is the count that Ganak prints.
 - A file is weighted if it has a line `c p weight`, a line `c t wmc`, `c t pwmc` or `c t wpmc`, or a line `c MUST MULTIPLY BY`. Otherwise the
   value is as above, without `weights`.
 - `c MUST MULTIPLY BY F 0` is a factor for the count, a number as a weight is. Then the value is `[[[variables, clauses], shown, weights], F]`,
@@ -159,7 +162,7 @@ With weights, as Ganak and the model counting competition write them, the value 
   all weights are 1. With `c t mc` or `c t pmc` it has to be an integer.
 - More errors: two weights for one literal, a denominator 0, weights together with `c t mc` or `c t pmc`, conflicting recognized `c t` tasks
   (`pwmc` and `wpmc` are equivalent), a line `c MUST` that is not `c MUST MULTIPLY BY F 0`, a factor that is not an integer with `c t mc` or
-  `c t pmc`, and `c p optshow` in a weighted file.
+  `c t pmc`, and two lines `c p optshow` in a weighted file.
 
 This reader, `Checker/Dimacs.lean`, is trusted. It is not part of the core and knows no library. So `sat`, whose input has no list `shown`, does not take CNFs yet.
 

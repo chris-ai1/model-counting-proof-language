@@ -1,4 +1,5 @@
-c 1 and 2 are equal, 2 is not shown but may be decided, and has weights. Ganak counts 0.5 + 0.5 = 1.
+c 1 and 2 are equal, 2 is not shown but may be decided, and has weights. With weights, the variables of 'c p optshow' are
+c shown too, as in Ganak, which counts 0.5 + 0.5 = 1. Over 'c p show' alone the count would be 2.
 c t pwmc
 p cnf 2 2
 1 -2 0

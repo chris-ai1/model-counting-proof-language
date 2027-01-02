@@ -1,0 +1,13 @@
+c 2 is equal to 1 and is not shown, but may be decided: its weights count. 3 is hidden: its weight does not. Ganak counts
+c 1/3 * 1/5 + 2/3 * 1/2 = 2/5.
+c t pwmc
+p cnf 3 3
+1 -2 0
+-1 2 0
+1 3 0
+c p show 1 0
+c p optshow 1 2 0
+c p weight 1 1/3 0
+c p weight 2 1/5 0
+c p weight -2 1/2 0
+c p weight 3 2/7 0

@@ -176,7 +176,7 @@ both "[2, 0, 1]" warjun tests/whide.cert tests/whide.cnf
 t "REJECTED tests/wtwice.cnf: two weights for the literal 1" check examples/weighted.cert tests/wtwice.cnf
 t "REJECTED tests/wplain.cnf: there are weights, but a line 'c t' says that there are none" check examples/weighted.cert tests/wplain.cnf
 t "REJECTED tests/wdiv.cnf: '1/0' is no weight" check examples/weighted.cert tests/wdiv.cnf
-t "REJECTED tests/woptshow.cnf: 'c p optshow' is not supported with weights" check examples/weighted.cert tests/woptshow.cnf
+t "REJECTED tests/woptshow-twice.cnf: two lines 'c p optshow'" check examples/weighted.cert tests/woptshow-twice.cnf
 # warjun: what Arjun does to a weighted problem (a unit, opposite variables, a variable in no clause, other shown variables), then
 # the search. The second one also decides a hidden variable that a shown one determines, and counts what is left below the shown
 # variables without weights (wany).
@@ -223,6 +223,11 @@ t "REJECTED 27 := wmove .. is refused" check-warjun tests/wmove-weights.cert exa
 t "REJECTED 28 := wmove .. is refused" check-warjun tests/wmove-nvars.cert examples/warjun-move.cnf
 # Weights of hidden variables do not count: the certificate of warjun.cnf is one of whidden.cnf.
 both "[35, -7, 24]" warjun examples/warjun.cert examples/whidden.cnf
+# With weights, the variables of 'c p optshow' are shown too, as in Ganak, which prints 1 and 2/5 (tests/woptshow2.cnf also has a
+# hidden variable with a weight). Without the line the count is 2, so the first certificate is none for that file.
+both "[1, 0, 1]" weights tests/woptshow.cert tests/woptshow.cnf
+both "[2, 0, 5]" weights tests/woptshow2.cert tests/woptshow2.cnf
+t "REJECTED the last entry is not an answer for this input" check-weights tests/woptshow.cert tests/woptshow-none.cnf
 # scaled: a line 'c MUST MULTIPLY BY f 0'. The count is f times the weighted count, with the factor of the input; the last line counts.
 both "[-7, 147, 48]" scaled examples/factor.cert examples/factor.cnf
 both "[0, 0, 3]" scaled tests/scaled-zero.cert tests/scaled-zero.cnf
