@@ -1,0 +1,45 @@
+# Blocked clauses during the search. Ganak leaves out clauses that are blocked on a hidden variable under the current trail (dynamic
+# BCE): they do not join components, and the count of a component is that of its other clauses. unblock puts such clauses back into
+# the clause set of a component, with the same count.
+#
+# Why the count stays: take a way to set the variables that makes the clauses of the set true by the variables of the component
+# alone, and makes the new clause false there. Flip the pivot, a hidden variable of the component: the new clause is true. A clause
+# of the set that has the negated pivot has a second literal whose negation is in the new clause, of a variable of the component;
+# that negation is false, so the literal is true, and the clause stays true. Other clauses of the set do not lose a true literal.
+# The pivot is not in opt, so the way is still the same on the variables that are counted.
+#
+# Clauses go back in the reverse order of their removal: each one has to be blocked by the set as it is then.
+import arjun
+
+# Clause 'clause' of F has, at 'place', a literal whose negation is in the clause that goes back.
+record Hit(clause: int, place: int)
+
+# Clause 'clause' of F goes back. Its literal at 'place' is the pivot. 'others' has each clause of the set that has the negated
+# pivot, with its second literal.
+record Back(clause: int, place: int, others: list(Hit))
+
+fn unblock(X: Index, p: Component, backs: list(Back)) -> Component:
+  F := p.F
+  n := F.nvars
+  require X.F == F
+  set := p.clauseSet
+  mark := array(2 * n + 1, 0 - 1)                        # mark[n+l] is s: literal l is in the clause of back s
+  for s < len(backs):
+    i := backs[s].clause
+    require 0 <= i and not has(set, i)
+    c := F.clauses[i]
+    l := c[backs[s].place]
+    require has(p.vars, variable(l)) and not has(p.opt, variable(l))
+    for t < len(c):
+      mark[n + c[t]] := s
+    hits := 0
+    os := backs[s].others
+    for k < len(os):
+      d := F.clauses[os[k].clause]
+      x := d[os[k].place]
+      require mark[n - x] == s and not x == 0 - l and has(p.vars, variable(x))
+      hits := hits | bit(os[k].clause)
+    need := X.occ[n - l] & set
+    require need & hits == need
+    set := set | bit(i)
+  return Component(F, p.show, p.opt, p.vars, p.assumedFalse, set, p.n)

@@ -416,6 +416,21 @@ cube, and the witness of that cube makes it a model of `P` with the same shown v
 
 With `follows` for the other direction and `reduce`, the counts are the same. See `docs/ganak-emission-cover.md`.
 
+### The library `bce`
+
+It imports `arjun`, and adds one function, for the blocked clauses that a search leaves out (dynamic BCE). It is proven: `check-bce`
+says `PROVEN`, and the proof is in `theories/Bce/Proof/`, with the same three files as `cover`.
+
+| Function | Gives |
+|---|---|
+| `unblock(X, p, backs)` | the `Component` `p` with more clauses in its set, and the same count |
+
+A back is `[clause, place, others]`, as a drop of `hideBlocked`: the clause is not yet in the set of `p`, and its literal at `place` is the
+pivot, of a variable of `p` that is not in `opt`. `others` has `[clause, place]` for each clause of the set that has the negated pivot: its
+literal at `place` is of a variable of `p`, and its negation is in the clause that goes back. Each back is checked against the set as it
+is then, so clauses go back in the reverse order of their removal. The lower bound of `p` stays: a way that settles the set, but not the
+new clause, settles both once the pivot is flipped, and it stays the same on the variables that are counted.
+
 ## 15. The library `ganak`
 
     import tables
