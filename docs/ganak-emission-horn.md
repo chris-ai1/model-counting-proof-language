@@ -4,10 +4,9 @@
 force, the route computes the least value of each gate as a function of the shown variables, and counts the assignments of the
 shown variables under which no test fails. `horn.lib` is the part about the gates, `layers.lib` is the count.
 
-**State:** `horn.lib` is proven: `check-horn` is the checker with its proof built in, and prints `PROVEN n`. `layers.lib` has
-no Lean proof yet, so there is no `check-layers`, and `check` prints `ACCEPTED n` for it, which proves nothing.
-`tests/random/gen_horn.py` and `gen_layers.py` compare them with brute force. The proof, and the plan for `layers.lib`, are at
-the end.
+**State:** both are proven. `check-horn` and `check-layers` are the checkers with the proofs built in, and print `PROVEN n`.
+`ganak.lib` imports `layers.lib`, so `check-ganak` has the proof too. `tests/random/gen_horn.py` and `gen_layers.py` compare them
+with brute force. How the proofs go is at the end.
 
 The header of the certificate is `library layers`, which imports `horn`, which imports `diagrams`.
 
@@ -109,9 +108,6 @@ about 15 bytes for each state. See the Ganak pull request for the table.
 
 ## The proof and the plan
 
-`layers.lib` is to be proven as the others are: `theories/Layers/Proof/*.lean`, then `check-layers`, and the import into
-`ganak.lib`.
-
 `horn.lib` is proven as the others are: `theories/Horn/Proof/*.lean`, `theories/Horn/Theorem.lean` (`Cert.Horn.certified`, with
 the standard axioms only), and the sealed checker `check-horn`. The mathematics is about a model of the library in Lean (`Gates`,
 `FactOk`, `HornD.Ok`): `Facts.lean` (`facts_sound`) and `Math.lean` (`least_free`, `least_gate`, `least_below`, `forcing_true`,
@@ -133,15 +129,22 @@ functions compute it, `Sem.lean` what it means row by row (`RowP`), and `Keeps.l
    said is said where `out` is false, and `out` only grows.
 5. `hornRelation`: the least assignment is the value of the hidden variables that `RelOk.ways` asks for.
 
-`layers.lib`:
+`layers.lib` is proven the same way: `theories/Layers/Proof/*.lean`, `theories/Layers/Theorem.lean` (`Cert.Layers.certified`,
+with the standard axioms only), and `check-layers`. `Math.lean` has the mathematics of a state (`Alive`, `next`, `Dead`, `waysN`,
+`Ranked`), `Meaning.lean` what the helper functions compute (`waysFrom_run`, `pending_run`, `chunksOk_run`, `ranked_facts`),
+`Ok.lean` the invariant of `Sweep` (`sweep_iff`) and the link from `waysFrom` to `waysN`, and `Start.lean` and `Step.lean` that
+each function keeps it. The steps:
 
-What is proven so far is the step for one state under one assignment, `alive_step` in `theories/Layers/Proof/Math.lean`: a state
-is alive exactly if its next state, for the value that the variable of the layer has, is not dead and alive. The sums of step 1,
-and all that follows, are not written.
-
-1. `waysFrom` at level `L` of a state is the sum of `waysFrom` at level `L + 1` of its two next states: with `ev_rank` of
-   `Diagrams/Proof/Rel.lean`, since `ranked` puts each node before those below it and `chunksOk` keeps the nodes of a chunk at or
-   after its level. Node 0 can leave a state, and a state with node 1 has no ways.
-2. So `sweepStep`, `sweepSplit` and `sweepEnd` keep `done + pending` as it is.
-3. `sweepStart`: `pending` of the one state is the number of assignments of the shown variables where `out` and all bad nodes are
-   false. By `horned` this is between the two bounds of a `Component`, as in `count_ok`, with the least assignment as the way.
+1. `alive_step`: under one assignment, a state is alive exactly if its next state, for the value that the variable of the layer
+   has, is not dead and alive.
+2. `Ranked.ways_split`: the ways from a state at level `L` are the sum of the ways at level `L + 1` from its two next states that
+   are not dead, with `ev_rank` of `Diagrams/Proof/Rel.lean`, since `ranked` puts each node before those below it and `chunksOk`
+   keeps the nodes of a chunk at or after its level. `Ranked.ways_end`: at the end, a state has one way if all its nodes are
+   node 0, and none otherwise.
+3. `sweepStep` keeps `done + pending`: each pair of a state and a side that is not dead adds its number to exactly one place of the
+   next layer, and that place has the same state or was free with number 0 (`chunkT_add`). So the sum over the new layer is the
+   sum over the old one of the two terms of step 2. `sweepSplit` keeps it because the two pieces are the old chunk
+   (`chunkT_split`), and `sweepEnd` by `ways_end`.
+4. `sweepStart`: `pending` of the one state is the number of assignments of the shown variables where `out` and all bad nodes are
+   false. By `horned` this is between the two bounds of a `Component`: `count_okP`, which is `count_ok` for any property of
+   assignments, with the least assignment as the way. `sweepCount`: with no chunk left, `done` is between the two bounds.
