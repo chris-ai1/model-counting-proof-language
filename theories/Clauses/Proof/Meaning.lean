@@ -43,7 +43,7 @@ theorem follows_args {cs c v w : Value} {rs : List (List Bool)} {j : Nat} (hj : 
 theorem follows_run {F : Formula} {c : List Lit} (hF : F.InScope) (hc : ∀ l ∈ c, l.var < F.size) :
     clauses.follows.call [F.value, clauseValue c] =
       some (.bool ((rows F.size).all fun r => !F.holds (ofRow r) || Cert.clauseHolds (ofRow r) c)) := by
-  have hrows : (Stmt.set 2 noPath (.call 0
+  have hrows : (Stmt.set 2 noPath (.call clauses.assignments.pos
       (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 0)))))).exec clauses.follows.calls
         [F.value, clauseValue c, .int 0, .int 0, .int 0] =
       some [F.value, clauseValue c, rowsValue (rows F.size), .int 0, .int 0] := by
@@ -53,9 +53,9 @@ theorem follows_run {F : Formula} {c : List Lit} (hF : F.InScope) (hc : ∀ l �
   let ok := fun r => !F.holds (ofRow r) || Cert.clauseHolds (ofRow r) c
   obtain ⟨e, h1, w, h2⟩ := loop_total (C := clauses.follows.calls) (n := (rows F.size).length)
     (s := 4) (bound := .op1 .len (.var 2)) (body := .set 3 noPath (.op2 .and (.var 3) (.op2 .or
-      (.op1 .not (.call 2 (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 1))))
+      (.op1 .not (.call clauses.holds.pos (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.var 0) (.const (.int 1))))
         (.op2 .get (.var 2) (.var 4)))))
-      (.call 1 (.op2 .push (.op2 .push (.const (.list #[])) (.var 1)) (.op2 .get (.var 2) (.var 4)))))))
+      (.call clauses.clauseHolds.pos (.op2 .push (.op2 .push (.const (.list #[])) (.var 1)) (.op2 .get (.var 2) (.var 4)))))))
     (env := [F.value, clauseValue c, rowsValue (rows F.size), .bool true, .int 0])
     (fun k e => ∃ w, e = [F.value, clauseValue c, rowsValue (rows F.size), .bool (((rows F.size).take k).all ok), w])
     (by simp [Expr.eval, Op1.eval, rowsValue]) ⟨_, rfl⟩
@@ -123,7 +123,7 @@ def IsFollows (v : Value) : Prop :=
 
 variable {C : Calls}
 
-theorem follows_iff (hC : C[11]? = some clauses.Follows.invariant.call) {v : Value} : clauses.Follows.Ok C v ↔ IsFollows v := by
+theorem follows_iff (hC : C[clauses.Follows.invariant.pos]? = some clauses.Follows.invariant.call) {v : Value} : clauses.Follows.Ok C v ↔ IsFollows v := by
   have arg (F c : Value) := eval_call (C := clauses.Follows.invariant.calls) (i := 10) (run := clauses.follows.call) (vs := [F, c])
     (args := .op2 .push (.op2 .push (.const (.list #[])) (.var 0)) (.var 1)) (env := [F, c]) rfl rfl
   constructor

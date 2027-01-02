@@ -147,7 +147,7 @@ theorem RowP.up {cs : List (List Int)} {G : Gates} {L fix func up up' : List Int
 
 /-! The proofs -/
 
-variable {C : Calls} (hH : C[91]? = some horn.Horn.invariant.call)
+variable {C : Calls} (hH : C[horn.Horn.invariant.pos]? = some horn.Horn.invariant.call)
 
 include hH in
 theorem hornPart_keeps : Keeps C horn.hornPart horn.hornPart.call := by
@@ -187,13 +187,13 @@ theorem hornExclude_keeps : Keeps C horn.hornExclude horn.hornExclude.call := by
   intro args v ha h
   obtain ⟨x, y, z, rfl, hx, ⟨p, rfl⟩, ⟨w, rfl⟩⟩ := promised3 ha
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
-  have c96 : horn.hornExclude.calls[96]? = some horn.look.call := rfl
+  have cLook : horn.hornExclude.calls[horn.look.pos]? = some horn.look.call := rfl
   obtain ⟨env, h1, hr⟩ := call_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
   by_cases hp : 0 ≤ p ∧ p < H.ps.length
   · obtain ⟨P, rfl⟩ := Int.eq_ofNat_of_zero_le hp.1
     have hP : P < H.ps.length := by omega
-    obtain ⟨r, rfl, h0, h1, h2, h3, h4, h5, he⟩ := look_eval c96 ok.good ok.ffit (w := w) (both := false) (a := H.out) (b := (pget H.ps P).bad) hy
+    obtain ⟨r, rfl, h0, h1, h2, h3, h4, h5, he⟩ := look_eval cLook ok.good ok.ffit (w := w) (both := false) (a := H.out) (b := (pget H.ps P).bad) hy
       (by ev [horn.hornExclude, hornV, get9, get14, get15, get_parts hP, part2])
     obtain ⟨R, rfl⟩ := Int.eq_ofNat_of_zero_le h4
     refine (horn_iff hH).mpr ⟨{ H with out := R }, ?_, ?_⟩
@@ -237,8 +237,8 @@ theorem hornFix_keeps : Keeps C horn.hornFix horn.hornFix.call := by
   intro args v ha h
   obtain ⟨x, y, z, u, rfl, hx, ⟨l, rfl⟩, ⟨X, rfl⟩, ⟨w, rfl⟩⟩ := promised4 ha
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
-  have c96 : horn.hornFix.calls[96]? = some horn.look.call := rfl
-  have c64 : horn.hornFix.calls[64]? = some horn.nodeAt.call := rfl
+  have cLook : horn.hornFix.calls[horn.look.pos]? = some horn.look.call := rfl
+  have cNodeAt : horn.hornFix.calls[horn.nodeAt.pos]? = some horn.nodeAt.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
   obtain ⟨-, hfx, hfn, hup, h2, hout, hv, hp⟩ := gateShapedB_facts ok.shape
   let E (a b c : Value) : Env := [hornV H, .int l, .int X, .int w, a, b, c]
@@ -262,7 +262,7 @@ theorem hornFix_keeps : Keeps C horn.hornFix horn.hornFix.call := by
     ev_at hq [E, hornV, get_ints' (show l.natAbs < H.lit.length by omega)]; exact hq
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
-  obtain ⟨X, rfl, hX', rfl⟩ := node_eval c64 ok.nfit (x := X) hy (by ev [E, hornV, get13])
+  obtain ⟨X, rfl, hX', rfl⟩ := node_eval cNodeAt ok.nfit (x := X) hy (by ev [E, hornV, get13])
   rw [ok.nall] at hX'
   rw [ok.nall] at h
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -274,7 +274,7 @@ theorem hornFix_keeps : Keeps C horn.hornFix horn.hornFix.call := by
   obtain ⟨hq, rfl⟩ := require_some h1
   obtain ⟨z, hz1, hz2⟩ := eq_true hq
   obtain rfl : z = .int X := Option.some.inj (hz2.symm.trans (by ev [E]))
-  obtain ⟨r, er, -, -, -, -, -, -, he⟩ := look_eval c96 ok.good ok.ffit (w := w) (both := true) (a := X) (b := H.out) hz1
+  obtain ⟨r, er, -, -, -, -, -, -, he⟩ := look_eval cLook ok.good ok.ffit (w := w) (both := true) (a := X) (b := H.out) hz1
     (by ev [E, hornV, get9, get14])
   cases er
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -316,7 +316,7 @@ theorem hornWiden_keeps : Keeps C horn.hornWiden horn.hornWiden.call := by
   intro args v ha h
   obtain ⟨x, y, z, u, rfl, hx, ⟨y, rfl⟩, ⟨Z, rfl⟩, ⟨w, rfl⟩⟩ := promised4 ha
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
-  have c96 : horn.hornWiden.calls[96]? = some horn.look.call := rfl
+  have cLook : horn.hornWiden.calls[horn.look.pos]? = some horn.look.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
   obtain ⟨-, hfx, hfn, hup, h2, hout, hv, hp⟩ := gateShapedB_facts ok.shape
   let E (a : Value) : Env := [hornV H, .int y, .int Z, .int w, a]
@@ -334,7 +334,7 @@ theorem hornWiden_keeps : Keeps C horn.hornWiden horn.hornWiden.call := by
   obtain ⟨z, hz1, hz2⟩ := eq_true hq
   obtain rfl : z = .int (iget H.up Y) := Option.some.inj (hz2.symm.trans (by
     ev [horn.hornWiden, hornV, get12, List.replicate, get_ints' hY]))
-  obtain ⟨r, er, -, -, -, -, -, -, he⟩ := look_eval c96 ok.good ok.ffit (w := w) (both := true) (a := iget H.up Y) (b := Z) hz1
+  obtain ⟨r, er, -, -, -, -, -, -, he⟩ := look_eval cLook ok.good ok.ffit (w := w) (both := true) (a := iget H.up Y) (b := Z) hz1
     (by ev [horn.hornWiden, hornV, get12, get14, List.replicate, get_ints' hY])
   cases er
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -388,7 +388,7 @@ theorem hornJoin_keeps : Keeps C horn.hornJoin horn.hornJoin.call := by
   intro args v ha h
   obtain ⟨x, y, z, u, rfl, hx, ⟨p, rfl⟩, ⟨q, rfl⟩, ⟨w, rfl⟩⟩ := promised4 ha
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
-  have c96 : horn.hornJoin.calls[96]? = some horn.look.call := rfl
+  have cLook : horn.hornJoin.calls[horn.look.pos]? = some horn.look.call := rfl
   let E (a b c d : Value) : Env := [hornV H, .int p, .int q, .int w, a, b, c, d]
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -417,7 +417,7 @@ theorem hornJoin_keeps : Keeps C horn.hornJoin horn.hornJoin.call := by
   obtain ⟨hq0, hq1, hq2, hq3⟩ := ok.partB hQ
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
-  obtain ⟨r, rfl, -, -, -, -, hr0, hr1, he⟩ := look_eval c96 ok.good ok.ffit (w := w) (both := false) (a := (pget H.ps P).bad)
+  obtain ⟨r, rfl, -, -, -, -, hr0, hr1, he⟩ := look_eval cLook ok.good ok.ffit (w := w) (both := false) (a := (pget H.ps P).bad)
     (b := (pget H.ps Q).bad) hx (by ev [horn.hornJoin, hornV, get14, List.replicate, partV])
   obtain ⟨R, rfl⟩ := Int.eq_ofNat_of_zero_le hr0
   obtain ⟨VP, eVP⟩ := Int.eq_ofNat_of_zero_le hp0
@@ -587,13 +587,13 @@ theorem hornGrow_keeps : Keeps C horn.hornGrow horn.hornGrow.call := by
   obtain ⟨x, y, rfl, hx, hm⟩ := promised2 ha
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
   obtain ⟨ms, rfl⟩ := (nodes_ok _).mp hm
-  have c79 : horn.hornGrow.calls[79]? = some horn.nodesOk.call := rfl
-  have c70 : horn.hornGrow.calls[70]? = some horn.moreNodes.call := rfl
+  have cNodesOk : horn.hornGrow.calls[horn.nodesOk.pos]? = some horn.nodesOk.call := rfl
+  have cMoreNodes : horn.hornGrow.calls[horn.moreNodes.pos]? = some horn.moreNodes.call := rfl
   obtain ⟨hl, -, -⟩ := gatesOkB_facts ok.gates
   have hsz : H.np.size = H.ds.length := by rw [Pieces.size_eq ok.nfit, ok.nall]
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨hq, rfl⟩ := require_some h
-  rw [eval_call c79 (vs := [.int H.n, ints H.lit, nodesV ms, .int (H.ds.length : Nat)])
+  rw [eval_call cNodesOk (vs := [.int H.n, ints H.lit, nodesV ms, .int (H.ds.length : Nat)])
     (by ev [horn.hornGrow, hornV, cnfValue, get13, piecesV, hsz, List.replicate]), nodesOk_run hl] at hq
   have hn := nodesOkB_append ok.nodes (Value.bool.inj (Option.some.inj hq))
   refine (horn_iff hH).mpr ⟨{ H with ds := H.ds ++ ms, np := H.np.grow ms }, ?_, ?_⟩
@@ -601,7 +601,7 @@ theorem hornGrow_keeps : Keeps C horn.hornGrow horn.hornGrow.call := by
       factsOkB_nodes ok.facts, gateShapedB_size ok.shape (by simp), ?_⟩
     refine hornedB_iff.mpr fun r hr => ok.row_nodes hr (fun i hi => ev_append _ hi) rfl
   · refine Option.some.inj (hr.symm.trans ?_)
-    ev [horn.hornGrow, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15, c70,
+    ev [horn.hornGrow, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15, cMoreNodes,
       moreNodes_run _ (Pieces.rounds_nn ok.nfit)]
 
 include hH in
@@ -610,8 +610,8 @@ theorem hornFacts_keeps : Keeps C horn.hornFacts horn.hornFacts.call := by
   obtain ⟨x, y, rfl, hx, hm⟩ := promised2 ha
   obtain ⟨H, ok, rfl⟩ := (horn_iff hH).mp hx
   obtain ⟨more, rfl⟩ := (facts_ok _).mp hm
-  have c84 : horn.hornFacts.calls[84]? = some horn.newFactOk.call := rfl
-  have c71 : horn.hornFacts.calls[71]? = some horn.moreFacts.call := rfl
+  have cNewFactOk : horn.hornFacts.calls[horn.newFactOk.pos]? = some horn.newFactOk.call := rfl
+  have cMoreFacts : horn.hornFacts.calls[horn.moreFacts.pos]? = some horn.moreFacts.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨⟨w, rfl⟩, hk⟩ := loop_inv (n := more.length)
     (fun k e => (∃ w, e = [hornV H, factsV more, w]) ∧ ∀ i < k, factOkB H.ds (H.fs ++ more) (H.fs.length + i) = true)
@@ -619,7 +619,7 @@ theorem hornFacts_keeps : Keeps C horn.hornFacts horn.hornFacts.call := by
     (by
       rintro k e e' hk ⟨⟨w, rfl⟩, ih⟩ he
       obtain ⟨hq, rfl⟩ := require_some he
-      rw [eval_call c84 (vs := [piecesV nodeV H.np, piecesV factV H.fp, factsV more, .int k])
+      rw [eval_call cNewFactOk (vs := [piecesV nodeV H.np, piecesV factV H.fp, factsV more, .int k])
         (by ev [horn.hornFacts, hornV, get13, get14])] at hq
       have hn := newFactOk_true ok.nfit ok.ffit hk hq
       rw [ok.nall, ok.fall] at hn
@@ -633,7 +633,7 @@ theorem hornFacts_keeps : Keeps C horn.hornFacts horn.hornFacts.call := by
   refine (horn_iff hH).mpr ⟨{ H with fs := H.fs ++ more, fp := H.fp.grow more }, ⟨ok.nfit, Pieces.grow_fit ok.ffit more, ok.nall,
     by rw [Pieces.grow_all, ok.fall], ok.scope, ok.so, ok.gates, ok.forcing, ok.nodes, factsOkB_append ok.facts hf, ok.shape, ok.horned⟩, ?_⟩
   refine Option.some.inj (hr.symm.trans ?_)
-  ev [horn.hornFacts, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15, c71,
+  ev [horn.hornFacts, List.replicate, hornV, get5, get6, get7, get8, get9, get10, get11, get12, get13, get14, get15, cMoreFacts,
     moreFacts_run _ (Pieces.rounds_nn ok.ffit)]
 
 /-! `hornStart` -/
@@ -659,7 +659,7 @@ def startNodes : List Raw := [(0, 0, 0), (0, 0, 0)]
 theorem start_ev (σ : Assignment) : ev (nds startNodes) σ 0 = false ∧ ev (nds startNodes) σ 1 = true := by
   simp [ev, vals, nds, startNodes, next]
 
-variable (hF : C[8]? = some components.Implied.invariant.call)
+variable (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call)
 
 include hH hF in
 theorem hornStart_keeps : Keeps C horn.hornStart horn.hornStart.call := by
@@ -670,8 +670,8 @@ theorem hornStart_keeps : Keeps C horn.hornStart horn.hornStart.call := by
   obtain ⟨forcing, rfl⟩ := (cls_ok _).mp hfo
   obtain ⟨order, rfl⟩ := (ints_ok _).mp hod
   obtain ⟨place, rfl⟩ := (ints_ok _).mp hpl
-  have c72 : horn.hornStart.calls[72]? = some horn.gatesOk.call := rfl
-  have c75 : horn.hornStart.calls[75]? = some horn.forcingOk.call := rfl
+  have cGatesOk : horn.hornStart.calls[horn.gatesOk.pos]? = some horn.gatesOk.call := rfl
+  have cForcingOk : horn.hornStart.calls[horn.forcingOk.pos]? = some horn.forcingOk.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
@@ -691,16 +691,16 @@ theorem hornStart_keeps : Keeps C horn.hornStart horn.hornStart.call := by
   obtain ⟨hq, rfl⟩ := require_some h1
   have hG : 0 ≤ G := by
     apply Classical.byContradiction; intro hG
-    rw [eval_call c72 (vs := [.int n, ints lit, .int G]) (by ev [E, cnfValue]), gatesOk_neg _ _ (by omega)] at hq
+    rw [eval_call cGatesOk (vs := [.int n, ints lit, .int G]) (by ev [E, cnfValue]), gatesOk_neg _ _ (by omega)] at hq
     cases hq
   obtain ⟨G, rfl⟩ := Int.eq_ofNat_of_zero_le hG
-  rw [eval_call c72 (vs := [.int n, ints lit, .int G]) (by ev [E, cnfValue]), gatesOk_run] at hq
+  rw [eval_call cGatesOk (vs := [.int n, ints lit, .int G]) (by ev [E, cnfValue]), gatesOk_run] at hq
   have hg := Value.bool.inj (Option.some.inj hq)
   have hl := (gatesOkB_facts hg).1
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨-, rfl⟩ := require_some h1
   obtain ⟨hq, rfl⟩ := require_some h
-  rw [eval_call c75 (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) (by ev [E]), forcingOk_run hc] at hq
+  rw [eval_call cForcingOk (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) (by ev [E]), forcingOk_run hc] at hq
   have hf := Value.bool.inj (Option.some.inj hq)
   refine (horn_iff hH).mpr ⟨⟨n, cs, S, O, lit, G, forcing, order, place, List.replicate (n + 1) 0, 0, 0, List.replicate (n + 1) 0,
     List.replicate (n + 1) 1, startNodes, [], [⟨0, 0, 0⟩], ⟨[startNodes], [0], 2, 0⟩, ⟨[], [], 0, 0⟩⟩, ?_, ?_⟩

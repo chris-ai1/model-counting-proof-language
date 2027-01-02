@@ -37,10 +37,10 @@ def waysT (n : Nat) (ds : List Raw) (order : List Int) (L : Nat) (t : List Int) 
 theorem waysFrom_run {n : Nat} {ds : List Raw} {order t : List Int} {L : Nat} (hs : shapedB n ds = true)
     (hL : L ≤ order.length) (ho : ∀ v ∈ order, 0 ≤ v) (ht : ∀ a ∈ t, 0 ≤ a ∧ a < ds.length) :
     layers.waysFrom.call [.int n, nodesV ds, ints order, .int L, ints t] = some (.int (waysT n ds order L t)) := by
-  have c0 : layers.waysFrom.calls[0]? = some cnf.assignments.call := rfl
-  have c10 : layers.waysFrom.calls[10]? = some components.restrict.call := rfl
-  have c48 : layers.waysFrom.calls[48]? = some diagrams.values.call := rfl
-  have c110 : layers.waysFrom.calls[110]? = some layers.allFalse.call := rfl
+  have cAssignments : layers.waysFrom.calls[cnf.assignments.pos]? = some cnf.assignments.call := rfl
+  have cRestrict : layers.waysFrom.calls[components.restrict.pos]? = some components.restrict.call := rfl
+  have cValues : layers.waysFrom.calls[diagrams.values.pos]? = some diagrams.values.call := rfl
+  have cAllFalse : layers.waysFrom.calls[layers.allFalse.pos]? = some layers.allFalse.call := rfl
   let E (a b c d e f : Value) : Env := [.int n, nodesV ds, ints order, .int L, ints t, a, b, c, d, e, f]
   obtain ⟨e1, h1, w1, rfl⟩ := loop_total (C := layers.waysFrom.calls) (n := order.length - L) (s := 6)
     (bound := .op2 .add (.op1 .len (.var 2)) (.op2 .mul (.const (.int (-1))) (.var 3)))
@@ -80,24 +80,24 @@ theorem waysFrom_run {n : Nat} {ds : List Raw} {order t : List Int} {L : Nat} (h
       cases hp : p (table n)[k]
       · simp only [p, Bool.and_eq_false_iff, decide_eq_false_iff_not] at hp
         rcases hp with hp | hp
-        · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
+        · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, cRestrict,
             restrict_run hm, row_inj, hp]
           simp [p, hp]
         · have hc : cut n (setN (order.drop L)) (ofRow (table n)[k]) = (table n)[k] ∨ ¬ _ := Classical.em _
           rcases hc with hc | hc
-          · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
-              restrict_run hm, row_inj, hc, c48, values_run hs hl, c110, allFalse_run hv, ea, hp]
+          · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, cRestrict,
+              restrict_run hm, row_inj, hc, cValues, values_run hs hl, cAllFalse, allFalse_run hv, ea, hp]
             simp [p, hp]
-          · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
+          · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, cRestrict,
               restrict_run hm, row_inj, hc]
             simp [p, hc]
       · simp only [p, Bool.and_eq_true, decide_eq_true_eq] at hp
-        ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, c10,
-          restrict_run hm, row_inj, hp.1, c48, values_run hs hl, c110, allFalse_run hv, ea, hp.2]
+        ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, cRestrict,
+          restrict_run hm, row_inj, hp.1, cValues, values_run hs hl, cAllFalse, allFalse_run hv, ea, hp.2]
         simp [p, hp])
   rw [List.take_of_length_le (Nat.le_refl _)] at h2
   refine call_run (seq_run rfl (seq_run h1 (seq_run (e := E (.int (setN (order.drop L) : Nat)) w1 (rowsValue (table n)) (.int 0) (.int 0) (.int 0)) ?_ (seq_run rfl h2)))) ?_
-  · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.exec, noPath, update, Value.put, c0, assignments_run]
+  · ev [E, layers.waysFrom, Stmt.nth, Stmt.drop, Stmt.exec, noPath, update, Value.put, cAssignments, assignments_run]
   · ev [E, layers.waysFrom, waysT]
     rfl
 
@@ -147,7 +147,7 @@ def ChunkIn (ds : List Raw) (order : List Int) (q : RChunk) : Prop :=
 theorem pending_run {n : Nat} {ds : List Raw} {order : List Int} {ch : List RChunk} (hs : shapedB n ds = true)
     (ho : ∀ v ∈ order, 0 ≤ v) (hq : ∀ q ∈ ch, ChunkIn ds order q) :
     layers.pending.call [.int n, nodesV ds, ints order, chunksV ch] = some (.int (pendT n ds order ch)) := by
-  have c111 : layers.pending.calls[111]? = some layers.waysFrom.call := rfl
+  have cWaysFrom : layers.pending.calls[layers.waysFrom.pos]? = some layers.waysFrom.call := rfl
   let E (a b c d : Value) : Env := [.int n, nodesV ds, ints order, chunksV ch, a, b, c, d]
   obtain ⟨e1, h1, w1, w2, w3, rfl⟩ := loop_total (C := layers.pending.calls) (n := ch.length) (s := 5)
     (bound := .op1 .len (.var 3)) (body := (layers.pending.body.nth 1).round) (env := E (.int 0) (.int 0) (.int 0) (.int 0))
@@ -172,7 +172,7 @@ theorem pending_run {n : Nat} {ds : List Raw} {order : List Int} {ch : List RChu
           have es : lget ch[k].states i = ch[k].states[i] := lget_eq hi
           rw [List.range_succ, List.map_append, List.sum_append]
           ev [E, layers.pending, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, chunk0, chunk1, chunk2,
-            get_ints (show i < ch[k].counts.length by omega), get_cls hi, c111, eL, hw, ec, es]
+            get_ints (show i < ch[k].counts.length by omega), get_cls hi, cWaysFrom, eL, hw, ec, es]
           simp [Int.add_assoc])
       refine ⟨_, seq_run ?_ h2, .int k, chunkV ch[k], v1, ?_⟩
       · ev [E, layers.pending, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_chunks hk, eq]
@@ -285,8 +285,8 @@ structure RankedF (n S : Nat) (ds : List Raw) (order rank : List Int) : Prop whe
 theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List Int}
     (h : layers.ranked.call [.int n, .int set, nodesV ds, ints order, ints rank] = some (.bool true)) :
     ∃ S : Nat, set = S ∧ RankedF n S ds order rank := by
-  have c9 : layers.ranked.calls[9]? = some components.has.call := rfl
-  have c47 : layers.ranked.calls[47]? = some diagrams.shaped.call := rfl
+  have cHas : layers.ranked.calls[components.has.pos]? = some components.has.call := rfl
+  have cShaped : layers.ranked.calls[diagrams.shaped.pos]? = some diagrams.shaped.call := rfl
   let E (a5 a6 a7 a8 a9 : Value) : Env := [.int n, .int set, nodesV ds, ints order, ints rank, a5, a6, a7, a8, a9]
   obtain ⟨env, h, hr⟩ := call_some h
   have e0 : [.int n, .int set, nodesV ds, ints order, ints rank] ++ List.replicate layers.ranked.locals (Value.int 0) =
@@ -296,7 +296,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
   obtain ⟨x, hx, rfl⟩ := set_some h1
   obtain rfl : x = .bool (decide (rank.length = n + 1) && shapedB n ds && !decide (set < 0)) :=
     Option.some.inj (hx.symm.trans (by
-      ev [E, c47, shaped_run]
+      ev [E, cShaped, shaped_run]
       have : ((rank.length : Int) = (n : Int) + 1) ↔ rank.length = n + 1 := by omega
       simp only [this]))
   rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
@@ -335,7 +335,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
         obtain ⟨u, hu, rfl⟩ := set_some h1
         have gr := get_ints' (c := rank) (k := m) (by omega)
         obtain rfl : u = .bool (S.testBit m && decide (iget rank m = j)) :=
-          Option.some.inj (hu.symm.trans (by ev [E, em, c9, has_run, gr]))
+          Option.some.inj (hu.symm.trans (by ev [E, em, cHas, has_run, gr]))
         obtain rfl : z = .bool (b && (S.testBit m && decide (iget rank m = j))) := Option.some.inj (hz.symm.trans (by ev [E]))
         refine ⟨b && (S.testBit m && decide (iget rank m = j)), .int j, .int order[j], .bool (S.testBit m && decide (iget rank m = j)),
           w9, by simp [E], fun hb i hi hij => ?_⟩
@@ -361,7 +361,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
       rintro j e e' hj ⟨b, v6, v7, v8, v9, rfl, ih, ih1⟩ h
       rw [show (E (.bool b) v6 v7 v8 v9).set 7 (.int j) = E (.bool b) v6 (.int j) v8 v9 by simp [E]] at h
       rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
-      · have hb : S.testBit j = true := by ev_at hc [E, c9, has_run]; exact hc
+      · have hb : S.testBit j = true := by ev_at hc [E, cHas, has_run]; exact hc
         have gr := get_ints' (c := rank) (k := j) hj
         obtain ⟨e1, h1, h⟩ := seq_some h
         obtain ⟨x, hx, rfl⟩ := set_some h1
@@ -395,7 +395,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
             exact absurd (hc2 (by omega)) (by omega)
           · exact ih1 (by simp at hb'; exact hb'.1)
       · cases h
-        have hb : S.testBit j = false := by ev_at hc [E, c9, has_run]; exact hc
+        have hb : S.testBit j = false := by ev_at hc [E, cHas, has_run]; exact hc
         refine ⟨b, v6, .int j, v8, v9, by simp [E], fun hb' v hv hvn hvb => ?_, ih1⟩
         by_cases e : v = j
         · subst e; rw [hb] at hvb; cases hvb
@@ -423,7 +423,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
         have er1 : rget ds lo = ds[lo] := getD_eq (by omega)
         have er2 : rget ds hi' = ds[hi'] := getD_eq (by omega)
         by_cases hv : S.testBit v = true
-        · ev_at h [E, Stmt.exec, noPath, update, Value.put, c9, has_run, gd, node0, node1, node2, glo, ghi, gv, gl, gh, hv]
+        · ev_at h [E, Stmt.exec, noPath, update, Value.put, cHas, has_run, gd, node0, node1, node2, glo, ghi, gv, gl, gh, hv]
           subst h
           refine ⟨_, .int j, u7, _, nodeV (↑v, ↑lo, ↑hi'), rfl, fun hb i hi hij hi2 => ?_, fun hb => ih1 (by simp at hb; exact hb.1)⟩
           simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hb
@@ -433,7 +433,7 @@ theorem ranked_facts {n : Nat} {set : Int} {ds : List Raw} {order rank : List In
             simp only [Int.toNat_natCast, er1, er2]
             exact ⟨hv, hb.2.1, hb.2.2⟩
           · exact ih hb.1 i hi (by omega) hi2
-        · ev_at h [E, Stmt.exec, noPath, update, Value.put, c9, has_run, gd, node0, node1, node2, glo, ghi, gv, gl, gh, hv]
+        · ev_at h [E, Stmt.exec, noPath, update, Value.put, cHas, has_run, gd, node0, node1, node2, glo, ghi, gv, gl, gh, hv]
           subst h
           exact ⟨false, .int j, u7, .bool false, nodeV (↑v, ↑lo, ↑hi'), rfl, fun hb => absurd hb (by simp),
             fun hb => absurd hb (by simp)⟩

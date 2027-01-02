@@ -68,7 +68,7 @@ theorem projected_count {n : Nat} {cs : List (List Int)} {vs : List Int} (hc : I
 /-- Every library using the component answer and its invariant proves the same projected-count claim.
 The two equalities check that imports preserved both the answer type and the invariant's implementation. -/
 theorem countsProjected {lib : Library} (ok : lib.Admitted) (answer : lib.answer = components.Counted)
-    (inv : lib.calls[24]? = some components.Counted.invariant.call) : CountsProjected lib := by
+    (inv : lib.calls[components.Counted.invariant.pos]? = some components.Counted.invariant.call) : CountsProjected lib := by
   intro cmds input result h
   have valid := check_sound ok h
   rw [answer] at valid

@@ -236,7 +236,7 @@ theorem extendWords_spec {n : Nat} {cs : List (List Int)} {S O V K : Nat} {k : I
   let X : Value := indexValue n cs occ ps pl
   let P : Value := componentValue n cs S O V outer K k
   let B : Value := branchValue lits chosen free hints
-  have c30 : components.extendWords.calls[30]? = some components.gather.call := rfl
+  have cGather : components.extendWords.calls[components.gather.pos]? = some components.gather.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   simp only [show components.extendWords.locals = 11 from rfl, List.replicate, List.cons_append, List.nil_append] at h
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -380,7 +380,7 @@ theorem extendWords_spec {n : Nat} {cs : List (List Int)} {S O V K : Nat} {k : I
   -- new := gather(vs): the new variables
   obtain ⟨N, hN, hNb⟩ := pack_bits hm3.1
   obtain ⟨x, hx, rfl⟩ := set_some h7
-  rw [eval_call c30 (vs := [.list a3]) rfl] at hx
+  rw [eval_call cGather (vs := [.list a3]) rfl] at hx
   have hx : x = .int (N : Nat) := by rw [gather_some (ints_of_words hm3.1) hx, hN]
   subst hx
   have hnew : ∀ x, N.testBit x = true ↔ x ∈ newVars lits chosen free := fun x => (hNb x).trans (hm3.2.2 x)
@@ -412,12 +412,12 @@ theorem extendWords_spec {n : Nat} {cs : List (List Int)} {S O V K : Nat} {k : I
   have hg : ∀ y, components.gather.call [.list a5] = some y → y = .int (G : Nat) := fun y hy => by
     rw [gather_some (ints_of_words ha5.1) hy, hG]
   cases hc : components.gather.call [.list a5] with
-  | none => simp [components.extendWords, Expr.eval, c30, hc, P, fields (n : Int) cs S O V outer K k, op_push, op_join] at hr
+  | none => simp [components.extendWords, Expr.eval, cGather, hc, P, fields (n : Int) cs S O V outer K k, op_push, op_join] at hr
   | some y =>
     cases hg y hc
     refine ⟨V ||| N, K ||| G, k * (2 ^ t : Nat), ?_, ?_⟩
     · refine Option.some.inj (hr.symm.trans ?_)
-      simp [components.extendWords, Expr.eval, c30, hc, P, fields (n : Int) cs S O V outer K k, extendedValue, op_push, op_mul, op_bit, op_join]
+      simp [components.extendWords, Expr.eval, cGather, hc, P, fields (n : Int) cs S O V outer K k, extendedValue, op_push, op_mul, op_bit, op_join]
     · refine ⟨hr1, hr2, hr3, hm3.2.1, fun x hx => ?_, ?_, ⟨G, rfl, fun i c hi hb => ha5.2 i ((hGb i).mp hb) c hi⟩, ?_⟩
       · have := congrArg (·.testBit x) hVN
         simp only [Nat.testBit_and, Nat.zero_testBit, (hnew x).mpr hx, Bool.and_true] at this

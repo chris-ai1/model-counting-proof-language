@@ -145,7 +145,7 @@ theorem wellFormed_run (n : Int) (cs : List (List Int)) : cnf.wellFormed.call [c
     fun w h => call_run (seq_run ?_ h) rfl
   · exact places
   · ev []
-  · intro k h b; ev [get_cls h, show cnf.wellFormed.calls[1]? = some cnf.inScope.call from rfl, inScope_run]
+  · intro k h b; ev [get_cls h, show cnf.wellFormed.calls[cnf.inScope.pos]? = some cnf.inScope.call from rfl, inScope_run]
   · rw [exec_put]; ev [cnf.wellFormed, List.replicate]
 
 variable {n : Nat}
@@ -168,7 +168,7 @@ theorem clauseHolds_run {r : List Bool} {c : List Int} (hr : r.length = n + 1) (
   · exact places
   · ev []
   · intro k h b
-    ev [get_ints h, show cnf.clauseHolds.calls[3]? = some cnf.litHolds.call from rfl, litHolds_run hr (hc _ (List.getElem_mem h)).2]
+    ev [get_ints h, show cnf.clauseHolds.calls[cnf.litHolds.pos]? = some cnf.litHolds.call from rfl, litHolds_run hr (hc _ (List.getElem_mem h)).2]
 
 theorem holds_run {r : List Bool} {cs : List (List Int)} (hr : r.length = n + 1) (hc : InScope n cs) :
     cnf.holds.call [cls cs, rowValue r] = some (.bool (cnf (ofRow r) cs)) := by
@@ -177,7 +177,7 @@ theorem holds_run {r : List Bool} {cs : List (List Int)} (hr : r.length = n + 1)
   · exact places
   · ev []
   · intro k h b
-    ev [get_cls h, show cnf.holds.calls[4]? = some cnf.clauseHolds.call from rfl, clauseHolds_run hr (hc _ (List.getElem_mem h))]
+    ev [get_cls h, show cnf.holds.calls[cnf.clauseHolds.pos]? = some cnf.clauseHolds.call from rfl, clauseHolds_run hr (hc _ (List.getElem_mem h))]
 
 theorem count_run {cs : List (List Int)} (hc : InScope n cs) :
     cnf.count.call [cnfValue n cs] = some (.int ((table n).countP fun r => cnf (ofRow r) cs)) := by
@@ -186,8 +186,8 @@ theorem count_run {cs : List (List Int)} (hc : InScope n cs) :
   · exact places
   · ev []
   · intro k h a
-    ev [get_rows h, show cnf.count.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length (List.getElem_mem h)) hc]
-  · rw [exec_put]; ev [cnf.count, List.replicate, show cnf.count.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+    ev [get_rows h, show cnf.count.calls[cnf.holds.pos]? = some cnf.holds.call from rfl, holds_run (table_length (List.getElem_mem h)) hc]
+  · rw [exec_put]; ev [cnf.count, List.replicate, show cnf.count.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
 
 theorem entails_run {cs ds : List (List Int)} (hc : InScope n cs) (hd : InScope n ds) :
     cnf.entails.call [cnfValue n cs, cls ds] = some (.bool ((table n).all fun r => !cnf (ofRow r) cs || cnf (ofRow r) ds)) := by
@@ -197,8 +197,8 @@ theorem entails_run {cs ds : List (List Int)} (hc : InScope n cs) (hd : InScope 
   · exact places
   · ev []
   · intro k h a
-    ev [get_rows h, show cnf.entails.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length (List.getElem_mem h)) hc,
+    ev [get_rows h, show cnf.entails.calls[cnf.holds.pos]? = some cnf.holds.call from rfl, holds_run (table_length (List.getElem_mem h)) hc,
       holds_run (table_length (List.getElem_mem h)) hd]
-  · rw [exec_put]; ev [cnf.entails, List.replicate, show cnf.entails.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+  · rw [exec_put]; ev [cnf.entails, List.replicate, show cnf.entails.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
 
 end Cert.Cnf

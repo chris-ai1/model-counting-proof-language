@@ -144,8 +144,8 @@ theorem defined_run {n : Nat} {lit : List Int} {K : Nat} {func : List Int} {ns :
     (hb : b.length = n + 1) (hl : ∀ v < lit.length, (iget lit v).natAbs ≤ n ∧ v < func.length ∧ 0 ≤ iget func v ∧ iget func v < ns.length) :
     horn.defined.call [ints lit, .int K, ints func, rowValue (vals ns σ), rowValue b] =
       some (.bool (definedB lit K func ns σ (ofRow b))) := by
-  have c9 : horn.defined.calls[9]? = some components.has.call := rfl
-  have c3 : horn.defined.calls[3]? = some cnf.litHolds.call := rfl
+  have cHas : horn.defined.calls[components.has.pos]? = some components.has.call := rfl
+  have cLitHolds : horn.defined.calls[cnf.litHolds.pos]? = some cnf.litHolds.call := rfl
   obtain ⟨env, h1, hp⟩ := loop_acc (C := horn.defined.calls) (n := lit.length) (s := 6) (bound := .op1 .len (.var 0))
     (body := (horn.defined.body.nth 1).round)
     (env := [ints lit, .int K, ints func, rowValue (vals ns σ), rowValue b, .bool true, .int 0])
@@ -156,10 +156,10 @@ theorem defined_run {n : Nat} {lit : List Int} {K : Nat} {func : List Int} {ns :
       obtain ⟨h1, h2, h3, h4⟩ := hl v hv
       refine ⟨_, ?_, .int v, rfl⟩
       cases hk : K.testBit v
-      · ev [horn.defined, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, c9, has_run, hk, get_ints' hv,
+      · ev [horn.defined, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, cHas, has_run, hk, get_ints' hv,
           get_ints' h2]
-      · ev [horn.defined, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, c9, has_run, hk, get_ints' hv,
-          get_ints' h2, get_vals_int σ h3 h4, c3, litHolds_run hb h1])
+      · ev [horn.defined, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, cHas, has_run, hk, get_ints' hv,
+          get_ints' h2, get_vals_int σ h3 h4, cLitHolds, litHolds_run hb h1])
   obtain ⟨w, rfl⟩ := hp
   refine call_run (seq_run rfl h1) ?_
   rw [fold_and]; ev [horn.defined, definedB]
@@ -169,7 +169,7 @@ def fixedB (fix : List Int) (σ : Assignment) : Bool :=
 
 theorem fixed_run {n : Nat} {fix : List Int} {a : List Bool} (ha : a.length = n + 1) (hf : ∀ v < fix.length, (iget fix v).natAbs ≤ n) :
     horn.fixed.call [ints fix, rowValue a] = some (.bool (fixedB fix (ofRow a))) := by
-  have c3 : horn.fixed.calls[3]? = some cnf.litHolds.call := rfl
+  have cLitHolds : horn.fixed.calls[cnf.litHolds.pos]? = some cnf.litHolds.call := rfl
   obtain ⟨env, h1, hp⟩ := loop_acc (C := horn.fixed.calls) (n := fix.length) (s := 3) (bound := .op1 .len (.var 0))
     (body := (horn.fixed.body.nth 1).round)
     (env := [ints fix, rowValue a, .bool true, .int 0])
@@ -180,7 +180,7 @@ theorem fixed_run {n : Nat} {fix : List Int} {a : List Bool} (ha : a.length = n 
       refine ⟨_, ?_, .int v, rfl⟩
       by_cases h0 : iget fix v = 0
       · ev [horn.fixed, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints' hv, h0]
-      · ev [horn.fixed, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints' hv, h0, c3,
+      · ev [horn.fixed, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints' hv, h0, cLitHolds,
           litHolds_run ha (hf v hv)])
   obtain ⟨w, rfl⟩ := hp
   refine call_run (seq_run rfl h1) ?_
@@ -192,7 +192,7 @@ def boundedB (lit up : List Int) (ns : List Nd) (σ : Assignment) : Bool :=
 theorem bounded_run {n : Nat} {lit up : List Int} {ns : List Nd} {a : List Bool} (ha : a.length = n + 1)
     (hl : ∀ v < lit.length, (iget lit v).natAbs ≤ n ∧ v < up.length ∧ 0 ≤ iget up v ∧ iget up v < ns.length) :
     horn.bounded.call [ints lit, ints up, rowValue (vals ns (ofRow a)), rowValue a] = some (.bool (boundedB lit up ns (ofRow a))) := by
-  have c3 : horn.bounded.calls[3]? = some cnf.litHolds.call := rfl
+  have cLitHolds : horn.bounded.calls[cnf.litHolds.pos]? = some cnf.litHolds.call := rfl
   obtain ⟨env, h1, hp⟩ := loop_acc (C := horn.bounded.calls) (n := lit.length) (s := 5) (bound := .op1 .len (.var 0))
     (body := (horn.bounded.body.nth 1).round)
     (env := [ints lit, ints up, rowValue (vals ns (ofRow a)), rowValue a, .bool true, .int 0])
@@ -204,7 +204,7 @@ theorem bounded_run {n : Nat} {lit up : List Int} {ns : List Nd} {a : List Bool}
       refine ⟨_, ?_, .int v, rfl⟩
       by_cases h0 : iget lit v = 0
       · ev [horn.bounded, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints' hv, h0]
-      · ev [horn.bounded, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints' hv, h0, c3,
+      · ev [horn.bounded, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_ints' hv, h0, cLitHolds,
           litHolds_run ha h1, get_ints' h2, get_vals_int _ h3 h4])
   obtain ⟨w, rfl⟩ := hp
   refine call_run (seq_run rfl h1) ?_
@@ -219,7 +219,7 @@ theorem partsHold_run {n : Nat} {cs : List (List Int)} (hc : InScope n cs) {ps :
     (hp : ∀ p < ps.length, 0 ≤ (pget ps p).vars ∧ 0 ≤ (pget ps p).clauseSet ∧ 0 ≤ (pget ps p).bad ∧ (pget ps p).bad < ns.length) :
     horn.partsHold.call [cnfValue n cs, partsV ps, rowValue (vals ns σ), rowValue b, .bool model, .bool gone] =
       some (.bool (partsHoldB cs ps ns σ (ofRow b) model gone)) := by
-  have c13 : horn.partsHold.calls[13]? = some components.settled.call := rfl
+  have cSettled : horn.partsHold.calls[components.settled.pos]? = some components.settled.call := rfl
   obtain ⟨env, h1, hq⟩ := loop_acc (C := horn.partsHold.calls) (n := ps.length) (s := 7) (bound := .op1 .len (.var 1))
     (body := (horn.partsHold.body.nth 1).round)
     (env := [cnfValue n cs, partsV ps, rowValue (vals ns σ), rowValue b, .bool model, .bool gone, .bool true, .int 0, .int 0])
@@ -234,7 +234,7 @@ theorem partsHold_run {n : Nat} {cs : List (List Int)} (hc : InScope n cs) {ps :
       refine ⟨_, ?_, .int p, partV (pget ps p), rfl⟩
       have hs := settled_run (V := V) (K := K) hb hc
       ev [horn.partsHold, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_parts hp', part0, part1, part2,
-        get_vals_int σ h3 h4, c13, hV, hK, hs]
+        get_vals_int σ h3 h4, cSettled, hV, hK, hs]
       simp [Bool.and_assoc])
   obtain ⟨w, x, rfl⟩ := hq
   refine call_run (seq_run rfl h1) ?_
@@ -255,14 +255,14 @@ theorem horned_run {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {
     (hsh : gateShapedB n lit fix out func up ds.length ps = true) :
     horn.horned.call [cnfValue n cs, ints lit, cls forcing, ints order, ints fix, .int out, .int K, ints func, ints up, nodesV ds, partsV ps] =
       some (.bool (hornedB n cs lit forcing order place fix out K func up ds ps)) := by
-  have c0 : horn.horned.calls[0]? = some cnf.assignments.call := rfl
-  have c48 : horn.horned.calls[48]? = some diagrams.values.call := rfl
-  have c5 : horn.horned.calls[5]? = some cnf.holds.call := rfl
-  have c78 : horn.horned.calls[78]? = some horn.least.call := rfl
-  have c88 : horn.horned.calls[88]? = some horn.bounded.call := rfl
-  have c87 : horn.horned.calls[87]? = some horn.fixed.call := rfl
-  have c86 : horn.horned.calls[86]? = some horn.defined.call := rfl
-  have c89 : horn.horned.calls[89]? = some horn.partsHold.call := rfl
+  have cAssignments : horn.horned.calls[cnf.assignments.pos]? = some cnf.assignments.call := rfl
+  have cValues : horn.horned.calls[diagrams.values.pos]? = some diagrams.values.call := rfl
+  have cHolds : horn.horned.calls[cnf.holds.pos]? = some cnf.holds.call := rfl
+  have cLeast : horn.horned.calls[horn.least.pos]? = some horn.least.call := rfl
+  have cBounded : horn.horned.calls[horn.bounded.pos]? = some horn.bounded.call := rfl
+  have cFixed : horn.horned.calls[horn.fixed.pos]? = some horn.fixed.call := rfl
+  have cDefined : horn.horned.calls[horn.defined.pos]? = some horn.defined.call := rfl
+  have cPartsHold : horn.horned.calls[horn.partsHold.pos]? = some horn.partsHold.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts hg
   obtain ⟨hfl, -, ho, hcl⟩ := forcingOkB_facts hf
   obtain ⟨-, hfx, hfn, hup, -, hout, hv, hp⟩ := gateShapedB_facts hsh
@@ -298,13 +298,13 @@ theorem horned_run {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {
         obtain ⟨a1, a2, a3, a4⟩ := hp p hp'
         exact ⟨a1, a2, a3, by simpa using a4⟩)
       rw [hbe] at hdef hph
-      ev [E, horn.horned, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, hrk, c48, values_run hs hr,
-        c5, holds_run hr hc, hvo, c78, hbl, c88, hbnd, c87, hfix, c86, hdef, c89, hph, F, rowB, Gt, Bool.and_assoc])
+      ev [E, horn.horned, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, hrk, cValues, values_run hs hr,
+        cHolds, holds_run hr hc, hvo, cLeast, hbl, cBounded, hbnd, cFixed, hfix, cDefined, hdef, cPartsHold, hph, F, rowB, Gt, Bool.and_assoc])
   obtain ⟨b, c, d, f, g, h, rfl⟩ := hq
   rw [List.take_length] at h1
   refine call_run (seq_run (e := E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)) ?_
     (seq_run (e := E (.bool true) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)) ?_ h1)) ?_
-  · rw [exec_put]; ev [E, horn.horned, List.replicate, c0, assignments_run]
+  · rw [exec_put]; ev [E, horn.horned, List.replicate, cAssignments, assignments_run]
   · rw [exec_put]; ev [E]
   · ev [E, horn.horned, hornedB]
     rfl

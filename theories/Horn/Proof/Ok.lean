@@ -59,18 +59,18 @@ variable {C : Calls}
 theorem nodesR_ok (v : Value) : horn.Nodes.Ok C v ↔ ∃ p, v = piecesV nodeV p := pieces_ok node_ok v
 theorem factsR_ok (v : Value) : horn.Facts.Ok C v ↔ ∃ p, v = piecesV factV p := pieces_ok fact_ok v
 
-theorem horn_iff (hC : C[91]? = some horn.Horn.invariant.call) {v : Value} : horn.Horn.Ok C v ↔ IsHorn v := by
-  have c2 : horn.Horn.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c66 : horn.Horn.invariant.calls[66]? = some horn.nodeList.call := rfl
-  have c67 : horn.Horn.invariant.calls[67]? = some horn.factList.call := rfl
-  have c68 : horn.Horn.invariant.calls[68]? = some horn.nodesFit.call := rfl
-  have c69 : horn.Horn.invariant.calls[69]? = some horn.factsFit.call := rfl
-  have c72 : horn.Horn.invariant.calls[72]? = some horn.gatesOk.call := rfl
-  have c75 : horn.Horn.invariant.calls[75]? = some horn.forcingOk.call := rfl
-  have c79 : horn.Horn.invariant.calls[79]? = some horn.nodesOk.call := rfl
-  have c81 : horn.Horn.invariant.calls[81]? = some horn.factsOk.call := rfl
-  have c85 : horn.Horn.invariant.calls[85]? = some horn.gateShaped.call := rfl
-  have c90 : horn.Horn.invariant.calls[90]? = some horn.horned.call := rfl
+theorem horn_iff (hC : C[horn.Horn.invariant.pos]? = some horn.Horn.invariant.call) {v : Value} : horn.Horn.Ok C v ↔ IsHorn v := by
+  have cWellFormed : horn.Horn.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cNodeList : horn.Horn.invariant.calls[horn.nodeList.pos]? = some horn.nodeList.call := rfl
+  have cFactList : horn.Horn.invariant.calls[horn.factList.pos]? = some horn.factList.call := rfl
+  have cNodesFit : horn.Horn.invariant.calls[horn.nodesFit.pos]? = some horn.nodesFit.call := rfl
+  have cFactsFit : horn.Horn.invariant.calls[horn.factsFit.pos]? = some horn.factsFit.call := rfl
+  have cGatesOk : horn.Horn.invariant.calls[horn.gatesOk.pos]? = some horn.gatesOk.call := rfl
+  have cForcingOk : horn.Horn.invariant.calls[horn.forcingOk.pos]? = some horn.forcingOk.call := rfl
+  have cNodesOk : horn.Horn.invariant.calls[horn.nodesOk.pos]? = some horn.nodesOk.call := rfl
+  have cFactsOk : horn.Horn.invariant.calls[horn.factsOk.pos]? = some horn.factsOk.call := rfl
+  have cGateShaped : horn.Horn.invariant.calls[horn.gateShaped.pos]? = some horn.gateShaped.call := rfl
+  have cHorned : horn.Horn.invariant.calls[horn.horned.pos]? = some horn.horned.call := rfl
   constructor
   · rintro ⟨⟨x1, _, rfl, hF, x2, _, e1, ⟨S, rfl⟩, x3, _, e2, ⟨O, rfl⟩, x4, _, e3, hlit, x5, _, e4, ⟨G, rfl⟩, x6, _, e5, hforcing, x7, _, e6, horder, x8, _, e7, hplace, x9, _, e8, hfix, x10, _, e9, ⟨out, rfl⟩, x11, _, e10, ⟨K, rfl⟩, x12, _, e11, hfunc, x13, _, e12, hup, x14, _, e13, hds, x15, _, e14, hfs, x16, _, e15, hps, e16⟩, _, _, hr, e17, h⟩
     cases e1; cases e2; cases e3; cases e4; cases e5; cases e6; cases e7; cases e8; cases e9; cases e10; cases e11; cases e12; cases e13; cases e14; cases e15; cases e16; cases e17;
@@ -99,44 +99,44 @@ theorem horn_iff (hC : C[91]? = some horn.Horn.invariant.call) {v : Value} : hor
     obtain ⟨h, h4⟩ := and_true h
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h2)
     obtain ⟨O, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h3)
     have hSO := subset_some h4 rfl rfl
     have hG : 0 ≤ G := by
       apply Classical.byContradiction; intro hG
-      rw [eval_call c72 (vs := [.int n, ints lit, .int G]) (by ev [cnfValue]), gatesOk_neg _ _ (by omega)] at h5
+      rw [eval_call cGatesOk (vs := [.int n, ints lit, .int G]) (by ev [cnfValue]), gatesOk_neg _ _ (by omega)] at h5
       cases h5
     obtain ⟨G, rfl⟩ := Int.eq_ofNat_of_zero_le hG
-    rw [eval_call c72 (vs := [.int n, ints lit, .int G]) (by ev [cnfValue]), gatesOk_run] at h5
+    rw [eval_call cGatesOk (vs := [.int n, ints lit, .int G]) (by ev [cnfValue]), gatesOk_run] at h5
     have hg := Value.bool.inj (Option.some.inj h5)
     have hl := (gatesOkB_facts hg).1
-    rw [eval_call c75 (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) rfl, forcingOk_run hc] at h6
+    rw [eval_call cForcingOk (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) rfl, forcingOk_run hc] at h6
     have hf := Value.bool.inj (Option.some.inj h6)
-    rw [eval_call c68 (vs := [piecesV nodeV np]) rfl, nodesFit_run] at h7
+    rw [eval_call cNodesFit (vs := [piecesV nodeV np]) rfl, nodesFit_run] at h7
     have hnf := Value.bool.inj (Option.some.inj h7)
-    rw [eval_call c69 (vs := [piecesV factV fp]) rfl, factsFit_run] at h8
+    rw [eval_call cFactsFit (vs := [piecesV factV fp]) rfl, factsFit_run] at h8
     have hff := Value.bool.inj (Option.some.inj h8)
-    rw [eval_call c79 (vs := [.int n, ints lit, nodesV np.all, .int (0 : Nat)]) (by ev [cnfValue, c66, nodeList_run]), nodesOk_run hl] at h9
+    rw [eval_call cNodesOk (vs := [.int n, ints lit, nodesV np.all, .int (0 : Nat)]) (by ev [cnfValue, cNodeList, nodeList_run]), nodesOk_run hl] at h9
     have hn := Value.bool.inj (Option.some.inj h9)
-    rw [eval_call c81 (vs := [nodesV np.all, factsV fp.all, .int (0 : Nat)]) (by ev [c66, nodeList_run, c67, factList_run]),
+    rw [eval_call cFactsOk (vs := [nodesV np.all, factsV fp.all, .int (0 : Nat)]) (by ev [cNodeList, nodeList_run, cFactList, factList_run]),
       factsOk_run (by omega)] at h10
     have hfa := Value.bool.inj (Option.some.inj h10)
     have hsz := Pieces.size_eq hnf
     have hOK : 0 ≤ out ∧ 0 ≤ K := by
       apply Classical.byContradiction; intro hneg
-      rw [eval_call c85 (vs := [.int n, ints lit, ints fix, .int out, .int K, ints func, ints up, .int np.size, partsV ps])
+      rw [eval_call cGateShaped (vs := [.int n, ints lit, ints fix, .int out, .int K, ints func, ints up, .int np.size, partsV ps])
         (by ev [cnfValue, piecesV]), gateShaped_neg _ _ _ _ _ _ _ (by omega)] at h11
       cases h11
     obtain ⟨out, rfl⟩ := Int.eq_ofNat_of_zero_le hOK.1
     obtain ⟨K, rfl⟩ := Int.eq_ofNat_of_zero_le hOK.2
-    rw [eval_call c85 (vs := [.int n, ints lit, ints fix, .int out, .int K, ints func, ints up, .int (np.all.length : Nat), partsV ps])
+    rw [eval_call cGateShaped (vs := [.int n, ints lit, ints fix, .int out, .int K, ints func, ints up, .int (np.all.length : Nat), partsV ps])
       (by ev [cnfValue, piecesV, hsz]), gateShaped_run] at h11
     have hsh := Value.bool.inj (Option.some.inj h11)
     have hs := nodesOkB_shaped hn (gateShapedB_facts hsh).2.2.2.2.1
-    rw [eval_call c90 (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints fix, .int out, .int K, ints func, ints up, nodesV np.all,
-      partsV ps]) (by ev [c66, nodeList_run]), horned_run (place := place) hc hg hf hs hsh] at h12
+    rw [eval_call cHorned (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints fix, .int out, .int K, ints func, ints up, nodesV np.all,
+      partsV ps]) (by ev [cNodeList, nodeList_run]), horned_run (place := place) hc hg hf hs hsh] at h12
     exact ⟨⟨n, cs, S, O, lit, G, forcing, order, place, fix, out, K, func, up, np.all, fp.all, ps, np, fp⟩,
       ⟨hnf, hff, rfl, rfl, hc, hSO, hg, hf, hn, hfa, hsh, Value.bool.inj (Option.some.inj h12)⟩, rfl⟩
   · rintro ⟨⟨n, cs, S, O, lit, G, forcing, order, place, fix, out, K, func, up, ds, fs, ps, np, fp⟩,
@@ -148,24 +148,24 @@ theorem horn_iff (hC : C[91]? = some horn.Horn.invariant.call) {v : Value} : hor
     have hsz := Pieces.size_eq hnf
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (cls_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (ints_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (nodesR_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (factsR_ok _).mpr ⟨_, rfl⟩, _, _, rfl, (parts_ok _).mpr ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval ?_ ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact subset_eval hSO rfl rfl
-    · rw [eval_call c72 (vs := [.int n, ints lit, .int G]) (by ev [cnfValue]), gatesOk_run, hg]
-    · rw [eval_call c75 (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) rfl, forcingOk_run hc, hf]
-    · rw [eval_call c68 (vs := [piecesV nodeV np]) rfl, nodesFit_run, hnf]
-    · rw [eval_call c69 (vs := [piecesV factV fp]) rfl, factsFit_run, hff]
-    · rw [eval_call c79 (vs := [.int n, ints lit, nodesV np.all, .int (0 : Nat)]) (by ev [cnfValue, c66, nodeList_run]), nodesOk_run hl]
+    · rw [eval_call cGatesOk (vs := [.int n, ints lit, .int G]) (by ev [cnfValue]), gatesOk_run, hg]
+    · rw [eval_call cForcingOk (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints place]) rfl, forcingOk_run hc, hf]
+    · rw [eval_call cNodesFit (vs := [piecesV nodeV np]) rfl, nodesFit_run, hnf]
+    · rw [eval_call cFactsFit (vs := [piecesV factV fp]) rfl, factsFit_run, hff]
+    · rw [eval_call cNodesOk (vs := [.int n, ints lit, nodesV np.all, .int (0 : Nat)]) (by ev [cnfValue, cNodeList, nodeList_run]), nodesOk_run hl]
       exact congrArg _ (congrArg _ hn)
-    · rw [eval_call c81 (vs := [nodesV np.all, factsV fp.all, .int (0 : Nat)]) (by ev [c66, nodeList_run, c67, factList_run]),
+    · rw [eval_call cFactsOk (vs := [nodesV np.all, factsV fp.all, .int (0 : Nat)]) (by ev [cNodeList, nodeList_run, cFactList, factList_run]),
         factsOk_run (by omega)]
       exact congrArg _ (congrArg _ hfa)
-    · rw [eval_call c85 (vs := [.int n, ints lit, ints fix, .int out, .int K, ints func, ints up, .int (np.all.length : Nat), partsV ps])
+    · rw [eval_call cGateShaped (vs := [.int n, ints lit, ints fix, .int out, .int K, ints func, ints up, .int (np.all.length : Nat), partsV ps])
         (by ev [cnfValue, piecesV, hsz]), gateShaped_run]
       exact congrArg _ (congrArg _ hsh)
-    · rw [eval_call c90 (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints fix, .int out, .int K, ints func, ints up, nodesV np.all,
-        partsV ps]) (by ev [c66, nodeList_run]), horned_run (place := place) hc hg hf hs hsh]
+    · rw [eval_call cHorned (vs := [cnfValue n cs, ints lit, cls forcing, ints order, ints fix, .int out, .int K, ints func, ints up, nodesV np.all,
+        partsV ps]) (by ev [cNodeList, nodeList_run]), horned_run (place := place) hc hg hf hs hsh]
       exact congrArg _ (congrArg _ hh)
 
 end Cert.Horn

@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Clauses.Proof.Meaning
 import Count.Proof.Admitted
 /-
@@ -84,7 +85,7 @@ theorem covered_ok {list exception into : Expr} {a b c d j f w y : Value} {xs : 
 
 /-! `C`: any library that starts with the functions of `clauses.lib`. -/
 
-theorem follows_arg (hF : C[11]? = some clauses.Follows.invariant.call) {ks v vs}
+theorem follows_arg (hF : C[clauses.Follows.invariant.pos]? = some clauses.Follows.invariant.call) {ks v vs}
     (h : Promised C (clauses.Follows :: ks) (v :: vs)) : IsFollows v ∧ Promised C ks vs :=
   ⟨(follows_iff hF).mp h.1, h.2⟩
 
@@ -114,7 +115,7 @@ theorem and_some {a b : Expr} {env} (h : (Expr.op2 .and a b).eval C env = some (
   | .int _, .list _ => cases h
   | .list _, _ => cases h
 
-theorem pick_ok (hC : C[11]? = some clauses.Follows.invariant.call) : Keeps C clauses.pick clauses.pick.call := by
+theorem pick_ok (hC : C[clauses.Follows.invariant.pos]? = some clauses.Follows.invariant.call) : Keeps C clauses.pick clauses.pick.call := by
   intro args v ha h
   refine (follows_iff hC).mpr ?_
   match args, ha with
@@ -185,7 +186,7 @@ theorem half {F : Formula} {a c : List Lit} {l : Lit} (h : ∀ σ, F.holds σ �
     cases Lit.value_inj e
     exact holds_of_mem hl' hs
 
-theorem resolve_ok (hC : C[11]? = some clauses.Follows.invariant.call) :
+theorem resolve_ok (hC : C[clauses.Follows.invariant.pos]? = some clauses.Follows.invariant.call) :
     Keeps C clauses.resolve clauses.resolve.call := by
   intro args v ha h
   refine (follows_iff hC).mpr ?_
@@ -243,7 +244,7 @@ theorem same_count {F G : Formula} (hs : F.size = G.size) (h : ∀ σ, F.holds �
 
 theorem and_absorb {a b : Bool} (h : a = true → b = true) : (a && b) = a := by cases a <;> simp_all
 
-theorem add_ok (k4 : C[4]? = some count.Counted.invariant.call) (hC : C[11]? = some clauses.Follows.invariant.call) :
+theorem add_ok (k4 : C[count.Counted.invariant.pos]? = some count.Counted.invariant.call) (hC : C[clauses.Follows.invariant.pos]? = some clauses.Follows.invariant.call) :
     Keeps C clauses.add clauses.add.call := by
   intro args v ha h
   refine (counted_iff k4).mpr ?_
@@ -271,7 +272,7 @@ theorem add_ok (k4 : C[4]? = some count.Counted.invariant.call) (hC : C[11]? = s
       refine (Option.some.inj hr).symm.trans ?_
       simp [Formula.value, clausesValue, clauseValue, G]
 
-theorem drop_ok (k4 : C[4]? = some count.Counted.invariant.call) (hC : C[11]? = some clauses.Follows.invariant.call) :
+theorem drop_ok (k4 : C[count.Counted.invariant.pos]? = some count.Counted.invariant.call) (hC : C[clauses.Follows.invariant.pos]? = some clauses.Follows.invariant.call) :
     Keeps C clauses.drop clauses.drop.call := by
   intro args v ha h
   refine (counted_iff k4).mpr ?_
@@ -349,19 +350,13 @@ theorem drop_ok (k4 : C[4]? = some count.Counted.invariant.call) (hC : C[11]? = 
     rw [← this]
     exact (Option.some.inj hr).symm
 
+theorem has_count : Imports count.lib clauses.lib id := Library.imports_ok (by decide +kernel)
+
 theorem admitted : clauses.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 10 | 11 | 12 => cases hf; cases hc
-  | 5 => cases hf; cases hr; exact empty_ok rfl
-  | 6 => cases hf; cases hr; exact free_ok rfl
-  | 7 => cases hf; cases hr; exact forced_ok rfl
-  | 8 => cases hf; cases hr; exact merge_ok rfl
-  | 9 => cases hf; cases hr; exact permute_ok rfl
-  | 13 => cases hf; cases hr; exact pick_ok rfl
-  | 14 => cases hf; cases hr; exact resolve_ok rfl
-  | 15 => cases hf; cases hr; exact add_ok rfl rfl
-  | 16 => cases hf; cases hr; exact drop_ok rfl rfl
-  | _ + 17 => cases hf
+  admitted_by clauses after count by fun _ h => has_count.admitted Count.admitted h with
+    | pick => pick_ok rfl
+    | resolve => resolve_ok rfl
+    | add => add_ok rfl rfl
+    | drop => drop_ok rfl rfl
 
 end Cert.Clauses

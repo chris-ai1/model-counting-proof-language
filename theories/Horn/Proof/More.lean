@@ -22,14 +22,14 @@ theorem fget_append_right {fs more : List RFact} {i : Nat} (h : fs.length ≤ i)
 theorem factOf_some {fp : Pieces RFact} (hf : fp.fit = true) {more : List RFact} {i : Int} {y : Value}
     (h : horn.factOf.call [piecesV factV fp, factsV more, .int i] = some y) :
     ∃ k : Nat, i = k ∧ k < fp.all.length + more.length ∧ y = factV (fget (fp.all ++ more) k) := by
-  have c65 : horn.factOf.calls[65]? = some horn.factAt.call := rfl
+  have cFactAt : horn.factOf.calls[horn.factAt.pos]? = some horn.factAt.call := rfl
   have hsz := Pieces.size_eq hf
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, -, rfl⟩ := set_some h1
   rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
   · obtain ⟨x, hx, rfl⟩ := set_some h
-    rw [eval_call c65 (vs := [piecesV factV fp, .int i]) (by ev [horn.factOf, List.replicate])] at hx
+    rw [eval_call cFactAt (vs := [piecesV factV fp, .int i]) (by ev [horn.factOf, List.replicate])] at hx
     obtain ⟨k, rfl, hk, rfl⟩ := factAt_some hf hx
     refine ⟨k, rfl, by omega, ?_⟩
     ev_at hr [horn.factOf, List.replicate]
@@ -56,9 +56,9 @@ theorem side_run (ds : List Raw) (a : Nat) (v : Int) (t : Bool) :
 theorem newFactOk_true {np : Pieces Raw} {fp : Pieces RFact} (hnf : np.fit = true) (hff : fp.fit = true) {more : List RFact} {k : Nat}
     (hk : k < more.length) (h : horn.newFactOk.call [piecesV nodeV np, piecesV factV fp, factsV more, .int k] = some (.bool true)) :
     factOkB np.all (fp.all ++ more) (fp.all.length + k) = true := by
-  have c82 : horn.newFactOk.calls[82]? = some horn.factOf.call := rfl
-  have c64 : horn.newFactOk.calls[64]? = some horn.nodeAt.call := rfl
-  have c83 : horn.newFactOk.calls[83]? = some horn.side.call := rfl
+  have cFactOf : horn.newFactOk.calls[horn.factOf.pos]? = some horn.factOf.call := rfl
+  have cNodeAt : horn.newFactOk.calls[horn.nodeAt.pos]? = some horn.nodeAt.call := rfl
+  have cSide : horn.newFactOk.calls[horn.side.pos]? = some horn.side.call := rfl
   have hns := Pieces.size_eq hnf
   have hfs := Pieces.size_eq hff
   have gs := get_facts hk
@@ -110,23 +110,23 @@ theorem newFactOk_true {np : Pieces Raw} {fp : Pieces RFact} (hnf : np.fit = tru
         ev_at h [horn.newFactOk, Stmt.exec, noPath, update, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6, hv, hfs, pieces_size, hb]
         obtain ⟨l, el⟩ : ∃ l, horn.factOf.call [piecesV factV fp, factsV more, .int L] = some l := by
           cases e : horn.factOf.call [piecesV factV fp, factsV more, .int L]
-          · ev_at h [c82, e, fact6]
+          · ev_at h [cFactOf, e, fact6]
           · exact ⟨_, rfl⟩
         obtain ⟨u, eu⟩ : ∃ u, horn.factOf.call [piecesV factV fp, factsV more, .int H] = some u := by
           cases e : horn.factOf.call [piecesV factV fp, factsV more, .int H]
-          · ev_at h [c82, el, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
+          · ev_at h [cFactOf, el, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
           · exact ⟨_, rfl⟩
         obtain ⟨da, ea⟩ : ∃ d, horn.nodeAt.call [piecesV nodeV np, .int A] = some d := by
           cases e : horn.nodeAt.call [piecesV nodeV np, .int A]
-          · ev_at h [c82, el, eu, c64, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
+          · ev_at h [cFactOf, el, eu, cNodeAt, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
           · exact ⟨_, rfl⟩
         obtain ⟨db, eb⟩ : ∃ d, horn.nodeAt.call [piecesV nodeV np, .int B] = some d := by
           cases e : horn.nodeAt.call [piecesV nodeV np, .int B]
-          · ev_at h [c82, el, eu, c64, ea, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
+          · ev_at h [cFactOf, el, eu, cNodeAt, ea, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
           · exact ⟨_, rfl⟩
         obtain ⟨dr, er⟩ : ∃ d, horn.nodeAt.call [piecesV nodeV np, .int R] = some d := by
           cases e : horn.nodeAt.call [piecesV nodeV np, .int R]
-          · ev_at h [c82, el, eu, c64, ea, eb, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
+          · ev_at h [cFactOf, el, eu, cNodeAt, ea, eb, e, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
           · exact ⟨_, rfl⟩
         obtain ⟨L', hL', -, rfl⟩ := factOf_some hff el
         obtain ⟨H', hH', -, rfl⟩ := factOf_some hff eu
@@ -138,7 +138,7 @@ theorem newFactOk_true {np : Pieces Raw} {fp : Pieces RFact} (hnf : np.fit = tru
         obtain rfl : A' = A := by omega
         obtain rfl : B' = B := by omega
         obtain rfl : R' = R := by omega
-        ev_at h [c82, el, eu, c64, ea, eb, er, c83, side_run np.all, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
+        ev_at h [cFactOf, el, eu, cNodeAt, ea, eb, er, cSide, side_run np.all, Value.put, fact0, fact1, fact2, fact3, fact4, fact5, fact6]
         subst h
         ev_at hr [horn.newFactOk]
         simp only [sideB, Int.toNat_natCast, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]

@@ -79,9 +79,9 @@ theorem split_some {v : Value} : components.Split.Ok C v → ∃ outer on l c f 
 
 /-! `Implied` -/
 
-theorem implied_iff (hC : C[8]? = some components.Implied.invariant.call) {v : Value} : components.Implied.Ok C v ↔ IsImplied v := by
-  have c2 : components.Implied.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c7 : components.Implied.invariant.calls[7]? = some cnf.entails.call := rfl
+theorem implied_iff (hC : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) {v : Value} : components.Implied.Ok C v ↔ IsImplied v := by
+  have cWellFormed : components.Implied.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cEntails : components.Implied.invariant.calls[cnf.entails.pos]? = some cnf.entails.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, hy, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''
@@ -92,24 +92,24 @@ theorem implied_iff (hC : C[8]? = some components.Implied.invariant.call) {v : V
     obtain ⟨ds, rfl⟩ := (cls_ok _).mp hy
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
-    rw [eval_call c2 (vs := [cnfValue n ds]) rfl, wellFormed_run] at h2
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue n ds]) rfl, wellFormed_run] at h2
     obtain ⟨m, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨m', e, hd⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h2))
     cases Int.ofNat.inj e
-    rw [eval_call c7 (vs := [cnfValue m cs, cls ds]) rfl, entails_run hc hd] at h3
+    rw [eval_call cEntails (vs := [cnfValue m cs, cls ds]) rfl, entails_run hc hd] at h3
     exact ⟨m, cs, ds, hc, hd, (entails_all hc hd).mp (Value.bool.inj (Option.some.inj h3)), rfl⟩
   · rintro ⟨n, cs, ds, hc, hd, hf, rfl⟩
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, (cls_ok _).mpr ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
-    refine (eval_op2 (eval_op2 ((eval_call c2 (vs := [cnfValue n cs]) rfl).trans (wellFormed_run _ _))
-      ((eval_call c2 (vs := [cnfValue n ds]) rfl).trans (wellFormed_run _ _)))
-      ((eval_call c7 (vs := [cnfValue n cs, cls ds]) rfl).trans (entails_run hc hd))).trans ?_
+    refine (eval_op2 (eval_op2 ((eval_call cWellFormed (vs := [cnfValue n cs]) rfl).trans (wellFormed_run _ _))
+      ((eval_call cWellFormed (vs := [cnfValue n ds]) rfl).trans (wellFormed_run _ _)))
+      ((eval_call cEntails (vs := [cnfValue n cs, cls ds]) rfl).trans (entails_run hc hd))).trans ?_
     rw [wellFormedB_iff.mpr ⟨n, rfl, hc⟩, wellFormedB_iff.mpr ⟨n, rfl, hd⟩, (entails_all hc hd).mpr hf]
     rfl
 
 /-! `Index` -/
 
-theorem index_iff (hC : C[31]? = some components.Index.invariant.call) {v : Value} : components.Index.Ok C v → IsIndex v := by
+theorem index_iff (hC : C[components.Index.invariant.pos]? = some components.Index.invariant.call) {v : Value} : components.Index.Ok C v → IsIndex v := by
   rintro ⟨⟨x, _, rfl, hF, y, _, e1, -, z, _, e2, -, w, _, e3, -, e4⟩, _, _, hr, e5, h⟩
   cases e1; cases e2; cases e3; cases e4; cases e5
   cases hC.symm.trans hr
@@ -179,11 +179,11 @@ theorem part_args' {F G A B T : Expr} {env} {f g t : Value} {V S : Nat} (hA : A.
 theorem and_eval {a b : Expr} {env} (ha : a.eval C env = some (.bool true)) (hb : b.eval C env = some (.bool true)) :
     (Expr.op2 .and a b).eval C env = some (.bool true) := (eval_op2 ha hb).trans rfl
 
-theorem component_iff (hC : C[20]? = some components.Component.invariant.call) {v : Value} : components.Component.Ok C v ↔ IsComponent v := by
-  have c1 : components.Component.invariant.calls[1]? = some cnf.inScope.call := rfl
-  have c2 : components.Component.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c15 : components.Component.invariant.calls[15]? = some components.extendableCount.call := rfl
-  have c19 : components.Component.invariant.calls[19]? = some components.settledCount.call := rfl
+theorem component_iff (hC : C[components.Component.invariant.pos]? = some components.Component.invariant.call) {v : Value} : components.Component.Ok C v ↔ IsComponent v := by
+  have cInScope : components.Component.invariant.calls[cnf.inScope.pos]? = some cnf.inScope.call := rfl
+  have cWellFormed : components.Component.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cExtendableCount : components.Component.invariant.calls[components.extendableCount.pos]? = some components.extendableCount.call := rfl
+  have cSettledCount : components.Component.invariant.calls[components.settledCount.pos]? = some components.settledCount.call := rfl
   constructor
   · rintro ⟨⟨x1, _, rfl, hF, x2, _, e1, ⟨S, rfl⟩, x3, _, e2, ⟨O, rfl⟩, x4, _, e3, ⟨V, rfl⟩, x5, _, e4, ho, x6, _, e5, ⟨K, rfl⟩,
       x7, _, e6, ⟨k, rfl⟩, e7⟩, _, _, hr, e8, h⟩
@@ -201,8 +201,8 @@ theorem component_iff (hC : C[20]? = some components.Component.invariant.call) {
     obtain ⟨h, h4⟩ := and_true h
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
-    rw [eval_call c1 (vs := [.int n, ints outer]) rfl, inScope_run] at h2
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cInScope (vs := [.int n, ints outer]) rfl, inScope_run] at h2
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     have ho := scopeB_iff.mp (Value.bool.inj (Option.some.inj h2))
     obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h3)
@@ -210,8 +210,8 @@ theorem component_iff (hC : C[20]? = some components.Component.invariant.call) {
     have hSO := subset_some h5 rfl rfl
     obtain ⟨V, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h6)
     obtain ⟨K, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h7)
-    have h8 := not_lt_some h8 rfl ((eval_call c15 (vs := [cnfValue n cs, .int (V &&& S : Nat), ints outer]) (part_args rfl rfl)).trans (extendableCount_run hc ho))
-    have h9 := not_lt_some h9 ((eval_call c19 (vs := [cnfValue n cs, .int V, .int (V &&& O : Nat), .int K]) (part_args' rfl rfl)).trans (settledCount_run hc)) rfl
+    have h8 := not_lt_some h8 rfl ((eval_call cExtendableCount (vs := [cnfValue n cs, .int (V &&& S : Nat), ints outer]) (part_args rfl rfl)).trans (extendableCount_run hc ho))
+    have h9 := not_lt_some h9 ((eval_call cSettledCount (vs := [cnfValue n cs, .int V, .int (V &&& O : Nat), .int K]) (part_args' rfl rfl)).trans (settledCount_run hc)) rfl
     obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le (a := k) (by omega)
     exact ⟨n, cs, S, O, V, outer, K, k, hc, ho, hSO, ⟨(upper_iff hc ho).mp (Int.ofNat_le.mp h8), (lower_iff hc).mp (Int.ofNat_le.mp h9)⟩, rfl⟩
   · rintro ⟨n, cs, S, O, V, outer, K, k, hc, ho, hSO, ⟨hu, hl⟩, rfl⟩
@@ -220,22 +220,22 @@ theorem component_iff (hC : C[20]? = some components.Component.invariant.call) {
     have hu := Int.ofNat_le.mpr ((upper_iff hc ho).mpr hu)
     have hl := Int.ofNat_le.mpr ((lower_iff hc).mpr hl)
     refine and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval (and_eval ?_ ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
-    · rw [eval_call c1 (vs := [.int n, ints outer]) rfl, inScope_run, scopeB_iff.mpr ho]
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call cInScope (vs := [.int n, ints outer]) rfl, inScope_run, scopeB_iff.mpr ho]
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact subset_eval hSO rfl rfl
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
-    · exact le_eval rfl ((eval_call c15 (vs := [cnfValue n cs, .int (V &&& S : Nat), ints outer]) (part_args rfl rfl)).trans (extendableCount_run hc ho)) hu
-    · exact le_eval ((eval_call c19 (vs := [cnfValue n cs, .int V, .int (V &&& O : Nat), .int K]) (part_args' rfl rfl)).trans (settledCount_run hc)) rfl hl
+    · exact le_eval rfl ((eval_call cExtendableCount (vs := [cnfValue n cs, .int (V &&& S : Nat), ints outer]) (part_args rfl rfl)).trans (extendableCount_run hc ho)) hu
+    · exact le_eval ((eval_call cSettledCount (vs := [cnfValue n cs, .int V, .int (V &&& O : Nat), .int K]) (part_args' rfl rfl)).trans (settledCount_run hc)) rfl hl
 
 /-! `Determined` -/
 
-theorem determined_iff (hC : C[23]? = some components.Determined.invariant.call) {v : Value} :
+theorem determined_iff (hC : C[components.Determined.invariant.pos]? = some components.Determined.invariant.call) {v : Value} :
     components.Determined.Ok C v ↔ IsDetermined v := by
-  have c2 : components.Determined.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c22 : components.Determined.invariant.calls[22]? = some components.determines.call := rfl
+  have cWellFormed : components.Determined.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cDetermines : components.Determined.invariant.calls[components.determines.pos]? = some components.determines.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, ⟨S, rfl⟩, z, _, e', ⟨O, rfl⟩, e''⟩, _, _, hr, e3, h⟩
     cases e; cases e'; cases e''; cases e3
@@ -247,26 +247,26 @@ theorem determined_iff (hC : C[23]? = some components.Determined.invariant.call)
     obtain ⟨h, h4⟩ := and_true h
     obtain ⟨h, h3⟩ := and_true h
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h2)
     obtain ⟨O, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h3)
-    rw [eval_call c22 (vs := [cnfValue n cs, .int S, .int O]) rfl, determines_run hc] at h5
+    rw [eval_call cDetermines (vs := [cnfValue n cs, .int S, .int O]) rfl, determines_run hc] at h5
     exact ⟨n, cs, S, O, hc, subset_some h4 rfl rfl, (determines_iff hc).mp (Value.bool.inj (Option.some.inj h5)), rfl⟩
   · rintro ⟨n, cs, S, O, hc, hSO, hd, rfl⟩
     refine ⟨⟨_, _, rfl, cnf_ok.mpr ⟨_, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, _, _, rfl, ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval (and_eval (and_eval (and_eval ?_ ?_) ?_) ?_) ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact le_eval rfl rfl (Int.natCast_nonneg _)
     · exact subset_eval hSO rfl rfl
-    · rw [eval_call c22 (vs := [cnfValue n cs, .int S, .int O]) rfl, determines_run hc, (determines_iff hc).mpr hd]
+    · rw [eval_call cDetermines (vs := [cnfValue n cs, .int S, .int O]) rfl, determines_run hc, (determines_iff hc).mpr hd]
 
 /-! `Counted` -/
 
-theorem counted_iff (hC : C[24]? = some components.Counted.invariant.call) {v : Value} : components.Counted.Ok C v ↔ IsCounted v := by
-  have c2 : components.Counted.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c17 : components.Counted.invariant.calls[17]? = some components.projectedCount.call := rfl
+theorem counted_iff (hC : C[components.Counted.invariant.pos]? = some components.Counted.invariant.call) {v : Value} : components.Counted.Ok C v ↔ IsCounted v := by
+  have cWellFormed : components.Counted.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cProjectedCount : components.Counted.invariant.calls[components.projectedCount.pos]? = some components.projectedCount.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hF, y, _, e, ⟨k, rfl⟩, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''
@@ -275,18 +275,18 @@ theorem counted_iff (hC : C[24]? = some components.Counted.invariant.call) {v : 
     cases h1
     obtain ⟨n, cs, vs, rfl⟩ := problem_ok.mp hF
     obtain ⟨h1, h2⟩ := and_true h
-    rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
+    rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run] at h1
     obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj h1))
     obtain ⟨z, h1, h2⟩ := eq_true h2
     cases h1
-    rw [eval_call c17 (vs := [problemValue n cs vs]) rfl] at h2
+    rw [eval_call cProjectedCount (vs := [problemValue n cs vs]) rfl] at h2
     obtain ⟨hv, e⟩ := projectedCount_some hc h2
     cases e
     exact ⟨n, cs, vs, hc, hv, rfl⟩
   · rintro ⟨n, cs, vs, hc, hv, rfl⟩
     refine ⟨⟨_, _, rfl, problem_ok.mpr ⟨_, _, _, rfl⟩, _, _, rfl, ⟨_, rfl⟩, rfl⟩, _, _, hC, rfl, call_run rfl ?_⟩
     refine and_eval ?_ ?_
-    · rw [eval_call c2 (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
-    · rw [eval_op2 rfl ((eval_call c17 (vs := [problemValue n cs vs]) rfl).trans (projectedCount_run hc hv)), op_eq, decide_eq_true rfl]
+    · rw [eval_call cWellFormed (vs := [cnfValue n cs]) rfl, wellFormed_run, wellFormedB_iff.mpr ⟨n, rfl, hc⟩]
+    · rw [eval_op2 rfl ((eval_call cProjectedCount (vs := [problemValue n cs vs]) rfl).trans (projectedCount_run hc hv)), op_eq, decide_eq_true rfl]
 
 end Cert.Components

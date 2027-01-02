@@ -49,11 +49,11 @@ theorem promised7 {C : Calls} {t1 t2 t3 t4 t5 t6 t7 : Ty} {args : List Value} (h
   | [a, b, c, d, e, f, g], h => exact ⟨a, b, c, d, e, f, g, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
       h.2.2.2.2.2.2.1⟩
 
-variable {C : Calls} (hH : C[91]? = some horn.Horn.invariant.call)
+variable {C : Calls} (hH : C[horn.Horn.invariant.pos]? = some horn.Horn.invariant.call)
 
 theorem sides_eval {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {skip : Int} {atoms ws : List Int}
-    {args : Expr} {env : Env} {x : Value} {D : Calls} (hD : D[100]? = some horn.sides.call)
-    (h : (Expr.call 100 args).eval D env = some x)
+    {args : Expr} {env : Env} {x : Value} {D : Calls} (hD : D[horn.sides.pos]? = some horn.sides.call)
+    (h : (Expr.call horn.sides.pos args).eval D env = some x)
     (ha : args.eval D env = some (.list ⟨[hornV H, ints c, .int skip, ints atoms, ints ws]⟩)) :
     ∃ b lo up hd f, x = sidesV b lo up hd f ∧ SidesInv H skip c b lo up hd f := by
   rw [eval_call hD ha] at h
@@ -67,8 +67,8 @@ theorem hornUpper_keeps : Keeps C horn.hornUpper horn.hornUpper.call := by
   obtain ⟨atoms, rfl⟩ := (ints_ok _).mp hat
   obtain ⟨ws, rfl⟩ := (ints_ok _).mp hws
   obtain ⟨w, rfl⟩ := (ints_ok _).mp hw
-  have c96 : horn.hornUpper.calls[96]? = some horn.look.call := rfl
-  have c100 : horn.hornUpper.calls[100]? = some horn.sides.call := rfl
+  have cLook : horn.hornUpper.calls[horn.look.pos]? = some horn.look.call := rfl
+  have cSides : horn.hornUpper.calls[horn.sides.pos]? = some horn.sides.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
   obtain ⟨-, hfx, hfn, hup, h2, hout, hv, -⟩ := gateShapedB_facts ok.shape
   let E (a b : Value) : Env := [hornV H, .int y, .int i, ints atoms, ints ws, .int Z, ints w, a, b]
@@ -91,7 +91,7 @@ theorem hornUpper_keeps : Keeps C horn.hornUpper horn.hornUpper.call := by
   obtain ⟨I, rfl⟩ := Int.eq_ofNat_of_zero_le hi.1
   have hI : I < H.cs.length := by omega
   have hsc := ok.scope _ (List.mem_of_getElem? (lget_get hI))
-  obtain ⟨b, lo, up, hd, f, rfl, inv⟩ := sides_eval ok hsc (skip := -iget H.lit Y) (atoms := atoms) (ws := ws) c100 hx
+  obtain ⟨b, lo, up, hd, f, rfl, inv⟩ := sides_eval ok hsc (skip := -iget H.lit Y) (atoms := atoms) (ws := ws) cSides hx
     (by ev [E, hornV, cnfValue, get_cls' hI, get_ints' hY])
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨-, rfl⟩ := require_some h1
@@ -102,7 +102,7 @@ theorem hornUpper_keeps : Keeps C horn.hornUpper horn.hornUpper.call := by
     apply Classical.byContradiction; intro hw
     ev_at hz1 [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (0 : Int) ∧ (0 : Int) < w.length) by omega)]
   obtain rfl : z1 = .int 1 := Option.some.inj (hz2.symm.trans (by ev [E]))
-  obtain ⟨r1, er1, hZ0, hZ1, -, -, -, -, he1⟩ := look_eval c96 ok.good ok.ffit (w := iget w 0) (both := false) (a := Z) (b := b) hz1
+  obtain ⟨r1, er1, hZ0, hZ1, -, -, -, -, he1⟩ := look_eval cLook ok.good ok.ffit (w := iget w 0) (both := false) (a := Z) (b := b) hz1
     (by ev [E, hornV, get14, sidesV, get0' hw0])
   cases er1
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -112,7 +112,7 @@ theorem hornUpper_keeps : Keeps C horn.hornUpper horn.hornUpper.call := by
     apply Classical.byContradiction; intro hw
     ev_at hz1 [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (1 : Int) ∧ (1 : Int) < w.length) by omega)]
   obtain rfl : z1 = .int up := Option.some.inj (hz2.symm.trans (by ev [E, sidesV]))
-  obtain ⟨r2, er2, -, -, -, -, -, -, he2⟩ := look_eval c96 ok.good ok.ffit (w := iget w 1) (both := true) (a := Z) (b := up) hz1
+  obtain ⟨r2, er2, -, -, -, -, -, -, he2⟩ := look_eval cLook ok.good ok.ffit (w := iget w 1) (both := true) (a := Z) (b := up) hz1
     (by ev [E, hornV, get14, sidesV, get_int_ints (cs := w) (j := 1) (by omega) (by omega)])
   cases er2
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -123,7 +123,7 @@ theorem hornUpper_keeps : Keeps C horn.hornUpper horn.hornUpper.call := by
   have hw2 : 2 < w.length := by
     apply Classical.byContradiction; intro hw
     ev_at hx [E, hornV, get12, get14, get_ints' huY, get_ints_none (show ¬ (0 ≤ (2 : Int) ∧ (2 : Int) < w.length) by omega)]
-  obtain ⟨U, rfl, -, -, -, -, hU0, hU1, he3⟩ := look_eval c96 ok.good ok.ffit (w := iget w 2) (both := true) (a := iget H.up Y) (b := Z) hx
+  obtain ⟨U, rfl, -, -, -, -, hU0, hU1, he3⟩ := look_eval cLook ok.good ok.ffit (w := iget w 2) (both := true) (a := iget H.up Y) (b := Z) hx
     (by ev [E, hornV, get12, get14, get_int_ints (cs := w) (j := 2) (by omega) (by omega), get_ints' huY])
   have := put_step h (old := ints H.up) (i := Y) (x := .int U) (by simp [E]) (by ev [E]) hx (ints_put huY U)
   subst this
@@ -179,9 +179,9 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
   obtain ⟨atoms, rfl⟩ := (ints_ok _).mp hat
   obtain ⟨ws, rfl⟩ := (ints_ok _).mp hws
   obtain ⟨w, rfl⟩ := (ints_ok _).mp hw
-  have c96 : horn.hornClause.calls[96]? = some horn.look.call := rfl
-  have c99 : horn.hornClause.calls[99]? = some horn.varsOf.call := rfl
-  have c100 : horn.hornClause.calls[100]? = some horn.sides.call := rfl
+  have cLook : horn.hornClause.calls[horn.look.pos]? = some horn.look.call := rfl
+  have cVarsOf : horn.hornClause.calls[horn.varsOf.pos]? = some horn.varsOf.call := rfl
+  have cSides : horn.hornClause.calls[horn.sides.pos]? = some horn.sides.call := rfl
   let E (a b c d e f : Value) : Env := [hornV H, .int i, ints atoms, ints ws, .int p, .int X, ints w, a, b, c, d, e, f]
   obtain ⟨env, h, hr⟩ := call_some h
   have eE : [hornV H, .int i, ints atoms, ints ws, .int p, .int X, ints w] ++ List.replicate horn.hornClause.locals (Value.int 0) =
@@ -198,7 +198,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
   have hsc := ok.scope _ (List.mem_of_getElem? (lget_get hI))
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
-  obtain ⟨b, lo, up, hd, f, rfl, inv⟩ := sides_eval ok hsc (skip := 0) (atoms := atoms) (ws := ws) c100 hx (by ev [E])
+  obtain ⟨b, lo, up, hd, f, rfl, inv⟩ := sides_eval ok hsc (skip := 0) (atoms := atoms) (ws := ws) cSides hx (by ev [E])
   -- w[0]: x and up
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
@@ -207,7 +207,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
     apply Classical.byContradiction; intro hw
     ev_at hz1 [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (0 : Int) ∧ (0 : Int) < w.length) by omega)]
   obtain rfl : z1 = .int 0 := Option.some.inj (hz2.symm.trans (by ev [E]))
-  obtain ⟨r1, er1, hX0, hX1, -, -, -, -, he1⟩ := look_eval c96 ok.good ok.ffit (w := iget w 0) (both := true) (a := X) (b := up) hz1
+  obtain ⟨r1, er1, hX0, hX1, -, -, -, -, he1⟩ := look_eval cLook ok.good ok.ffit (w := iget w 0) (both := true) (a := X) (b := up) hz1
     (by ev [E, hornV, get14, sidesV, get0' hw0])
   cases er1
   -- w[1]: x and body
@@ -218,7 +218,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
     apply Classical.byContradiction; intro hw
     ev_at hz1 [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (1 : Int) ∧ (1 : Int) < w.length) by omega)]
   obtain rfl : z1 = .int X := Option.some.inj (hz2.symm.trans (by ev [E]))
-  obtain ⟨r2, er2, -, -, -, -, -, -, he2⟩ := look_eval c96 ok.good ok.ffit (w := iget w 1) (both := true) (a := X) (b := b) hz1
+  obtain ⟨r2, er2, -, -, -, -, -, -, he2⟩ := look_eval cLook ok.good ok.ffit (w := iget w 1) (both := true) (a := X) (b := b) hz1
     (by ev [E, hornV, get14, sidesV, get_int_ints (cs := w) (j := 1) (by omega) (by omega)])
   cases er2
   -- the part
@@ -239,7 +239,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
   have hw2 : 2 < w.length := by
     apply Classical.byContradiction; intro hw
     ev_at hx [E, hornV, get14, partV, get_ints_none (show ¬ (0 ≤ (2 : Int) ∧ (2 : Int) < w.length) by omega)]
-  obtain ⟨bad, rfl, -, -, -, -, hbad0, hbad1, he3⟩ := look_eval c96 ok.good ok.ffit (w := iget w 2) (both := false) (a := (pget H.ps P').bad)
+  obtain ⟨bad, rfl, -, -, -, -, hbad0, hbad1, he3⟩ := look_eval cLook ok.good ok.ffit (w := iget w 2) (both := false) (a := (pget H.ps P').bad)
     (b := X) hx (by ev [E, hornV, get14, partV, get_int_ints (cs := w) (j := 2) (by omega) (by omega)])
   -- where the body is not x, lo or the bad node is true
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -252,7 +252,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
       have hw3 : 3 < w.length := by
         apply Classical.byContradiction; intro hw
         ev_at hx [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (3 : Int) ∧ (3 : Int) < w.length) by omega)]
-      obtain ⟨m, rfl, -, -, -, -, -, -, he4⟩ := look_eval c96 ok.good ok.ffit (w := iget w 3) (both := false) (a := lo) (b := bad) hx
+      obtain ⟨m, rfl, -, -, -, -, -, -, he4⟩ := look_eval cLook ok.good ok.ffit (w := iget w 3) (both := false) (a := lo) (b := bad) hx
         (by ev [E, hornV, get14, sidesV, get_int_ints (cs := w) (j := 3) (by omega) (by omega)])
       obtain ⟨hq, rfl⟩ := require_some h1
       obtain ⟨z1, hz1, hz2⟩ := eq_true hq
@@ -260,7 +260,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
         apply Classical.byContradiction; intro hw
         ev_at hz1 [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (4 : Int) ∧ (4 : Int) < w.length) by omega)]
       obtain rfl : z1 = .int b := Option.some.inj (hz2.symm.trans (by ev [E, sidesV]))
-      obtain ⟨r5, er5, -, -, -, -, -, -, he5⟩ := look_eval c96 ok.good ok.ffit (w := iget w 4) (both := true) (a := b) (b := m) hz1
+      obtain ⟨r5, er5, -, -, -, -, -, -, he5⟩ := look_eval cLook ok.good ok.ffit (w := iget w 4) (both := true) (a := b) (b := m) hz1
         (by ev [E, hornV, get14, sidesV, get_int_ints (cs := w) (j := 4) (by omega) (by omega)])
       cases er5
       refine ⟨⟨.int m, by simp [E]⟩, fun _ σ hb => ?_⟩
@@ -326,7 +326,7 @@ theorem hornClause_keeps : Keeps C horn.hornClause horn.hornClause.call := by
             exact clause_of hlc ht
           · simp only [HornD.E, e3, hb.1, hb.2] at a; cases a)
   have := put_step h (old := partsV H.ps) (i := P') (x := partV ⟨(VP ||| setN (lget H.cs I) : Nat), (KP ||| 2 ^ I : Nat), bad⟩)
-    (by simp [E]) (by ev [E]) (by ev [E, partV, eVP, eKP, c99, varsOf_run, op_join, join_pow]) (parts_put hP _)
+    (by simp [E]) (by ev [E]) (by ev [E, partV, eVP, eKP, cVarsOf, varsOf_run, op_join, join_pow]) (parts_put hP _)
   subst this
   refine (horn_iff hH).mpr ⟨_, ok', ?_⟩
   refine Option.some.inj (hr.symm.trans ?_)
@@ -343,8 +343,8 @@ theorem hornForce_keeps : Keeps C horn.hornForce horn.hornForce.call := by
   obtain ⟨atoms, rfl⟩ := (cls_ok _).mp hat
   obtain ⟨ws, rfl⟩ := (cls_ok _).mp hws
   obtain ⟨ors, rfl⟩ := (ints_ok _).mp hors
-  have c96 : horn.hornForce.calls[96]? = some horn.look.call := rfl
-  have c100 : horn.hornForce.calls[100]? = some horn.sides.call := rfl
+  have cLook : horn.hornForce.calls[horn.look.pos]? = some horn.look.call := rfl
+  have cSides : horn.hornForce.calls[horn.sides.pos]? = some horn.sides.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
   obtain ⟨hfl, -, -, hcl⟩ := forcingOkB_facts ok.forcing
   obtain ⟨-, hfx, hfn, hup, h2, hout, hv, -⟩ := gateShapedB_facts ok.shape
@@ -400,7 +400,7 @@ theorem hornForce_keeps : Keeps C horn.hornForce horn.hornForce.call := by
         ev_at hx [E, hornV, cnfValue, get_ints' hk, get_int_cls j0 j1, get_ints' hY, get_cls' hka, get_int_cls' hkw]
       have hsc := ok.scope _ (List.mem_of_getElem? (lget_get (show (iget cl k).toNat < H.cs.length by omega)))
       obtain ⟨b', lo, up, hd, f, rfl, inv⟩ := sides_eval ok hsc (skip := iget H.lit Y) (atoms := lget atoms k) (ws := lget ws k)
-        c100 hx (by ev [E, hornV, cnfValue, get_ints' hk, get_int_cls j0 j1, get_ints' hY, get_cls' hka, get_cls' hkw])
+        cSides hx (by ev [E, hornV, cnfValue, get_ints' hk, get_int_cls j0 j1, get_ints' hY, get_cls' hka, get_cls' hkw])
       obtain ⟨e1, h1, h⟩ := seq_some h
       obtain ⟨hq, rfl⟩ := require_some h1
       have hd0 : hd = 0 := by ev_at hq [E, sidesV]; exact hq
@@ -409,7 +409,7 @@ theorem hornForce_keeps : Keeps C horn.hornForce horn.hornForce.call := by
       have hko : k < ors.length := by
         apply Classical.byContradiction; intro hko
         ev_at hx [E, hornV, get14, sidesV, get_ints_none (show ¬ (0 ≤ (k : Int) ∧ (k : Int) < ors.length) by omega)]
-      obtain ⟨u', rfl, -, -, -, -, hu'0, hu'1, he⟩ := look_eval c96 ok.good ok.ffit (w := iget ors k) (both := false) (a := u) (b := b') hx
+      obtain ⟨u', rfl, -, -, -, -, hu'0, hu'1, he⟩ := look_eval cLook ok.good ok.ffit (w := iget ors k) (both := false) (a := u) (b := b') hx
         (by ev [E, hornV, get14, sidesV, get_ints' hko])
       refine ⟨u', .int k, sidesV b' lo up 0 f, by simp [E], hu'0, hu'1, fun r hr ho => ?_⟩
       have e := he (ofRow r)

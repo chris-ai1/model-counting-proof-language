@@ -299,7 +299,7 @@ def Good (ds : List Raw) (rank : List Int) (L : Int) (M : Nat) (st : List (List 
   st.length = M ∧ cn.length = M ∧ (∀ j (h1 : j < st.length) (h2 : j < cn.length), st[j] = [1] → cn[j] = 0) ∧
     ∀ u ∈ st, ∀ a ∈ u, atB ds rank (L + 1) a = true
 
-variable {C : Calls} (hS : C[115]? = some layers.Sweep.invariant.call)
+variable {C : Calls} (hS : C[layers.Sweep.invariant.pos]? = some layers.Sweep.invariant.call)
 
 include hS in
 theorem sweepEnd_keeps : Keeps C layers.sweepEnd layers.sweepEnd.call := by
@@ -515,7 +515,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
   obtain ⟨succ, rfl⟩ := (ints_ok _).mp hz
   obtain ⟨s, ok, rfl⟩ := (sweep_iff hS).mp hx
   obtain ⟨S', eS, R⟩ := ranked_facts ok.ranked
-  have c55 : layers.sweepStep.calls[55]? = some diagrams.below.call := rfl
+  have cBelow : layers.sweepStep.calls[diagrams.below.pos]? = some diagrams.below.call := rfl
   let E (a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 : Value) : Env :=
     [sweepV s, .int m, ints succ, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17]
   obtain ⟨env, h, hr⟩ := call_some h
@@ -625,7 +625,7 @@ theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
               have ek : t[k] = ((t[k].toNat : Nat) : Int) := by omega
               obtain ⟨e1, h1, h⟩ := seq_some h
               obtain ⟨y, hy, rfl⟩ := set_some h1
-              rw [eval_call c55 (vs := [nodesV s.ds, .int t[k], .int X, .bool b]) (by ev [F, E, sweepV, Horn.get5, get_ints hk, b]),
+              rw [eval_call cBelow (vs := [nodesV s.ds, .int t[k], .int X, .bool b]) (by ev [F, E, sweepV, Horn.get5, get_ints hk, b]),
                 ek, below_run X b hkn] at hy
               cases hy
               generalize hA : belowI s.ds t[k].toNat X b = A at h

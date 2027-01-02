@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Weights.Proof.Search
 /-
 The proof of `weights.lib`: every function keeps the invariants.
@@ -38,8 +39,8 @@ theorem wfields (n : Int) (cs : List (List Int)) (S : Int) (wl : List (List Frac
 
 /-! The functions. `hF`, `hI`, `hP`, `hN`: the numbers of the invariants in `C`. -/
 
-variable (hF : C[8]? = some components.Implied.invariant.call) (hI : C[31]? = some components.Index.invariant.call)
-  (hP : C[60]? = some weights.WComponent.invariant.call) (hN : C[56]? = some weights.Weighted.invariant.call)
+variable (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) (hI : C[components.Index.invariant.pos]? = some components.Index.invariant.call)
+  (hP : C[weights.WComponent.invariant.pos]? = some weights.WComponent.invariant.call) (hN : C[weights.Weighted.invariant.pos]? = some weights.Weighted.invariant.call)
 
 include hF hP in
 theorem wempty_ok : Keeps C weights.wempty weights.wempty.call := by
@@ -88,7 +89,7 @@ theorem wproduct_ok : Keeps C weights.wproduct weights.wproduct.call := by
     exact ⟨⟨h1, h2.1⟩, h1, h2.2⟩
   · refine Option.some.inj (hr.symm.trans ?_)
     have cat : Op2.eval .cat (ints o) (ints o') = some (ints (o ++ o')) := by simp [ints, op_cat]
-    simp [weights.wproduct, Expr.eval, wfields, op_push, op_join, cat, show weights.wproduct.calls[48]? = some weights.numMul.call from rfl,
+    simp [weights.wproduct, Expr.eval, wfields, op_push, op_join, cat, show weights.wproduct.calls[weights.numMul.pos]? = some weights.numMul.call from rfl,
       numMul_run]
     rfl
 
@@ -302,8 +303,8 @@ theorem wimply_ok : Keeps C weights.wimply weights.wimply.call := by
   · rw [fmul_num (by omega) (by omega), ex, f2, ht]
   · refine Option.some.inj (hr.symm.trans ?_)
     simp [weights.wimply, Expr.eval, wfields, extendedValue, op_get, get0, get1, get2, op_push,
-      show weights.wimply.calls[48]? = some weights.numMul.call from rfl,
-      show weights.wimply.calls[67]? = some weights.factor.call from rfl, factor_run hw S chosen hints hz' hfr, numMul_run]
+      show weights.wimply.calls[weights.numMul.pos]? = some weights.numMul.call from rfl,
+      show weights.wimply.calls[weights.factor.pos]? = some weights.factor.call from rfl, factor_run hw S chosen hints hz' hfr, numMul_run]
     rfl
 
 include hF hI hP in
@@ -435,15 +436,10 @@ theorem wsplit_ok : Keeps C weights.wsplit weights.wsplit.call := by
   · rw [fadd_num (by omega) (by omega), fmul_num (by omega) (by omega), fmul_num (by omega) (by omega), ex, ey, f2, g2, s2, t1, t2]
   · refine Option.some.inj (hr.symm.trans ?_)
     simp [weights.wsplit, Expr.eval, wfields, extendedValue, op_get, get0, get1, get2, get3, get4, op_push, op_meet, T, X, P, Q,
-      show weights.wsplit.calls[48]? = some weights.numMul.call from rfl, show weights.wsplit.calls[47]? = some weights.numAdd.call from rfl,
-      show weights.wsplit.calls[67]? = some weights.factor.call from rfl, factor_run hw S c hi hz1 hf1, factor_run hw S c' hi' hz2 hf2,
+      show weights.wsplit.calls[weights.numMul.pos]? = some weights.numMul.call from rfl, show weights.wsplit.calls[weights.numAdd.pos]? = some weights.numAdd.call from rfl,
+      show weights.wsplit.calls[weights.factor.pos]? = some weights.factor.call from rfl, factor_run hw S c hi hz1 hf1, factor_run hw S c' hi' hz2 hf2,
       numMul_run, numAdd_run]
     rfl
-
-theorem promised4 {C : Calls} {t1 t2 t3 t4 : Ty} {args : List Value} (h : Promised C [t1, t2, t3, t4] args) :
-    ∃ a b c d, args = [a, b, c, d] ∧ t1.Ok C a ∧ t2.Ok C b ∧ t3.Ok C c ∧ t4.Ok C d := by
-  match args, h with
-  | [a, b, c, d], h => exact ⟨a, b, c, d, rfl, h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
 include hN in
 theorem scale_ok : Keeps C weights.scale weights.scale.call := by
@@ -499,7 +495,7 @@ theorem scale_ok : Keeps C weights.scale weights.scale.call := by
   have d1 := dm.2 _ (List.getElem_mem i1)
   obtain ⟨hq, rfl⟩ := require_some h7
   simp [Expr.eval, op_get, op_push, op_add, op_mul, op_and, a2, get_ws hi, g0, g1, n0, n1, wproblemValue, get2,
-    show weights.scale.calls[48]? = some weights.numMul.call from rfl, show weights.scale.calls[49]? = some weights.numEqual.call from rfl,
+    show weights.scale.calls[weights.numMul.pos]? = some weights.numMul.call from rfl, show weights.scale.calls[weights.numEqual.pos]? = some weights.numEqual.call from rfl,
     numMul_run, numEqual_run] at hq
   have q0 := (feq_iff (by omega) (by have := fmul_den d0 hfd; omega)).mp hq.1
   have q1' := (feq_iff (by omega) (by have := fmul_den d1 hfd; omega)).mp hq.2
@@ -530,32 +526,20 @@ theorem scale_ok : Keeps C weights.scale weights.scale.call := by
   · rw [fmul_num (by omega) (by omega), ex, (countF_num hw cs _).2, (countF_num hw' cs _).2, total_scale hbit (by omega) (by omega) hs ho]
   · refine Option.some.inj (hr.symm.trans ?_)
     simp [weights.scale, Expr.eval, op_get, op_push, get0, get1, wproblemValue, CW,
-      show weights.scale.calls[48]? = some weights.numMul.call from rfl, numMul_run]
+      show weights.scale.calls[weights.numMul.pos]? = some weights.numMul.call from rfl, numMul_run]
+
+theorem has_components : Imports components.lib weights.lib id := Library.imports_ok (by decide +kernel)
 
 theorem admitted : weights.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 29 | 30
-  | 31 | 35 | 36 | 37 | 38 | 39 | 44 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 65 | 66 | 67 => cases hf; cases hc
-  | 25 => cases hf; cases hr; exact start_ok rfl
-  | 26 => cases hf; cases hr; exact learn_ok rfl
-  | 32 => cases hf; cases hr; exact index_ok rfl rfl
-  | 33 => cases hf; cases hr; exact empty_ok rfl rfl
-  | 34 => cases hf; cases hr; exact product_ok rfl
-  | 40 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 41 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 42 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | 43 => cases hf; cases hr; exact same_ok rfl
-  | 45 => cases hf; cases hr; exact whole_ok rfl rfl rfl
-  | 63 => cases hf; cases hr; exact wempty_ok rfl rfl
-  | 64 => cases hf; cases hr; exact wproduct_ok rfl
-  | 68 => cases hf; cases hr; exact wimply_ok rfl rfl rfl
-  | 69 => cases hf; cases hr; exact wsplit_ok rfl rfl rfl
-  | 70 => cases hf; cases hr; exact wsame_ok rfl
-  | 71 => cases hf; cases hr; exact wwhole_ok rfl rfl
-  | 72 => cases hf; cases hr; exact wunsat_ok rfl rfl
-  | 73 => cases hf; cases hr; exact renumber_ok rfl
-  | 74 => cases hf; cases hr; exact scale_ok rfl
-  | _ + 75 => cases hf
+  admitted_by weights after components by fun _ h => has_components.admitted Components.admitted h with
+    | wempty => wempty_ok rfl rfl
+    | wproduct => wproduct_ok rfl
+    | wimply => wimply_ok rfl rfl rfl
+    | wsplit => wsplit_ok rfl rfl rfl
+    | wsame => wsame_ok rfl
+    | wwhole => wwhole_ok rfl rfl
+    | wunsat => wunsat_ok rfl rfl
+    | renumber => renumber_ok rfl
+    | scale => scale_ok rfl
 
 end Cert.Weights

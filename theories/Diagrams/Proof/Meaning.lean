@@ -217,8 +217,8 @@ theorem completes_run {n : Nat} {cs : List (List Int)} {V K W : Nat} {a : List B
   · ev []
   · intro k h b
     have hm := List.getElem_mem h
-    ev [get_rows h, show diagrams.completes.calls[13]? = some components.settled.call from rfl, settled_run (table_length hm) hc,
-      show diagrams.completes.calls[10]? = some components.restrict.call from rfl, restrict_run hm, restrict_run ha, row_inj]
+    ev [get_rows h, show diagrams.completes.calls[components.settled.pos]? = some components.settled.call from rfl, settled_run (table_length hm) hc,
+      show diagrams.completes.calls[components.restrict.pos]? = some components.restrict.call from rfl, restrict_run hm, restrict_run ha, row_inj]
 
 /-- The variables 0 .. n that are not in `H`. -/
 def others (n H : Nat) : Nat := 2 ^ (n + 1) - 1 - H
@@ -253,9 +253,9 @@ theorem relates_run {n : Nat} {cs : List (List Int)} {V K H : Nat} {ds : List Ra
       generalize ((table n).take k).all g = acc
       have hv := value_get (ns := nds ds) (ofRow (table n)[k]) (i := root) (by simpa using hroot)
       ev [diagrams.relates, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, update, Value.put, get_rows hk,
-        show diagrams.relates.calls[48]? = some diagrams.values.call from rfl, values_run hs (table_length hm), hv,
-        show diagrams.relates.calls[5]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
-        show diagrams.relates.calls[49]? = some diagrams.completes.call from rfl, completes_run hc hm, g, Bool.and_assoc])
+        show diagrams.relates.calls[diagrams.values.pos]? = some diagrams.values.call from rfl, values_run hs (table_length hm), hv,
+        show diagrams.relates.calls[cnf.holds.pos]? = some cnf.holds.call from rfl, holds_run (table_length hm) hc,
+        show diagrams.relates.calls[diagrams.completes.pos]? = some diagrams.completes.call from rfl, completes_run hc hm, g, Bool.and_assoc])
   have e : (table n).take (table n).length = table n := List.take_length
   rw [e] at h1
   have eW : (2 : Int) ^ (n + 1) + -1 + -(H : Int) = ((others n H : Nat) : Int) := by
@@ -265,7 +265,7 @@ theorem relates_run {n : Nat} {cs : List (List Int)} {V K H : Nat} {ds : List Ra
     (seq_run (e := [cnfValue n cs, .int V, .int K, .int H, nodesV ds, .int root, rowsValue (table n), .int (others n H), .int 0, .int 0, .int 0]) ?_
       (seq_run (e := [cnfValue n cs, .int V, .int K, .int H, nodesV ds, .int root, rowsValue (table n), .int (others n H), .bool true, .int 0, .int 0])
         rfl h1))) rfl
-  · rw [exec_put]; ev [diagrams.relates, List.replicate, show diagrams.relates.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+  · rw [exec_put]; ev [diagrams.relates, List.replicate, show diagrams.relates.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
   · have eb : Op1.eval .bit (.int ((n : Int) + 1)) = some (.int ((2 : Int) ^ (n + 1))) := by
       have := op_bit (n + 1)
       simpa using this
@@ -338,12 +338,12 @@ theorem cofactors_run {n : Nat} {xs ds : List Raw} {at_ v root : Nat} {b : Bool}
       have hval := values_run (r := (table n)[k].set v b) hx hl'
       rw [ofRow_set _ _ _ (by omega)] at hval
       ev [diagrams.cofactors, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, update, Value.put, get_rows hk, hp,
-        show diagrams.cofactors.calls[48]? = some diagrams.values.call from rfl, values_run hs hl, hval, hv, hv', g])
+        show diagrams.cofactors.calls[diagrams.values.pos]? = some diagrams.values.call from rfl, values_run hs hl, hval, hv, hv', g])
   have e : (table n).take (table n).length = table n := List.take_length
   rw [e] at h1
   refine call_run (seq_run (e := [.int n, nodesV xs, .int at_, .int v, .bool b, nodesV ds, .int root, rowsValue (table n), .int 0, .int 0, .int 0]) ?_
     (seq_run (e := [.int n, nodesV xs, .int at_, .int v, .bool b, nodesV ds, .int root, rowsValue (table n), .bool true, .int 0, .int 0]) rfl h1)) rfl
-  rw [exec_put]; ev [diagrams.cofactors, List.replicate, show diagrams.cofactors.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
+  rw [exec_put]; ev [diagrams.cofactors, List.replicate, show diagrams.cofactors.calls[cnf.assignments.pos]? = some cnf.assignments.call from rfl, assignments_run]
 
 theorem cofactors_iff {n : Nat} {xs ns : List Nd} {at_ v root : Nat} {b : Bool} (hx : ShapedIn n xs) (hs : ShapedIn n ns) (hat : at_ < xs.length)
     (hroot : root < ns.length) : cofactorsB n xs at_ v b ns root = true ↔ ∀ σ, ev ns σ root = ev xs (upd σ v b) at_ := by

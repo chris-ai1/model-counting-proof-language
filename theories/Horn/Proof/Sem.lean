@@ -108,11 +108,11 @@ theorem look_some {fp : Pieces RFact} (hf : fp.fit = true) {w a b : Int} {both :
     (h : horn.look.call [piecesV factV fp, .int w, .bool both, .int a, .int b] = some x) :
     ∃ k : Nat, w = k ∧ k < fp.all.length ∧ (fget fp.all k).both = both ∧
       ((fget fp.all k).a = a ∧ (fget fp.all k).b = b ∨ (fget fp.all k).a = b ∧ (fget fp.all k).b = a) ∧ x = .int (fget fp.all k).r := by
-  have c65 : horn.look.calls[65]? = some horn.factAt.call := rfl
+  have cFactAt : horn.look.calls[horn.factAt.pos]? = some horn.factAt.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨y, hy, rfl⟩ := set_some h1
-  rw [eval_call c65 (vs := [piecesV factV fp, .int w]) (by ev [horn.look, List.replicate])] at hy
+  rw [eval_call cFactAt (vs := [piecesV factV fp, .int w]) (by ev [horn.look, List.replicate])] at hy
   obtain ⟨m, rfl, hl, rfl⟩ := factAt_some hf hy
   obtain ⟨hq, rfl⟩ := require_some h
   refine ⟨m, rfl, hl, ?_⟩
@@ -127,9 +127,9 @@ theorem look_some {fp : Pieces RFact} (hf : fp.fit = true) {w a b : Int} {both :
 variable {C : Calls}
 
 /-- A call of `look` in the body of a function, with a good list of facts. -/
-theorem look_eval (hC : C[96]? = some horn.look.call) {n : Nat} {ds : List Raw} {fp : Pieces RFact} (g : FactsGood n ds fp.all)
+theorem look_eval (hC : C[horn.look.pos]? = some horn.look.call) {n : Nat} {ds : List Raw} {fp : Pieces RFact} (g : FactsGood n ds fp.all)
     (hf : fp.fit = true) {args : Expr} {env : Env} {w a b : Int} {both : Bool} {x : Value}
-    (h : (Expr.call 96 args).eval C env = some x)
+    (h : (Expr.call horn.look.pos args).eval C env = some x)
     (ha : args.eval C env = some (.list ⟨[piecesV factV fp, .int w, .bool both, .int a, .int b]⟩)) :
     ∃ r : Int, x = .int r ∧ Is ds both a b r := by
   rw [eval_call hC ha] at h
@@ -144,8 +144,8 @@ theorem look_eval (hC : C[96]? = some horn.look.call) {n : Nat} {ds : List Raw} 
     exact ⟨h3, h4, h1, h2, h5, h6, fun σ => by rw [he, op_comm]⟩
 
 /-- A call of `nodeAt` in the body of a function, with the nodes of a Horn. -/
-theorem node_eval (hC : C[64]? = some horn.nodeAt.call) {np : Pieces Raw} (hf : np.fit = true) {args : Expr} {env : Env} {x : Int}
-    {y : Value} (h : (Expr.call 64 args).eval C env = some y) (ha : args.eval C env = some (.list ⟨[piecesV nodeV np, .int x]⟩)) :
+theorem node_eval (hC : C[horn.nodeAt.pos]? = some horn.nodeAt.call) {np : Pieces Raw} (hf : np.fit = true) {args : Expr} {env : Env} {x : Int}
+    {y : Value} (h : (Expr.call horn.nodeAt.pos args).eval C env = some y) (ha : args.eval C env = some (.list ⟨[piecesV nodeV np, .int x]⟩)) :
     ∃ X : Nat, x = X ∧ X < np.all.length ∧ y = nodeV (rget np.all X) := by
   rw [eval_call hC ha] at h
   exact nodeAt_some hf h
