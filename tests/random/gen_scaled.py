@@ -1,7 +1,7 @@
 # Random small weighted formulas as in gen_warjun.py, with weights of hidden variables, which do not count, and lines
 # 'c MUST MULTIPLY BY F 0': rational, decimal, 0, negative and complex factors, sometimes two lines (the last one counts), sometimes
-# with 'c t mc' and no weights. tools/warjun_cert.py writes the certificate (library scaled if there is a factor, warjun if not), and
-# the count must be that of brute force, times the factor.
+# with 'c t mc' and no weights, and then an integer. tools/warjun_cert.py writes the certificate (library scaled if there is a
+# factor, warjun if not), and the count must be that of brute force, times the factor.
 # python3 tests/random/gen_scaled.py SEED N OUTDIR      from the top of the repository, after tests/run.sh
 # For each formula, also:
 #   a changed number in the certificate       refused, or the same count
@@ -33,7 +33,10 @@ def formula(rnd):
         if rnd.random() < 0.2: lines.insert(1, f"c MUST MULTIPLY BY {factor(rnd)} 0")   # not the last one
         lines.append(f"c MUST MULTIPLY BY {factor(rnd)} 0")
         if rnd.random() < 0.15:                                      # no weights at all
-            lines = [l for l in lines if not l.startswith("c p weight") and not l.startswith("c t")] + [rnd.choice(["c t mc", "c t pmc", ""])]
+            task = rnd.choice(["c t mc", "c t pmc", ""])
+            lines = [l for l in lines if not l.startswith("c p weight") and not l.startswith("c t")] + [task]
+            if task:                                                 # then the factor is an integer
+                lines = [f"c MUST MULTIPLY BY {rnd.randint(-9, 9)} 0" if l.startswith("c MUST") else l for l in lines]
     return "\n".join(lines) + "\n"
 def count(path):
     n, cls, show, weights = W.read(path)
@@ -56,7 +59,7 @@ def changed(text, pick, rnd):
     if not cand: return None
     i = rnd.choice(cand)
     ws = lines[i].split()
-    k = 4 if ws[1] == "MUST" else 4
+    k = 4                                                   # "c p weight L" and "c MUST MULTIPLY BY" are four words
     re_, im = weight("".join(ws[k:-1]))
     re_ += Fraction(rnd.choice([-1, 1]), rnd.randint(2, 5))
     new = f"{re_.numerator}/{re_.denominator}" + ("" if im == 0 else f"{'+' if im >= 0 else '-'}{abs(im.numerator)}/{im.denominator}i")

@@ -134,6 +134,8 @@ def read_factor(path):
     for line in open(path):
         ws = line.split()
         if ws[:4] == ['c', 'MUST', 'MULTIPLY', 'BY']:
+            if len(ws) < 6 or ws[-1] != '0':
+                raise ValueError(line)
             f = weight(''.join(ws[4:-1]))
     return f
 
