@@ -52,7 +52,7 @@ theorem promised7 {C : Calls} {t1 t2 t3 t4 t5 t6 t7 : Ty} {args : List Value} (h
 variable {C : Calls} (hH : C[horn.Horn.invariant.pos]? = some horn.Horn.invariant.call)
 
 theorem sides_eval {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {skip : Int} {atoms ws : List Int}
-    {args : Expr} {env : Env} {x : Value} {D : Calls} (hD : D[100]? = some horn.sides.call)
+    {args : Expr} {env : Env} {x : Value} {D : Calls} (hD : D[horn.sides.pos]? = some horn.sides.call)
     (h : (Expr.call horn.sides.pos args).eval D env = some x)
     (ha : args.eval D env = some (.list ⟨[hornV H, ints c, .int skip, ints atoms, ints ws]⟩)) :
     ∃ b lo up hd f, x = sidesV b lo up hd f ∧ SidesInv H skip c b lo up hd f := by

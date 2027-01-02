@@ -305,9 +305,6 @@ theorem lt_true {a b : Expr} {env : Env} {x y : Int} (h : (Expr.op2 .lt a b).eva
   rw [eval_op2 ha hb, op_lt] at h
   simpa using h
 
-theorem push_ints (xs : List Int) (x : Int) : Op2.eval .push (ints xs) (.int x) = some (ints (xs ++ [x])) := by
-  rw [ints_snoc]; rfl
-
 theorem bit_pow (k : Nat) : Op1.eval .bit (.int (k : Int)) = some (.int ((2 : Int) ^ k)) := by
   have := op_bit k
   simpa using this

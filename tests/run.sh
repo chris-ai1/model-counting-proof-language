@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun check-scaled check-horn || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun check-scaled check-horn check-layers || exit 1
 lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
@@ -110,6 +110,16 @@ t "REJECTED 56 := hornPart .. is refused" check-horn tests/horn-part.cert exampl
 t "REJECTED 69 := hornJoin .. is refused" check-horn tests/horn-join.cert examples/horn.input
 t "REJECTED 82 := hornWiden .. is refused" check-horn tests/horn-widen.cert examples/horn.input
 t "REJECTED the library 'diagrams' is not the one that is proven" check-horn examples/diagrams.cert examples/diagrams.input
+# Layers: a state at the place of another one; an order that is not that of the diagrams.
+both 3 layers --invariants examples/layers.cert examples/layers.input
+both 3 layers examples/layers.cert examples/layers.input
+t "REJECTED 155 := sweepStep .. is refused" check-layers tests/layers-step.cert examples/layers.input
+t "REJECTED 152 := sweepStart .. is refused" check-layers tests/layers-order.cert examples/layers.input
+# sweepEnd before the end, sweepCount with a chunk left, a wrong step after a split
+t "REJECTED 161 := sweepEnd .. is refused" check-layers tests/layers-end.cert examples/layers.input
+t "REJECTED 165 := sweepCount .. is refused" check-layers tests/layers-count.cert examples/layers.input
+t "REJECTED 160 := sweepStep .. is refused" check-layers tests/layers-split.cert examples/layers.input
+t "REJECTED the library 'horn' is not the one that is proven" check-layers examples/horn.cert examples/horn.input
 # ganak.lib has all of them: the same certificates under its name, and one that uses a table and a diagram for two parts of a formula.
 both 6 ganak --invariants examples/ganak.cert examples/ganak.cnf
 both 6 ganak examples/ganak.cert examples/ganak.input
@@ -117,6 +127,8 @@ both 4 ganak tests/ganak-tables.cert examples/tables.cnf
 both 3 ganak tests/ganak-diagrams.cert examples/diagrams.cnf
 both 3 ganak tests/ganak-cover.cert examples/cover.cnf
 both 3 ganak tests/ganak-cubes.cert examples/cover.cnf
+both 3 ganak tests/ganak-layers.cert examples/layers.input
+both 3 ganak --invariants tests/ganak-layers.cert examples/layers.input
 # Its proof is that of its imports, carried over to new numbers of functions. So the wrong certificates are refused under its name too.
 t "REJECTED 16 := close .. is refused" check-ganak tests/ganak-tables-open.cert examples/tables-projected.input
 t "REJECTED 16 := ddAnd .. is refused" check-ganak tests/ganak-diagrams-step.cert examples/diagrams.input
@@ -125,6 +137,7 @@ t "REJECTED 5 := hideBlocked .. is refused" check-ganak tests/ganak-cover-pivot.
 t "REJECTED 22 := covered .. is refused" check-ganak tests/ganak-cover-why.cert examples/cover.input
 t "REJECTED 25 := cubes .. is refused" check-ganak tests/ganak-cubes-open.cert examples/cover.input
 t "REJECTED 25 := cubes .. is refused" check-ganak tests/ganak-cubes-question.cert examples/cover.input
+t "REJECTED 155 := sweepStep .. is refused" check-ganak tests/ganak-layers-step.cert examples/layers.input
 t "REJECTED the library 'cover' is not the one that is proven" check-ganak examples/cover.cert examples/cover.cnf
 # Certificates can call all functions, but what a helper returns is no Component, whatever it says.
 both 3 components tests/meaning.cert tests/helper.input

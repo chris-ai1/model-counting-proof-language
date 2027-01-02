@@ -16,6 +16,9 @@ def ints (c : List Int) : Value := .list (c.map Value.int).toArray
 def cls (cs : List (List Int)) : Value := .list (cs.map ints).toArray
 def cnfValue (n : Int) (cs : List (List Int)) : Value := .list #[.int n, cls cs]
 
+theorem push_ints (xs : List Int) (x : Int) : Op2.eval .push (ints xs) (.int x) = some (ints (xs ++ [x])) := by
+  simp [ints, op_push]
+
 def InScope (n : Nat) (cs : List (List Int)) : Prop := ∀ c ∈ cs, Scope n c
 
 theorem ints_inj {a b : List Int} (h : ints a = ints b) : a = b :=

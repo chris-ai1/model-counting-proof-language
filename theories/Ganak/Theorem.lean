@@ -3,6 +3,7 @@ import Components.Proof.Final
 import Meaning.Claim
 namespace Cert.Ganak
 
+set_option maxRecDepth 8000 in
 theorem certified : CountsProjected _root_.ganak.lib :=
   Components.countsProjected Ganak.admitted rfl rfl
 

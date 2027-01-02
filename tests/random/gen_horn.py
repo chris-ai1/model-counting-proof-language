@@ -5,6 +5,7 @@
 # refuse it, or give the same count. The gates read each other in a random order, and sometimes a hidden variable is no gate.
 # python3 tests/random/gen_horn.py SEED N OUTDIR [BINARY]     from the top of the repository, after tests/run.sh
 # BINARY is ".lake/build/bin/check --invariants" if left out; ".lake/build/bin/check-horn" is the checker with the proof.
+# gen_layers.py is the same for layers.lib: the parts are not joined, but swept together.
 import random, itertools, subprocess, sys, re
 
 def brute(n, cls, show):
@@ -100,9 +101,9 @@ def generate(rnd):
         if c or rnd.random() < 0.05: cls.append(c)
     return n, list(range(1, nx + 1)), cls, lit, forcing, perm
 
-def cert(n, show, cls, lit, forcing, perm, rnd):
-    """The lines of a certificate, or None if there is none"""
-    L = ["library horn"]
+def cert(n, show, cls, lit, forcing, perm, rnd, layers=False):
+    """The lines of a certificate, or None if there is none. layers: for layers.lib, the parts are swept and not joined."""
+    L = [f"library {LIB}" if LIB else "library layers" if layers else "library horn"]
     def add(s):
         L.append(f"{len(L) - 1} := {s}"); return len(L) - 2
     P = add("literal Problem " + J([[n, cls], show]))
@@ -238,6 +239,41 @@ def cert(n, show, cls, lit, forcing, perm, rnd):
         h = add(f"hornClause {h} " + lists(("int", i), ("list(int)", at), ("list(int)", ws), ("int", p), ("int", x), ("list(int)", w)))
         bad[p] = nb
         return True
+    if layers:
+        # The clauses go to some parts, which are not joined: they are swept together
+        for i in rest:
+            if bad[-1] == 0 or rnd.random() < 0.3:     # a new part: as the last one
+                h = add(f"hornPart {h} " + lists(("int", len(bad) - 1))); bad.append(bad[-1])
+            if not clause(i, rnd.randrange(len(bad))): return None
+        grow()
+        ps = list(range(len(bad))); rnd.shuffle(ps)
+        order = list(show); rank = [0] * (n + 1)
+        for i, v in enumerate(order): rank[v] = i
+        sw = add(f"sweepStart {h} " + lists(("list(int)", ps), ("list(int)", list(range(1, n + 1))), ("list(int)", order), ("list(int)", rank)))
+        stack = [(0, [tuple([E[0]] + [bad[p] for p in ps])], [1])]; done = 0
+        while stack:
+            level, states, counts = stack[-1]
+            if level == len(order):
+                done += sum(c for t, c in zip(states, counts) if all(a == 0 for a in t))
+                sw = add(f"sweepEnd {sw}"); stack.pop(); continue
+            if len(states) > 1 and rnd.random() < 0.3:
+                at = rnd.randint(0, len(states))
+                stack[-1] = (level, states[at:], counts[at:]); stack.append((level, states[:at], counts[:at]))
+                sw = add(f"sweepSplit {sw} " + lists(("int", at))); continue
+            x = order[level]; index = {}; nstates = []; ncounts = []; succ = []
+            for t, c in zip(states, counts):
+                for side in (False, True):
+                    nt = [dd.below(a, x, side) for a in t]
+                    if 1 in nt: continue
+                    nt = tuple(a for a in nt if a > 1)
+                    if nt not in index: index[nt] = len(nstates); nstates.append(nt); ncounts.append(0); succ.append(0)
+                    else: succ.append(index[nt] + 1)
+                    ncounts[index[nt]] += c
+            sw = add(f"sweepStep {sw} " + lists(("int", len(nstates)), ("list(int)", succ)))
+            stack[-1] = (level + 1, nstates, ncounts)
+        c = add(f"sweepCount {sw}")
+        add(f"whole {c} {add(f'same {F} {s}')} {P}")
+        return L, done, tests, uppers, covered[0] + 1000 * trues[0]
     # Part 0 has what is there so far. All clauses go to part 1 in the end
     h = add(f"hornPart {h} " + lists(("int", 0))); bad.append(bad[0])
     for i in rest:
@@ -286,7 +322,7 @@ def main():
         return subprocess.run(binary + [f"{outdir}/h.cert", f"{outdir}/h.input"], capture_output=True, text=True).stdout.strip()
     for case in range(cases):
         n, show, cls, lit, forcing, perm = generate(rnd)
-        res = cert(n, show, cls, lit, forcing, perm, rnd)
+        res = cert(n, show, cls, lit, forcing, perm, rnd, LAYERS)
         if res is None:
             stats["no certificate"] += 1; continue
         lines, claimed, tests, uppers, cov = res
@@ -303,6 +339,8 @@ def main():
             if got.startswith("REJECTED"): stats["damaged, refused"] += 1
             elif got.split()[1:] == [str(want)]: stats["damaged, same count"] += 1
             else: sys.exit(f"WRONG case {case} of seed {seed}: a damaged certificate gives {got!r}, the count is {want}; see {outdir}/h.cert")
-    print(f"ok    gen_horn seed {seed}: {stats}")
+    print(f"ok    gen_{'layers' if LAYERS else 'horn'} seed {seed}: {stats}")
 
+LAYERS = False
+LIB = None     # another library for the header, such as ganak, which imports these
 if __name__ == "__main__": main()

@@ -63,9 +63,6 @@ theorem pairs_last (s : Nat) {L : List Int} {x : Int} (h : L.length % 2 = 1) (hx
   calc pairs s L = pairs s (L.take (L.length - 1 + 1)) := by rw [Nat.sub_add_cancel (by omega), List.take_length]
     _ = _ := by rw [List.take_succ_eq_append_getElem hl, pairs_append s _ _ (by simp; omega)]; rfl
 
-private theorem push_ints (c : List Int) (x : Int) : Op2.eval .push (ints c) (.int x) = some (ints (c ++ [x])) := by
-  simp [ints, op_push]
-
 theorem list_ints {a : Array Value} (ha : ∀ x ∈ a, ∃ i : Int, x = .int i) : Value.list a = ints (a.toList.map intOf) := by
   have : a.toList.map (Value.int ∘ intOf) = a.toList.map id :=
     List.map_congr_left fun x hx => by obtain ⟨i, rfl⟩ := ha x (by simpa using hx); rfl

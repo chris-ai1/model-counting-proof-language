@@ -1,13 +1,14 @@
-# What Ganak writes for `horn`
+# What Ganak writes for `horn` and `layers`
 
-`horn.lib` is for the polarity route of Ganak: the hidden variables are gates, each with a literal that clauses force, the route
-computes the least value of each gate as a function of the shown variables, and counts the assignments of the shown variables
-under which no test fails.
+`horn.lib` and `layers.lib` are for the polarity route of Ganak: the hidden variables are gates, each with a literal that clauses
+force, the route computes the least value of each gate as a function of the shown variables, and counts the assignments of the
+shown variables under which no test fails. `horn.lib` is the part about the gates, `layers.lib` is the count.
 
-**State:** proven. `check-horn` is the checker with the proof built in, and prints `PROVEN n`. `tests/random/gen_horn.py`
-compares it with brute force. How the proof goes is in the section on `horn` of [SPEC.md](../SPEC.md).
+**State:** both are proven. `check-horn` and `check-layers` are the checkers with the proofs built in, and print `PROVEN n`.
+`ganak.lib` imports `layers.lib`, so `check-ganak` has the proof too. `tests/random/gen_horn.py` and `gen_layers.py` compare them
+with brute force. How the proofs go is in the sections on `horn` and `layers` of [SPEC.md](../SPEC.md).
 
-The header of the certificate is `library horn`, which imports `diagrams`.
+The header of the certificate is `library layers`, which imports `horn`, which imports `diagrams`.
 
 ## The idea
 
@@ -30,6 +31,8 @@ of the clauses that force `y` has all other literals false. The certificate give
   there (`hornFix`) is a constant in all later diagrams.
 
 So the count of the formula is the number of assignments of the shown variables where `out` and all bad nodes are false.
+`layers.lib` counts them without ever building the diagram of this 'and': it goes through the shown variables in the order of the
+diagrams, and keeps the set of states of one layer, a state being the list of the nodes that are not yet decided.
 
 ## Nodes and facts
 
@@ -77,6 +80,22 @@ function (`hornUpper`), and `x` is the body outside these.
 
 ## The count
 
-All parts are joined (`hornJoin`), and the one that is left becomes a `Relation` of `diagrams.lib`, which `ddCount` counts:
+Either one part becomes a `Relation` of `diagrams.lib`, which `ddCount` counts:
 
     x := hornRelation h p vs r w              r: the node that is true where part p is not bad and 'out' is false
+
+or, without a diagram for all parts together:
+
+    s := sweepStart h ps vs order rank        one state: 'out' and the bad nodes of the parts ps. order: the shown variables
+                                              in the order of the diagrams; rank[v]: the place of v in it
+    s := sweepStep s m succ                   the last chunk goes to the next layer, which has m states. succ has a number
+                                              for each next state that is not dead, first with the variable false: 0 if
+                                              the state is new, else its place + 1
+    s := sweepSplit s at                      the last chunk becomes two: less is kept at once
+    s := sweepEnd s                           the last chunk is at the end: its states without nodes are counted
+    c := sweepCount s                         a Component, once no chunk is left; then `whole` as for any other count
+
+A state is the list of the nodes that are neither 0 nor 1: node 0 leaves it, and a state with node 1 is dead. The checker makes
+the states of the next layer itself, from `succ`: two states that are given the same place must have the same nodes. So the
+checker keeps the states of two layers. The prover numbers the states of a layer as it meets them, so a new state needs only a
+`0`, and a dead one nothing: the certificate has a place only where two states meet.

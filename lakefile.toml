@@ -205,6 +205,23 @@ root = "Horn.Check"
 needs = ["horn.lib", "diagrams.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
+name = "layers.lib"
+path = "theories/Layers/layers.lib"
+text = true
+
+[[lean_lib]]
+name = "Layers"
+srcDir = "theories"
+globs = ["Layers.Theorem", "Layers.Proof.+"]
+needs = ["layers.lib", "horn.lib", "diagrams.lib", "components.lib", "cnf.lib"]
+
+[[lean_exe]]
+name = "check-layers"
+srcDir = "theories"
+root = "Layers.Check"
+needs = ["layers.lib", "horn.lib", "diagrams.lib", "components.lib", "cnf.lib"]
+
+[[input_file]]
 name = "ganak.lib"
 path = "theories/Ganak/ganak.lib"
 text = true
@@ -213,13 +230,13 @@ text = true
 name = "Ganak"
 srcDir = "theories"
 globs = ["Ganak.Theorem", "Ganak.Proof.+"]
-needs = ["ganak.lib", "tables.lib", "diagrams.lib", "cubes.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
+needs = ["ganak.lib", "tables.lib", "diagrams.lib", "cubes.lib", "cover.lib", "layers.lib", "horn.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[lean_exe]]
 name = "check-ganak"
 srcDir = "theories"
 root = "Ganak.Check"
-needs = ["ganak.lib", "tables.lib", "diagrams.lib", "cubes.lib", "cover.lib", "arjun.lib", "components.lib", "cnf.lib"]
+needs = ["ganak.lib", "tables.lib", "diagrams.lib", "cubes.lib", "cover.lib", "layers.lib", "horn.lib", "arjun.lib", "components.lib", "cnf.lib"]
 
 [[input_file]]
 name = "sat.lib"
