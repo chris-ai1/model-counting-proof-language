@@ -95,6 +95,159 @@ theorem chunkT_split (n : Nat) (ds : List Raw) (order : List Int) {q : RChunk} (
   dsimp only
   rw [← List.drop_zipWith, ← List.take_zipWith, Int.add_comm, ← List.sum_append, List.take_append_drop]
 
+/-! The step, as mathematics -/
+
+/-- The next state, as `sweepStep` makes it. -/
+def nextI (ds : List Raw) (x : Int) (t : List Int) (b : Bool) : List Int :=
+  (t.map fun a => belowI ds a.toNat x b).filter (1 < ·)
+
+/-- The next state is dead, as `sweepStep` finds it. -/
+def deadI (ds : List Raw) (x : Int) (t : List Int) (b : Bool) : Bool :=
+  t.any fun a => belowI ds a.toNat x b == 1
+
+theorem belowI_eq {n : Nat} {ds : List Raw} (hs : shapedB n ds = true) {a : Nat} (ha : a < ds.length) {x : Int} (hx : 0 < x)
+    (b : Bool) : 0 ≤ belowI ds a x b ∧ (belowI ds a x b).toNat = below (nds ds) a x.toNat b := by
+  have hg : ds.getD a (0, 0, 0) = ds[a] := getD_eq ha
+  have hn : (nds ds).getD a (0, 0, 0) = (ds[a].1.toNat, ds[a].2.1.toNat, ds[a].2.2.toNat) := by rw [nds_getD, rget, hg]
+  unfold belowI below
+  rw [hg, hn]
+  by_cases h2 : 2 ≤ a
+  · obtain ⟨v, lo, hi, hd, -⟩ := shapedB_inner hs ha h2
+    rw [hd]
+    simp only [Int.toNat_natCast]
+    by_cases e : (v : Int) = x
+    · subst e
+      cases b <;> simp
+    · have e' : ¬ v = x.toNat := by omega
+      simp [e, e']
+  · have h0 : ds[a].1 = 0 := by
+      have := shapedB_node hs ha
+      simp only [nodeB, show a < 2 by omega, ite_true, decide_eq_true_eq] at this
+      exact this
+    have e : ¬ ds[a].1 = x := by omega
+    have e' : ¬ ds[a].1.toNat = x.toNat := by omega
+    simp [e, e']
+
+theorem deadI_iff {n : Nat} {ds : List Raw} (hs : shapedB n ds = true) {x : Int} (hx : 0 < x) {t : List Int}
+    (ht : ∀ a ∈ t, 0 ≤ a ∧ a < ds.length) (b : Bool) :
+    deadI ds x t b = true ↔ Dead (nds ds) (t.map Int.toNat) x.toNat b := by
+  simp only [deadI, List.any_eq_true, beq_iff_eq, Dead, List.mem_map]
+  constructor
+  · rintro ⟨a, ha, e⟩
+    obtain ⟨b0, b1⟩ := belowI_eq hs (show a.toNat < ds.length by have := ht a ha; omega) hx b
+    exact ⟨a.toNat, ⟨a, ha, rfl⟩, by rw [← b1, e]; rfl⟩
+  · rintro ⟨_, ⟨a, ha, rfl⟩, e⟩
+    obtain ⟨b0, b1⟩ := belowI_eq hs (show a.toNat < ds.length by have := ht a ha; omega) hx b
+    exact ⟨a, ha, by omega⟩
+
+theorem nextI_map {n : Nat} {ds : List Raw} (hs : shapedB n ds = true) {x : Int} (hx : 0 < x) {t : List Int}
+    (ht : ∀ a ∈ t, 0 ≤ a ∧ a < ds.length) (b : Bool) :
+    (nextI ds x t b).map Int.toNat = next (nds ds) (t.map Int.toNat) x.toNat b := by
+  unfold nextI next
+  rw [List.map_map, List.filter_map, List.filter_map, List.map_map]
+  have e1 : List.filter ((fun a => decide (1 < a)) ∘ fun a => belowI ds a.toNat x b) t =
+      List.filter ((fun a => decide (1 < a)) ∘ (fun a => below (nds ds) a x.toNat b) ∘ Int.toNat) t := by
+    refine List.filter_congr fun a ha => ?_
+    obtain ⟨b0, b1⟩ := belowI_eq hs (show a.toNat < ds.length by have := ht a ha; omega) hx b
+    simp only [Function.comp]
+    apply Bool.eq_iff_iff.mpr
+    simp only [decide_eq_true_eq]
+    omega
+  rw [e1]
+  refine List.map_congr_left fun a ha => ?_
+  have ha := (List.mem_filter.mp ha).1
+  exact (belowI_eq hs (show a.toNat < ds.length by have := ht a ha; omega) hx b).2
+
+theorem mem_nextI {ds : List Raw} {x : Int} {t : List Int} {b : Bool} {a : Int} (h : a ∈ nextI ds x t b) :
+    1 < a ∧ ∃ a0 ∈ t, a = belowI ds a0.toNat x b := by
+  obtain ⟨h1, h2⟩ := List.mem_filter.mp h
+  obtain ⟨a0, h0, rfl⟩ := List.mem_map.mp h1
+  exact ⟨by simpa using h2, a0, h0, rfl⟩
+
+theorem at_atB {ds : List Raw} {rank : List Int} {L a : Int} (hL : 0 ≤ L) (ha : 0 ≤ a)
+    (h : At (nds ds) (fun v => iget rank v) L.toNat a.toNat) : atB ds rank L a = true := by
+  obtain ⟨h1, h2⟩ := h
+  rw [nds_getD] at h2
+  simp only [nds_length] at h1
+  simp only [atB, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Bool.or_eq_true]
+  refine ⟨⟨by omega, by omega⟩, ?_⟩
+  rcases h2 with h2 | h2
+  · left; omega
+  · right; dsimp only at h2; omega
+
+/-- The ways from a state are those from its two next states. -/
+theorem RankedF.waysT_split {n S : Nat} {ds : List Raw} {order rank : List Int} (R : RankedF n S ds order rank) {L : Int}
+    (hL0 : 0 ≤ L) (hL : L < order.length) {t : List Int} (ht : ∀ a ∈ t, atB ds rank L a = true) :
+    (waysT n ds order L.toNat t : Int) =
+      (if deadI ds (iget order L.toNat) t false = true then 0 else (waysT n ds order (L.toNat + 1) (nextI ds (iget order L.toNat) t false) : Int)) +
+      (if deadI ds (iget order L.toNat) t true = true then 0 else (waysT n ds order (L.toNat + 1) (nextI ds (iget order L.toNat) t true) : Int)) := by
+  have hL' : L.toNat < (ordN order).length := by simp [ordN]; omega
+  have hx : 0 < iget order L.toNat := by rw [iget_eq (by omega)]; exact (R.ord _ (by omega)).1
+  have ex : (ordN order)[L.toNat] = (iget order L.toNat).toNat := by simp [ordN, iget_eq (show L.toNat < order.length by omega)]
+  have ht' : ∀ a ∈ t, 0 ≤ a ∧ a < ds.length := fun a ha => by
+    have := atB_at (ht a ha) hL0; have := this.2.1; simp at this; omega
+  have hA : ∀ a ∈ t.map Int.toNat, At (nds ds) (fun v => iget rank v) L.toNat a := by
+    intro a ha
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+    exact (atB_at (ht b hb) hL0).2
+  rw [R.waysT_eq, R.ranked.ways_split hL' hA, R.waysT_eq, R.waysT_eq, ex, nextI_map R.shaped hx ht', nextI_map R.shaped hx ht']
+  have d : ∀ b, (deadI ds (iget order L.toNat) t b = true) = Dead (nds ds) (t.map Int.toNat) (iget order L.toNat).toNat b :=
+    fun b => propext (deadI_iff R.shaped hx ht' b)
+  simp only [d]
+  push_cast
+  split <;> split <;> simp
+
+/-- The nodes of a next state are at the next level. -/
+theorem RankedF.nextI_at {n S : Nat} {ds : List Raw} {order rank : List Int} (R : RankedF n S ds order rank) {L : Int}
+    (hL0 : 0 ≤ L) (hL : L < order.length) {t : List Int} (ht : ∀ a ∈ t, atB ds rank L a = true) (b : Bool) :
+    ∀ a ∈ nextI ds (iget order L.toNat) t b, atB ds rank (L + 1) a = true := by
+  have hL' : L.toNat < (ordN order).length := by simp [ordN]; omega
+  have hx : 0 < iget order L.toNat := by rw [iget_eq (by omega)]; exact (R.ord _ (by omega)).1
+  have ex : (ordN order)[L.toNat] = (iget order L.toNat).toNat := by simp [ordN, iget_eq (show L.toNat < order.length by omega)]
+  have ht' : ∀ a ∈ t, 0 ≤ a ∧ a < ds.length := fun a ha => by
+    have := atB_at (ht a ha) hL0; have := this.2.1; simp at this; omega
+  have hA : ∀ a ∈ t.map Int.toNat, At (nds ds) (fun v => iget rank v) L.toNat a := by
+    intro a ha
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+    exact (atB_at (ht b hb) hL0).2
+  intro a ha
+  have h1 := (mem_nextI ha).1
+  have := R.ranked.next_at hL' hA b a.toNat (by rw [ex, ← nextI_map R.shaped hx ht']; exact List.mem_map.mpr ⟨a, ha, rfl⟩)
+  refine at_atB (by omega) (by omega) ?_
+  rwa [show (L + 1).toNat = L.toNat + 1 by omega]
+
+theorem sum_range_update {N j : Nat} (hj : j < N) (g g' : Nat → Int) (he : ∀ i, i ≠ j → g' i = g i) :
+    ((List.range N).map g').sum = ((List.range N).map g).sum + (g' j - g j) := by
+  induction N with
+  | zero => omega
+  | succ N ih =>
+    rw [List.range_succ, List.map_append, List.map_append, List.sum_append, List.sum_append]
+    by_cases h : j < N
+    · rw [ih h]
+      simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, he N (by omega)]
+      omega
+    · have hjN : j = N := by omega
+      subst hjN
+      have : (List.range j).map g' = (List.range j).map g :=
+        List.map_congr_left fun i hi => he i (by have := List.mem_range.mp hi; omega)
+      rw [this]; simp; omega
+
+/-- A state of the next layer gets more ways to reach it: it was free, or it is the same state. -/
+theorem chunkT_add (n : Nat) (ds : List Raw) (order : List Int) (L : Int) {st : List (List Int)} {cn : List Int} {j : Nat}
+    (hj : j < st.length) (hc : j < cn.length) (u : List Int) (c : Int) (h : (st[j] = [1] ∧ cn[j] = 0) ∨ st[j] = u) :
+    chunkT n ds order ⟨L, st.set j u, cn.set j (cn[j] + c)⟩ =
+      chunkT n ds order ⟨L, st, cn⟩ + c * (waysT n ds order L.toNat u : Int) := by
+  unfold chunkT
+  dsimp only
+  rw [List.length_set, sum_range_update hj (fun i => iget cn i * (waysT n ds order L.toNat (lget st i) : Int))
+    (fun i => iget (cn.set j (cn[j] + c)) i * (waysT n ds order L.toNat (lget (st.set j u) i) : Int)) (fun i hi => by
+    simp only [iget, lget, List.getD_eq_getElem?_getD, List.getElem?_set_ne (Ne.symm hi)])]
+  simp only [iget, lget, List.getD_eq_getElem?_getD, List.getElem?_set_self hj, List.getElem?_set_self hc,
+    List.getElem?_eq_getElem hj, List.getElem?_eq_getElem hc, Option.getD_some]
+  rcases h with ⟨h1, h2⟩ | h
+  · rw [h2, h1]; simp
+  · rw [h, Int.add_mul]; omega
+
 variable {C : Calls} (hS : C[98]? = some layers.Sweep.invariant.call)
 
 include hS in
