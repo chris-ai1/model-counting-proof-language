@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun || exit 1
 lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
@@ -140,4 +140,48 @@ t "REJECTED tests/whide.cnf: 'c p weight': variable 2 is not shown" check exampl
 t "REJECTED tests/wtwice.cnf: two weights for the literal 1" check examples/weighted.cert tests/wtwice.cnf
 t "REJECTED tests/wplain.cnf: there are weights, but a line 'c t' says that there are none" check examples/weighted.cert tests/wplain.cnf
 t "REJECTED tests/wdiv.cnf: '1/0' is no weight" check examples/weighted.cert tests/wdiv.cnf
+# warjun: what Arjun does to a weighted problem (a unit, opposite variables, a variable in no clause, other shown variables), then
+# the search. The second one also decides a hidden variable that a shown one determines, and counts what is left below the shown
+# variables without weights (wany).
+both "[35, -7, 24]" warjun examples/warjun.cert examples/warjun.cnf
+both "[35, -7, 24]" warjun examples/warjun-any.cert examples/warjun.cnf
+# A certificate of weights.lib is one of warjun.lib, if its first line says so; the checkers are for one library each.
+t "REJECTED this checker is for another library, not 'warjun'" check-weights examples/warjun.cert examples/warjun.cnf
+# The wrong literal of a unit, a variable that is in a clause as free, equal in place of opposite, wrong weights for the two,
+# a variable that is hidden although its weights are not 1 and 1, a part with a shown variable as one without.
+t "REJECTED 96 := wunit .. is refused" check-warjun tests/wunit-side.cert examples/warjun.cnf
+t "REJECTED 66 := wfree .. is refused" check-warjun tests/wfree-used.cert examples/warjun.cnf
+t "REJECTED 89 := wequal .. is refused" check-warjun tests/wequal-flip.cert examples/warjun.cnf
+t "REJECTED 89 := wequal .. is refused" check-warjun tests/wequal-pair.cert examples/warjun.cnf
+t "REJECTED 79 := wreproject .. is refused" check-warjun tests/wreproject-weight.cert examples/warjun.cnf
+t "REJECTED 27 := wany .. is refused" check-warjun tests/wany-shown.cert examples/warjun.cnf
+# A show list that is neither of the two of 'determined', a variable that is shown already, a show list without the variable, a
+# unit whose literal has a weight that is not 1.
+t "REJECTED 79 := wreproject .. is refused" check-warjun tests/wreproject-show.cert examples/warjun.cnf
+t "REJECTED 67 := wfree .. is refused" check-warjun tests/wfree-twice.cert examples/warjun.cnf
+t "REJECTED 66 := wfree .. is refused" check-warjun tests/wfree-show.cert examples/warjun.cnf
+t "REJECTED 97 := wunit .. is refused" check-warjun tests/wunit-twice.cert examples/warjun.cnf
+# The weight of the literal that is false in all models does not change the count, but it is part of the input.
+t "REJECTED the last entry is not an answer for this input" check-warjun tests/wunit-other.cert examples/warjun.cnf
+# Literals with the weight 0 (wzero): the count is that of the problem with unit clauses against them. The first certificate has
+# Arjun's steps for that problem, the second one only the search, for the problem that wunits makes.
+both "[3, 0, 14]" warjun examples/warjun-zero.cert examples/warjun-zero.cnf
+both "[3, 0, 14]" warjun examples/warjun-zero-plain.cert examples/warjun-zero.cnf
+# Unit clauses against other literals than the ones named, a literal whose weight is not 0, a literal of a hidden variable.
+t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-units.cert examples/warjun-zero.cnf
+t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-weight.cert examples/warjun-zero.cnf
+t "REJECTED 33 := wzero .. is refused" check-warjun tests/wzero-hidden.cert examples/warjun-zero.cnf
+# Arjun's steps that change the clauses (wmove), as Ganak writes them with --unicert: Arjun's certificate, one keep after the
+# first follows, the search for Arjun's output with the weights of the input, and wmove at the end.
+both "[21, 0, 8]" warjun examples/warjun-move.cert examples/warjun-move.cnf
+# keep without one of the clauses of Arjun's output, or with one clause twice: then the clauses are not those of the output.
+t "REJECTED 26 := wmove .. is refused" check-warjun tests/wmove-keep.cert examples/warjun-move.cnf
+t "REJECTED 26 := wmove .. is refused" check-warjun tests/wmove-more.cert examples/warjun-move.cnf
+# keep with a clause that D does not have. wmove with a reduction by a factor 2 (flips), with E about the clauses of Arjun's
+# output, with c for other weights (scale), and with r that ends in a problem with more variables (chain).
+t "REJECTED 6 := keep .. is refused" check-warjun tests/keep-range.cert examples/warjun-move.cnf
+t "REJECTED 12 := wmove .. is refused" check-warjun tests/wmove-flip.cert tests/wmove-flip.cnf
+t "REJECTED 29 := wmove .. is refused" check-warjun tests/wmove-formula.cert examples/warjun-move.cnf
+t "REJECTED 27 := wmove .. is refused" check-warjun tests/wmove-weights.cert examples/warjun-move.cnf
+t "REJECTED 28 := wmove .. is refused" check-warjun tests/wmove-nvars.cert examples/warjun-move.cnf
 exit $bad

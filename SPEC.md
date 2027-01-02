@@ -171,7 +171,7 @@ when the functions get other numbers.
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
 | `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
-| `CountsWeighted` | `weights` | is `[re, im, den]`, and `(re + im i) / den` is the weighted count: the sum, over the ways to set the shown variables that are part of a model, of the product of the weights of the literals that are true. The input is the CNF with the shown variables and a pair of weights for each variable. See `Meaning/Weighted.lean` |
+| `CountsWeighted` | `weights`, `warjun` | is `[re, im, den]`, and `(re + im i) / den` is the weighted count: the sum, over the ways to set the shown variables that are part of a model, of the product of the weights of the literals that are true. The input is the CNF with the shown variables and a pair of weights for each variable. See `Meaning/Weighted.lean` |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
 
@@ -506,11 +506,62 @@ among all sets of rows. At the root, these two are the same set, so `x` is the w
 weights of its literals and, for each free variable, of the sum of its two weights; hidden variables count as 1. The literals under `chosen`
 have to be hidden.
 
-Different from `components.lib`: the search may only decide shown variables (there is no `opt`), and there is no weighted version of the steps of
-Arjun yet, so a certificate starts from the formula of the input.
+Different from `components.lib`: the search may only decide shown variables (there is no `opt`), and a certificate starts from the
+formula of the input. `warjun.lib` (section 18) has what is needed around that.
 
 With `--invariants`, evaluating `between` takes `2^(2^n)` steps. Use that option only for a few variables.
 
-## 18. Not specified yet
+## 18. The library `warjun`
+
+It is for what a weighted count needs around the search of `weights`: parts that were counted without weights, other shown
+variables, and what Arjun does to a weighted problem. It is proven (`CountsWeighted`). See [docs/weighted-projected.md](docs/weighted-projected.md).
+
+    import weights
+    import arjun
+    answer Weighted
+
+It has no record of its own. Each function that gives a `Weighted` takes the answer for the problem after a step, and gives the answer
+for the problem before it. So a certificate has these lines after the search, in the opposite order, and the last one is for the input.
+
+| Function | Gives | If |
+|---|---|---|
+| `wany(c, e)` | the `Component` `c` as a `WComponent` with the shown variables and the weights of `e`, with 0 if its number is 0, and 1 otherwise | `c` and `e` have the same formula, and `c.n == 0` or `c` has no variable of `e.show`. The `show` and `opt` of `c` itself do not matter |
+| `wreproject(d, c, show)` | the answer for the problem with `show` | `d` says that the smaller of the two sets of shown variables determines the larger, and the variables that only the larger one has have the weights 1 and 1 |
+| `wunit(D, i, c, v, side, pair)` | the answer for the problem where `v` has the weights `pair`, times the weight of the literal | clause `i` of `D` is `[v]` (`side` 0) or `[-v]` (`side` 1), `v` is shown, and in `c` this literal has the weight 1 |
+| `wequal(D, i, j, c, x, y, flip, px, py)` | the answer for the problem where `x` and `y` have the weights `px` and `py` | clauses `i` and `j` of `D` are `[-x, y]` and `[x, -y]` (`flip` 0) or `[-x, -y]` and `[x, y]` (`flip` 1), both are shown, and in `c`, `x` has 1 and 1 and each literal of `y` has its weight of `py` times that of the literal of `x` that is true with it |
+| `wfree(c, v, show)` | the answer for the problem with `show`, times the sum of both weights of `v` | `v` is in no clause, and `show` is the shown variables of `c`, and `v` |
+| `wunits(P, lits)` | `P` with a unit clause `[-l]` for each literal `l` of `lits`, after its own clauses. Says nothing about its count | |
+| `wzero(c, P, lits)` | the answer for `P`, with the number of `c` | `c` is the answer for `wunits(P, lits)`, and each literal of `lits` has a shown variable and the weight 0 |
+| `unweighted(P)` | `Problem(P.formula, P.show)`. Says nothing about its count | |
+| `wover(F, show, P)` | `WProblem(F, show, P.weights)`. Says nothing about its count | |
+| `keep(D, ids)` | the `Implied` of `D.F` with the clauses `D.clauses[ids[i]]`, in this order | |
+| `wmove(r, E, c, P)` | the answer for `P`, with the number of `c` | `r` is a `Reduced` from `unweighted(P)` to `Q` with `k` 0, `E.F` is the formula of `P` and `Q` has the clauses of `E`, the variables of `P` and its shown variables, and `c` is the answer for `Q` with the weights of `P` |
+
+`D` is an `Implied`, so the clauses of a unit or of two equal variables can be learnt ones. `d` comes from `determined` of `arjun.lib`.
+
+A search can decide hidden variables in two ways. If the shown variables determine them, it counts the problem where they are shown
+as well, and `wreproject` gives the count of the input. What is left of a component when all its shown variables are set can be
+counted by `components.lib`, or by a library that ends in a `Component`, with any `show` and `opt`: `wany` takes only whether the
+number is 0.
+
+**Steps that change the clauses.** `arjun.lib` shows that the input `P` and Arjun's output `Q` have the same number of ways, with three
+bounds in a circle (`follows`, `define`, `follows`, then `reduce`). For weights that is not enough: `[[1]]` and `[[-1]]` have one way each. But
+the first `follows` also says that each model of `P` is one of `Q`. `keep` writes this down as an `Implied`, with the same arguments. So the
+ways of `P` are among those of `Q`, and as there are as many, they are the same ways: with the same weights, both have the same weighted
+count (`total_move`). Arjun's output has the variables and the shown variables of the input, so the weights of the input are those of the
+output. A certificate has this form, as the draft of Ganak with `--unicert` writes it on a weighted input:
+
+    1 := unweighted 0                  the input without weights, for the functions of arjun.lib
+    ..                                 Arjun's lines: Q := pick D ids show, a := follows 1 D Q ids
+    K := keep D ids                    the clauses of Q, as clauses that follow from the input
+    ..                                 Arjun's lines: define, follows, r := reduce a b c
+    W := wover (formula Q) decided 0   Q with the weights of the input, where all variables that the search decides are shown
+    ..                                 the search of weights.lib: c := wwhole p W
+    c := wreproject d c show           if it decides variables that the shown ones determine
+    wmove r K c 0
+
+`tools/warjun_cert.py` writes certificates for small CNFs, for the tests, without `wmove`.
+
+## 19. Not specified yet
 
 SBVA, hashes of libraries, limits on time and memory.

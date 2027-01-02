@@ -116,8 +116,6 @@ theorem without_run {vs : List Int} {k : Nat} (hk : k < vs.length) : tables.with
 
 /-! The functions that return a table or a component -/
 
-theorem get5 (a : Array Value) : Value.get a 5 = a[5]? := rfl
-theorem get6 (a : Array Value) : Value.get a 6 = a[6]? := rfl
 
 theorem ints_nats {α} (xs : List α) (f : α → Nat) : Value.list (xs.map fun j => Value.int (f j : Nat)).toArray = ints (nats (xs.map f)) := by
   simp [ints, nats, List.map_map, Function.comp_def]
