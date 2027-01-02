@@ -248,6 +248,61 @@ theorem chunkT_add (n : Nat) (ds : List Raw) (order : List Int) (L : Int) {st : 
   · rw [h2, h1]; simp
   · rw [h, Int.add_mul]; omega
 
+theorem get_ints_some {c : List Int} {i : Int} {y : Value} (h : Op2.eval .get (ints c) (.int i) = some y) :
+    ∃ k : Nat, i = k ∧ ∃ hk : k < c.length, y = .int c[k] := by
+  obtain ⟨xs, k, e1, e2, e3⟩ := get_some h
+  cases e1; cases e2
+  simp at e3
+  obtain ⟨a, ha, rfl⟩ := e3
+  have hk : k < c.length := (List.getElem?_eq_some_iff.mp ha).1
+  refine ⟨k, rfl, hk, ?_⟩
+  rw [List.getElem?_eq_getElem hk] at ha
+  cases ha; rfl
+
+theorem get_cls_some' {c : List (List Int)} {i : Int} {y : Value} (h : Op2.eval .get (cls c) (.int i) = some y) :
+    ∃ k : Nat, i = k ∧ ∃ hk : k < c.length, y = ints c[k] := by
+  obtain ⟨xs, k, e1, e2, e3⟩ := get_some h
+  cases e1; cases e2
+  simp at e3
+  obtain ⟨a, ha, rfl⟩ := e3
+  have hk : k < c.length := (List.getElem?_eq_some_iff.mp ha).1
+  refine ⟨k, rfl, hk, ?_⟩
+  rw [List.getElem?_eq_getElem hk] at ha
+  cases ha; rfl
+
+theorem chunkT_take_succ (n : Nat) (ds : List Raw) (order : List Int) (L : Int) {st : List (List Int)} (cn : List Int) {i : Nat}
+    (hi : i < st.length) : chunkT n ds order ⟨L, st.take (i + 1), cn⟩ =
+      chunkT n ds order ⟨L, st.take i, cn⟩ + iget cn i * (waysT n ds order L.toNat st[i] : Int) := by
+  unfold chunkT
+  dsimp only
+  rw [List.length_take, List.length_take, Nat.min_eq_left (by omega), Nat.min_eq_left (by omega), List.range_succ,
+    List.map_append, List.sum_append]
+  have : ∀ k, k < i → lget (st.take (i + 1)) k = lget (st.take i) k := by
+    intro k hk
+    rw [lget_eq (by simp; omega), lget_eq (by simp; omega)]
+    simp
+  rw [List.map_congr_left fun k hk => by rw [this k (List.mem_range.mp hk)]]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Int.add_zero]
+  rw [lget_eq (by simp; omega)]
+  simp
+
+theorem chunkT_zero (n : Nat) (ds : List Raw) (order : List Int) (L : Int) (st : List (List Int)) (M : Nat) :
+    chunkT n ds order ⟨L, st, List.replicate M 0⟩ = 0 := by
+  unfold chunkT
+  dsimp only
+  have : ∀ k, iget (List.replicate M 0) k = 0 := fun k => by
+    simp [iget, List.getD_eq_getElem?_getD, List.getElem?_replicate]; split <;> simp
+  simp only [this, Int.zero_mul]
+  generalize (List.range st.length) = l
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp [ih]
+
+/-- What the layer being made keeps true. -/
+def Good (ds : List Raw) (rank : List Int) (L : Int) (M : Nat) (st : List (List Int)) (cn : List Int) : Prop :=
+  st.length = M ∧ cn.length = M ∧ (∀ j (h1 : j < st.length) (h2 : j < cn.length), st[j] = [1] → cn[j] = 0) ∧
+    ∀ u ∈ st, ∀ a ∈ u, atB ds rank (L + 1) a = true
+
 variable {C : Calls} (hS : C[98]? = some layers.Sweep.invariant.call)
 
 include hS in
@@ -456,5 +511,286 @@ theorem sweepSplit_keeps : Keeps C layers.sweepSplit layers.sweepSplit.call := b
       hq' q2 rfl (by simp [q2, hlen]) fun t ht => List.mem_of_mem_take ht⟩
   · dsimp only; rw [hp]; exact ok.lo
   · dsimp only; rw [hp]; exact ok.hi
+
+include hS in
+theorem sweepStep_keeps : Keeps C layers.sweepStep layers.sweepStep.call := by
+  intro args v ha h
+  obtain ⟨x, y, z, rfl, hx, ⟨m, rfl⟩, hz⟩ := promised3 ha
+  obtain ⟨succ, rfl⟩ := (ints_ok _).mp hz
+  obtain ⟨s, ok, rfl⟩ := (sweep_iff hS).mp hx
+  obtain ⟨S', eS, R⟩ := ranked_facts ok.ranked
+  have c50 : layers.sweepStep.calls[50]? = some diagrams.below.call := rfl
+  let E (a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 : Value) : Env :=
+    [sweepV s, .int m, ints succ, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17]
+  obtain ⟨env, h, hr⟩ := call_some h
+  rw [show [sweepV s, .int m, ints succ] ++ List.replicate layers.sweepStep.locals (Value.int 0) =
+    E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)
+      (.int 0) (.int 0) by simp [E, layers.sweepStep, List.replicate]] at h
+  -- chunks, q, x
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  obtain rfl : y = chunksV s.ch := Option.some.inj (hy.symm.trans (by ev [E, sweepV, sget8]))
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  rcases List.eq_nil_or_concat s.ch with e | ⟨init, q, e⟩
+  · exfalso
+    ev_at hy [E, e, chunksV, Value.get]
+  rw [List.concat_eq_append] at e
+  obtain rfl : y = chunkV q := Option.some.inj (hy.symm.trans (by
+    ev [E, e, len_chunks, Int.add_neg_cancel_right, get_chunks (show init.length < (init ++ [q]).length by simp), qget_last]))
+  have hq : chunkOkB s.ds s.order s.rank q = true := by
+    have := ok.chunks; rw [e, List.all_append] at this; simp at this; exact this.2
+  have hlen : q.counts.length = q.states.length := by
+    simp only [chunkOkB, Bool.and_eq_true, decide_eq_true_eq] at hq; exact hq.1.2
+  have hst : ∀ t ∈ q.states, ∀ a ∈ t, atB s.ds s.rank q.level a = true := by
+    simp only [chunkOkB, Bool.and_eq_true, List.all_eq_true] at hq; exact hq.2
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  obtain ⟨y1, y2, hy1, hy2, hy⟩ := op2_some hy
+  obtain rfl : y1 = ints s.order := Option.some.inj (hy1.symm.trans (by ev [E, sweepV, sget6]))
+  obtain rfl : y2 = .int q.level := Option.some.inj (hy2.symm.trans (by ev [E, chunk0]))
+  obtain ⟨Ln, eL, hLn, rfl⟩ := get_ints_some hy
+  let L := q.level
+  have hL0 : 0 ≤ L := by omega
+  have hL : L < s.order.length := by omega
+  let X := iget s.order L.toNat
+  have eX : s.order[Ln] = X := by simp only [X, L, eL, Int.toNat_natCast, iget_eq hLn]
+  rw [eX] at h
+  -- states, counts
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  obtain ⟨y1, y2, hy1, hy2, hy⟩ := op2_some hy
+  obtain rfl : y1 = .int m := Option.some.inj (hy1.symm.trans (by ev [E]))
+  obtain rfl : y2 = ints [1] := Option.some.inj (hy2.symm.trans (by ev [E, ints, op_push]))
+  have hm : 0 ≤ m := by
+    apply Classical.byContradiction; intro hm; simp [Op2.eval, show m < 0 by omega] at hy
+  obtain ⟨M, rfl⟩ := Int.eq_ofNat_of_zero_le hm
+  obtain rfl : y = cls (List.replicate M [1]) := by
+    simp [Op2.eval] at hy; rw [← hy]; simp [cls]
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  obtain rfl : y = ints (List.replicate M 0) := Option.some.inj (hy.symm.trans (by ev [E, ints, op_fill]))
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  cases hy
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨y, hy, rfl⟩ := set_some h1
+  cases hy
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  let F (st : List (List Int)) (cn : List Int) (fr at' : Int) (w10 w11 w12 w13 w14 w15 w16 w17 : Value) : Env :=
+    E (chunksV s.ch) (chunkV q) (.int X) (cls st) (ints cn) (.int fr) (.int at') w10 w11 w12 w13 w14 w15 w16 w17
+  have hcs : ∀ i, i < q.states.length → i < q.counts.length := fun i hi => by omega
+  let contrib (t : List Int) (j : Nat) : Int :=
+    if deadI s.ds X t (decide ((j : Int) = 1)) = true then 0 else
+      (waysT s.n s.ds s.order (L.toNat + 1) (nextI s.ds X t (decide ((j : Int) = 1))) : Int)
+  obtain ⟨st, cn, fr, at', w10, w11, w12, w13, w14, w15, w16, w17, rfl, hG, hT⟩ := loop_inv (n := q.states.length)
+    (fun i e => ∃ st cn fr at' w10 w11 w12 w13 w14 w15 w16 w17, e = F st cn fr at' w10 w11 w12 w13 w14 w15 w16 w17 ∧
+      Good s.ds s.rank L M st cn ∧
+      chunkT s.n s.ds s.order ⟨L + 1, st, cn⟩ = chunkT s.n s.ds s.order ⟨L, q.states.take i, q.counts⟩) h1
+    (by ev [E, chunk1])
+    ⟨List.replicate M [1], List.replicate M 0, 0, 0, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0, .int 0, by simp [F, E],
+      ⟨by simp, by simp, fun j h1 h2 _ => by simp, fun u hu a ha => by
+        rw [List.eq_of_mem_replicate hu] at ha
+        rw [List.mem_singleton.mp ha]
+        have := (shapedB_in R.shaped).1.1
+        simp only [nds_length] at this
+        simp [atB]; omega⟩,
+      by rw [chunkT_zero, show q.states.take 0 = [] from rfl]; simp [chunkT]⟩ (by
+      rintro i e e' hi ⟨st, cn, fr, at', w10, w11, w12, w13, w14, w15, w16, w17, rfl, hG, hT⟩ h
+      obtain ⟨e1, h1, h⟩ := seq_some h
+      obtain ⟨y, hy, rfl⟩ := set_some h1
+      obtain rfl : y = ints q.states[i] := Option.some.inj (hy.symm.trans (by ev [F, E, chunk1, get_cls hi]))
+      have htm : q.states[i] ∈ q.states := List.getElem_mem hi
+      generalize ht' : q.states[i] = t at h htm
+      have ht := hst t htm
+      let base := chunkT s.n s.ds s.order ⟨L, q.states.take i, q.counts⟩
+      let c := iget q.counts i
+      obtain ⟨st, cn, fr, at', w12, w13, w14, w15, w16, w17, rfl, hG, hT⟩ := loop_inv (n := 2)
+        (fun j e => ∃ st cn fr at' w12 w13 w14 w15 w16 w17, e = F st cn fr at' (.int i) (ints t) w12 w13 w14 w15 w16 w17 ∧
+          Good s.ds s.rank L M st cn ∧
+          chunkT s.n s.ds s.order ⟨L + 1, st, cn⟩ = base + c * ((List.range j).map (contrib t)).sum) h
+        (by ev [F, E]) ⟨st, cn, fr, at', w12, w13, w14, w15, w16, w17, by simp [F, E], hG, by simp [hT, base]⟩ (by
+          rintro j e e' hj ⟨st, cn, fr, at', w12, w13, w14, w15, w16, w17, rfl, hG, hT⟩ h
+          let b := decide ((j : Int) = 1)
+          obtain ⟨e1, h1, h⟩ := seq_some h
+          obtain ⟨y, hy, rfl⟩ := set_some h1
+          cases hy
+          obtain ⟨e1, h1, h⟩ := seq_some h
+          obtain ⟨y, hy, rfl⟩ := set_some h1
+          cases hy
+          obtain ⟨e1, h1, h⟩ := seq_some h
+          obtain ⟨w15, w16, w17, rfl⟩ := loop_inv (n := t.length)
+            (fun k e => ∃ w15 w16 w17, e = F st cn fr at' (.int i) (ints t) (.int j) (ints (nextI s.ds X (t.take k) b))
+              (.bool (deadI s.ds X (t.take k) b)) w15 w16 w17) h1
+            (by ev [F, E]) ⟨w15, w16, w17, by simp [F, E, nextI, deadI, ints]⟩ (by
+              rintro k e e' hk ⟨w15, w16, w17, rfl⟩ h
+              have hk0 := atB_at (ht _ (List.getElem_mem hk)) hL0
+              have hkn : t[k].toNat < s.ds.length := by have := hk0.2.1; simpa using this
+              have ek : t[k] = ((t[k].toNat : Nat) : Int) := by omega
+              obtain ⟨e1, h1, h⟩ := seq_some h
+              obtain ⟨y, hy, rfl⟩ := set_some h1
+              rw [eval_call c50 (vs := [nodesV s.ds, .int t[k], .int X, .bool b]) (by ev [F, E, sweepV, sget5, get_ints hk, b]),
+                ek, below_run X b hkn] at hy
+              cases hy
+              generalize hA : belowI s.ds t[k].toNat X b = A at h
+              have en : nextI s.ds X (t.take (k + 1)) b = nextI s.ds X (t.take k) b ++ (if 1 < A then [A] else []) := by
+                rw [nextI, List.take_succ_eq_append_getElem hk, List.map_append, List.filter_append, ← nextI]
+                simp only [List.map_cons, List.map_nil, hA]
+                split <;> simp [*]
+              have ed : deadI s.ds X (t.take (k + 1)) b = (deadI s.ds X (t.take k) b || A == 1) := by
+                rw [deadI, List.take_succ_eq_append_getElem hk, List.any_append, ← deadI]
+                simp only [List.any_cons, List.any_nil, hA, Bool.or_false]
+              obtain ⟨e1, h1, h⟩ := seq_some h
+              obtain ⟨d', hd', rfl⟩ : ∃ d' : Bool, d' = (deadI s.ds X (t.take k) b || A == 1) ∧
+                  e1 = (((F st cn fr at' (.int i) (ints t) (.int j) (ints (nextI s.ds X (t.take k) b))
+                    (.bool (deadI s.ds X (t.take k) b)) w15 w16 w17).set 15 (.int k)).set 16 (.int A)).set 14 (.bool d') := by
+                rcases ite_some h1 with ⟨hc, h1⟩ | ⟨hc, h1⟩
+                · have : A = 1 := by ev_at hc [F, E]; exact hc
+                  obtain ⟨y, hy, rfl⟩ := set_some h1
+                  cases hy
+                  exact ⟨true, by simp [this], rfl⟩
+                · have : A ≠ 1 := by ev_at hc [F, E]; exact hc
+                  cases h1
+                  refine ⟨deadI s.ds X (t.take k) b, by simp [this], ?_⟩
+                  try simp [F, E]
+              rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
+              · have h1A : 1 < A := by ev_at hc [F, E]; exact hc
+                obtain ⟨y, hy, rfl⟩ := set_some h
+                obtain rfl : y = ints (nextI s.ds X (t.take k) b ++ [A]) := Option.some.inj (hy.symm.trans (by
+                  ev [F, E]; simp [ints, op_push]))
+                refine ⟨.int k, .int A, w17, ?_⟩
+                rw [en, ed, ← hd', if_pos h1A]
+                simp [F, E]
+              · have h1A : ¬ 1 < A := by ev_at hc [F, E]; omega
+                cases h
+                refine ⟨.int k, .int A, w17, ?_⟩
+                rw [en, ed, ← hd', if_neg h1A]
+                simp [F, E])
+          rw [List.take_of_length_le (Nat.le_refl _)] at h
+          generalize hnx : nextI s.ds X t b = nx at h
+          generalize hdd : deadI s.ds X t b = dd at h
+          have hsum : ((List.range (j + 1)).map (contrib t)).sum = ((List.range j).map (contrib t)).sum + contrib t j := by
+            rw [List.range_succ, List.map_append, List.sum_append]; simp
+          have cj : contrib t j = if dd = true then 0 else (waysT s.n s.ds s.order (L.toNat + 1) nx : Int) := by
+            simp only [contrib, ← hnx, ← hdd, b]
+          rcases ite_some h with ⟨hc, h⟩ | ⟨hc, h⟩
+          · have hd : dd = false := by ev_at hc [F, E]; simpa using hc
+            obtain ⟨e1, h1, h⟩ := seq_some h
+            obtain ⟨y, hy, rfl⟩ := set_some h1
+            obtain ⟨y1, y2, hy1, hy2, hy⟩ := op2_some hy
+            obtain ⟨z1, z2, hz1, hz2, hz⟩ := op2_some hy1
+            obtain rfl : z1 = ints succ := Option.some.inj (hz1.symm.trans (by ev [F, E]))
+            obtain rfl : z2 = .int at' := Option.some.inj (hz2.symm.trans (by ev [F, E]))
+            obtain ⟨ka, rfl, hka, rfl⟩ := get_ints_some hz
+            obtain rfl : y2 = .int (-1 * 1) := Option.some.inj (hy2.symm.trans (by ev [F, E]))
+            obtain rfl : y = .int (succ[ka] + -1 * 1) := (Option.some.inj hy).symm
+            obtain ⟨e1, h1, h⟩ := seq_some h
+            obtain ⟨y, hy, rfl⟩ := set_some h1
+            obtain rfl : y = .int (ka + 1) := Option.some.inj (hy.symm.trans (by ev [F, E]))
+            obtain ⟨e2, h2, h⟩ := seq_some h
+            obtain ⟨J', fr2, rfl⟩ : ∃ J' fr2 : Int,
+                e2 = F st cn fr2 (ka + 1) (.int i) (ints t) (.int j) (ints nx) (.bool dd) w15 w16 (.int J') := by
+              rcases ite_some h2 with ⟨hc, h2⟩ | ⟨hc, h2⟩
+              · obtain ⟨e3, h3, h2⟩ := seq_some h2
+                obtain ⟨y, hy, rfl⟩ := set_some h3
+                obtain rfl : y = .int fr := Option.some.inj (hy.symm.trans (by ev [F, E]))
+                obtain ⟨y, hy, rfl⟩ := set_some h2
+                obtain rfl : y = .int (fr + 1) := Option.some.inj (hy.symm.trans (by ev [F, E]))
+                exact ⟨fr, fr + 1, by simp [F, E]⟩
+              · cases h2
+                exact ⟨succ[ka] + -1 * 1, fr, by simp [F, E]⟩
+            obtain ⟨e3, h3, h⟩ := seq_some h
+            have hJ : ∃ jn : Nat, J' = jn ∧ jn < st.length := by
+              rcases ite_some h3 with ⟨hc, -⟩ | ⟨hc, -⟩ <;>
+              · obtain ⟨y1, y2, hy1, -, -⟩ := op2_some hc
+                obtain ⟨z1, z2, hz1, hz2, hz⟩ := op2_some hy1
+                obtain rfl : z1 = cls st := Option.some.inj (hz1.symm.trans (by ev [F, E]))
+                obtain rfl : z2 = .int J' := Option.some.inj (hz2.symm.trans (by ev [F, E]))
+                obtain ⟨jn, rfl, hjn, -⟩ := get_cls_some' hz
+                exact ⟨jn, rfl, hjn⟩
+            obtain ⟨jn, rfl, hjn⟩ := hJ
+            have hjc : jn < cn.length := by have := hG.1; have := hG.2.1; omega
+            obtain ⟨hcase, rfl⟩ : ((st[jn] = [1] ∧ cn[jn] = 0) ∨ st[jn] = nx) ∧
+                e3 = F (st.set jn nx) cn fr2 (ka + 1) (.int i) (ints t) (.int j) (ints nx) (.bool dd) w15 w16 (.int jn) := by
+              rcases ite_some h3 with ⟨hc, h3⟩ | ⟨hc, h3⟩
+              · have e1 : st[jn] = [1] := by
+                  ev_at hc [F, E, get_cls hjn]
+                  exact ints_inj hc
+                rw [put_run (v := ints nx) (is := [.int jn]) (by ev [F, E]) (by ev [F, E])] at h3
+                have hp : Value.put (ints nx) [.int jn] (cls st) = some (cls (st.set jn nx)) := put_map ints st hjn rfl
+                simp only [update, F, E, List.getElem?_set, List.getElem?_cons_succ, List.getElem?_cons_zero] at h3
+                simp at h3
+                rw [hp] at h3
+                cases h3
+                exact ⟨.inl ⟨e1, hG.2.2.1 jn hjn hjc e1⟩, by simp [F, E]⟩
+              · obtain ⟨hc', rfl⟩ := require_some h3
+                have e2 : st[jn] = nx := by
+                  ev_at hc' [F, E, get_cls hjn]
+                  exact ints_inj hc'
+                refine ⟨.inr e2, ?_⟩
+                have : st.set jn nx = st := by rw [← e2]; exact List.set_getElem_self hjn
+                rw [this]
+            have gc := get_ints (hcs i hi)
+            rw [put_run (v := .int (cn[jn] + c)) (is := [.int jn])
+              (by ev [F, E, get_ints hjc, chunk2, gc, c, iget_eq (hcs i hi)]) (by ev [F, E])] at h
+            have hp : Value.put (.int (cn[jn] + c)) [.int jn] (ints cn) = some (ints (cn.set jn (cn[jn] + c))) :=
+              put_map Value.int cn hjc rfl
+            simp only [update, F, E, List.getElem?_set, List.getElem?_cons_succ, List.getElem?_cons_zero] at h
+            simp at h
+            rw [hp] at h
+            cases h
+            refine ⟨st.set jn nx, cn.set jn (cn[jn] + c), fr2, ka + 1, .int j, ints nx, .bool dd, w15, w16, .int jn,
+              by simp [F, E], ⟨by simp [hG.1], by simp [hG.2.1], ?_, ?_⟩, ?_⟩
+            · intro j' h1 h2 e
+              by_cases ej : jn = j'
+              · subst ej
+                simp only [List.getElem_set_self] at e
+                have : (1 : Int) ∈ nextI s.ds X t b := by rw [hnx, e]; simp
+                exact absurd (mem_nextI this).1 (by omega)
+              · simp only [List.getElem_set_ne ej] at e ⊢
+                exact hG.2.2.1 j' (by simpa using h1) (by simpa using h2) e
+            · intro u hu a ha
+              rcases List.mem_or_eq_of_mem_set hu with hu | rfl
+              · exact hG.2.2.2 u hu a ha
+              · rw [← hnx] at ha
+                exact R.nextI_at hL0 hL ht b a ha
+            · rw [chunkT_add _ _ _ _ hjn hjc nx c hcase, hT, hsum, cj, if_neg (by simp [hd]),
+                show (L + 1).toNat = L.toNat + 1 by omega, Int.mul_add]
+              omega
+          · have hd : dd = true := by ev_at hc [F, E]; simpa using hc
+            cases h
+            refine ⟨st, cn, fr, at', .int j, ints nx, .bool dd, w15, w16, w17, rfl, hG, ?_⟩
+            rw [hT, hsum, cj, if_pos hd]; simp)
+      refine ⟨st, cn, fr, at', .int i, ints t, w12, w13, w14, w15, w16, w17, by simp [F, E], hG, ?_⟩
+      rw [hT, chunkT_take_succ _ _ _ _ _ hi, ht', R.waysT_split hL0 hL ht]
+      simp [contrib, base, c, List.range_succ, X, Int.mul_add])
+  rw [List.take_of_length_le (Nat.le_refl _)] at hT
+  obtain ⟨e1, h1, h⟩ := seq_some h
+  obtain ⟨-, rfl⟩ := require_some h1
+  let q' : RChunk := ⟨L + 1, st, cn⟩
+  rw [put_run (v := chunkV q') (is := [.int init.length]) (by ev [F, E, chunk0, chunkV, q', L])
+    (by ev [F, E, e, len_chunks, Int.add_neg_cancel_right])] at h
+  have hp : Value.put (chunkV q') [.int init.length] (chunksV (init ++ [q])) = some (chunksV (init ++ [q'])) := by
+    rw [chunksV, put_map chunkV (init ++ [q]) (by simp) (y := q') rfl, chunks_set]; rfl
+  simp only [update, F, E, e, List.getElem?_cons_succ, List.getElem?_cons_zero] at h
+  rw [hp] at h
+  cases h
+  obtain rfl : v = sweepV { s with ch := init ++ [q'] } := Option.some.inj (hr.symm.trans (by
+    ev [layers.sweepStep, sweepV, sget0, sget1, sget2, sget3, sget4, sget5, sget6, sget7, sget9, chunksV]))
+  have hp2 : pendT s.n s.ds s.order (init ++ [q']) = pendT s.n s.ds s.order s.ch := by
+    rw [e, pendT_concat, pendT_concat, hT]
+  refine (sweep_iff hS).mpr ⟨{ s with ch := init ++ [q'] }, ⟨ok.scope, ok.so, ok.ranked, ?_, ?_, ?_⟩, rfl⟩
+  · have := ok.chunks
+    rw [e, List.all_append] at this
+    simp only [Bool.and_eq_true] at this
+    simp only [List.all_append, Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true]
+    refine ⟨this.1, ?_⟩
+    simp only [chunkOkB, q', Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, List.all_eq_true]
+    exact ⟨⟨⟨by omega, by omega⟩, by rw [hG.1, hG.2.1]⟩, fun u hu a ha => hG.2.2.2 u hu a ha⟩
+  · dsimp only; rw [hp2]; exact ok.lo
+  · dsimp only; rw [hp2]; exact ok.hi
+
+/-- info: 'Cert.Layers.sweepStep_keeps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms sweepStep_keeps
 
 end Cert.Layers
