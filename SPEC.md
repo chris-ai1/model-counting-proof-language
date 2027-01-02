@@ -520,12 +520,12 @@ variables, and what Arjun does to a weighted problem. It is proven (`CountsWeigh
     import arjun
     answer Weighted
 
-It has no record of its own. Each function but `wany`, `wunits`, `unweighted`, `wover` and `keep` takes the answer for the problem after a step,
-and gives the answer for the problem before it. So a certificate has these lines after the search, in the opposite order, and the last one is for the input.
+It has no record of its own. Each function that gives a `Weighted` takes the answer for the problem after a step, and gives the answer
+for the problem before it. So a certificate has these lines after the search, in the opposite order, and the last one is for the input.
 
 | Function | Gives | If |
 |---|---|---|
-| `wany(c, show, weights)` | the `Component` `c` as a `WComponent`, with 0 if its number is 0, and 1 otherwise | `c.n == 0`, or `c` has no variable of `show`. The `show` and `opt` of `c` itself do not matter |
+| `wany(c, e)` | the `Component` `c` as a `WComponent` with the shown variables and the weights of `e`, with 0 if its number is 0, and 1 otherwise | `c` and `e` have the same formula, and `c.n == 0` or `c` has no variable of `e.show`. The `show` and `opt` of `c` itself do not matter |
 | `wreproject(d, c, show)` | the answer for the problem with `show` | `d` says that the smaller of the two sets of shown variables determines the larger, and the variables that only the larger one has have the weights 1 and 1 |
 | `wunit(D, i, c, v, side, pair)` | the answer for the problem where `v` has the weights `pair`, times the weight of the literal | clause `i` of `D` is `[v]` (`side` 0) or `[-v]` (`side` 1), `v` is shown, and in `c` this literal has the weight 1 |
 | `wequal(D, i, j, c, x, y, flip, px, py)` | the answer for the problem where `x` and `y` have the weights `px` and `py` | clauses `i` and `j` of `D` are `[-x, y]` and `[x, -y]` (`flip` 0) or `[-x, -y]` and `[x, y]` (`flip` 1), both are shown, and in `c`, `x` has 1 and 1 and each literal of `y` has its weight of `py` times that of the literal of `x` that is true with it |
@@ -549,7 +549,7 @@ bounds in a circle (`follows`, `define`, `follows`, then `reduce`). For weights 
 the first `follows` also says that each model of `P` is one of `Q`. `keep` writes this down as an `Implied`, with the same arguments. So the
 ways of `P` are among those of `Q`, and as there are as many, they are the same ways: with the same weights, both have the same weighted
 count (`total_move`). Arjun's output has the variables and the shown variables of the input, so the weights of the input are those of the
-output. Ganak writes this, with `--unicert` on a weighted input:
+output. A certificate has this form, as the draft of Ganak with `--unicert` writes it on a weighted input:
 
     1 := unweighted 0                  the input without weights, for the functions of arjun.lib
     ..                                 Arjun's lines: Q := pick D ids show, a := follows 1 D Q ids

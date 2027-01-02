@@ -65,7 +65,7 @@ Random 3-CNFs, times in seconds on one core:
 |---|---|
 | Runs that only count, with cache, restarts, vivification, blocked clauses: `--certify` needs `--compile`, which switches these off | logs in Ganak's search, and the library `search` below |
 | SBVA, cover-drop: not covered by `--certify` | SBVA: new variables, `define` may already be enough. Cover-drop stays off |
-| Weights | `weights.lib` is there and proven, with rational and complex weights, and the reader takes weighted DIMACS. `warjun.lib`, proven, has Arjun's units, equal and free shown variables with weights, other shown variables, and parts that are counted without weights. Missing: steps that change the clauses, and Ganak and Arjun have to write all this (`--unicert`). See [docs/weighted-projected.md](docs/weighted-projected.md) |
+| Weights | `weights.lib` is there and proven, with rational and complex weights, and the reader takes weighted DIMACS. `warjun.lib`, proven, has Arjun's units, equal and free shown variables with weights, other shown variables, literals with the weight 0, steps that change the clauses (`wmove`), and parts that are counted without weights. Missing: Ganak and Arjun have to write all this (`--unicert`; drafts exist). See [docs/weighted-projected.md](docs/weighted-projected.md) |
 | Proofs of the direct counters (`spec-count-proof.md`) | a library for each family of rules, by the number of solves it brings |
 | Speed on big formulas: sets of clauses have one bit for each clause of the formula, for each node | `search` |
 

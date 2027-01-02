@@ -24,8 +24,9 @@ starts from the formula of the input.
    diagrams, covers or cubes, and uses only whether its number is 0.
 4. **A `Component` with shown variables cannot become a `WComponent`,** also not if all weights are 1. It has two bounds for a
    number of ways; a weighted one needs a set of ways. So weighted tables, diagrams and covers need proofs of their own.
-5. **Steps that change the clauses are the main thing that is missing,** such as the elimination of a hidden variable. The three
-   facts that `arjun.lib` proves for them are about numbers of ways, and weights need them for sets of ways.
+5. **Steps that change the clauses need one more fact,** such as the elimination of a hidden variable. The three facts that
+   `arjun.lib` proves for them are about numbers of ways. The first of them also says that each model of the input is one of the
+   output, so both have the same ways, and `wmove` carries the weighted count over.
 6. **Numbers:** exact rationals and complex numbers with one format are enough for all routes. The checker computes sums and
    products itself, as that costs what checking them would. The certificate gives hints where the checker would have to search:
    reduced numbers, models, clauses for unit propagation, and the weights of the input.
@@ -56,7 +57,7 @@ nothing is lost: all variables that go have 1 and 1.
 (`follows`, `define`, `follows`), each of the form "at most as many ways". For weights, one more fact is enough: the first `follows`
 checks that each clause of the output `Q` has all literals of a clause that follows from the input `P`. So each model of `P` is a
 model of `Q`, and the ways of `P` are among those of `Q`. As both have the same number of ways, and there are finitely many, they
-have the same ways, and, with the same weights, the same weighted count (`total_move` in `Proof/Admitted.lean`).
+have the same ways, and, with the same weights, the same weighted count (`total_move` in `Proof/Math.lean`).
 
     fn keep(D: Implied, ids: list(int)) -> Implied          # these clauses of D, which follow from D.F
     fn wmove(r: Reduced, E: Implied, c: Weighted, P: WProblem) -> Weighted
@@ -94,7 +95,7 @@ variable as any other, and gets 0 for one side. Ganak does this with `--unicert`
 | The same part, counted in another way: a search that decides hidden variables, tables, diagrams, covers, cubes | any `Component` for it, with its own `show` and `opt`, and then `wany` | proven |
 | A count of 0 | nothing special: 0 is a sum like any other. But a weighted 0 is not "no model", so it must not be logged as a conflict | |
 
-**`wany(c, show, weights)`: from a `Component` to a `WComponent`.** A `Component` says: its number `n` is at least the number of
+**`wany(c, e)`: from a `Component` to a `WComponent`.** A `Component` says: its number `n` is at least the number of
 ways that can be part of a model, and at most the number of ways that make its clauses true. Two cases give a set of ways:
 
 - `n == 0`: no way can be part of a model, so the empty set is between the bounds, and the sum is 0. This holds also with shown variables.
@@ -102,7 +103,8 @@ ways that can be part of a model, and at most the number of ways that make its c
   bounds, as `n > 0` says that some way makes the clauses true.
 
 The `show` and `opt` of `c` are not used. So the part can be counted as a formula without projection, where every variable may be
-decided, and `n` is its number of models.
+decided, and `n` is its number of models. The shown variables and the weights are those of `e`, a `WComponent` of the same formula
+such as the one of `wempty`, whose invariant says that the weights are well formed, so `wany` does not check them again.
 
 For a component with shown variables that all have the weights 1 and 1, `n` would be the sum. But this does not follow from the
 invariant: the ways that can be part of a model need not be among the ways that make the clauses true, and the two bounds are
@@ -166,6 +168,7 @@ proven in Lean without `sorry`, and `check-warjun` prints `PROVEN`. `theories/Wa
 | `total_unused` | a shown variable in no clause |
 | `total_zero` | unit clauses against literals of shown variables with the weight 0 |
 | `total_hide`, `total_det` | a determined variable with the weights 1 and 1, and a set of them |
+| `total_move` | the same number of ways, and each model of one is one of the other: the same weighted count |
 
 `tools/warjun_cert.py` writes certificates for small CNFs: it takes the steps of section 2 that it can read off the clauses,
 searches, and takes the steps back. With `--opt` the search decides hidden variables that a shown one determines, and with
@@ -176,10 +179,10 @@ and changes one number in each certificate.
 
 | | Work | Gives |
 |---|---|---|
-| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | done in meelgroup/ganak#214 (draft), with `--arjun 0` |
+| 1 | Ganak writes `library warjun` for weighted runs of the search (`--unicert` on `c t wmc` and `c t pwmc`), without Arjun: `wsplit`, `wimply`, `wproduct`, models as `chosen`. The places are those of the unweighted lines | begun in meelgroup/ganak#214, a draft, with `--arjun 0`. No certificate of it is in the tests here yet |
 | 2 | `wzero`: unit clauses against literals of weight 0 | done. Ganak's search with `--unicert` does not add these units, so it needs `wzero` only once Arjun's part is written |
 | 3 | Arjun writes `wunit`, `wequal`, `wfree` and `wreproject` at the places where it changes weights (`SimplifiedCNF::get_cnf` and around it) | not needed for Ganak's certified runs: its Arjun output keeps all shown variables, so `wmove` covers units and equal variables, too. Needed for Arjun's minimization of the shown variables (`wflips`, and `wreproject` with weights other than 1 and 1) |
-| 4 | `wmove`, for steps that change clauses | done: `keep` and `wmove`. Ganak with Arjun on weighted inputs is `PROVEN` (meelgroup/arjun#70 and the Ganak PR on `cert/weighted`) |
+| 4 | `wmove`, for steps that change clauses | `keep` and `wmove` are done and proven, with `examples/warjun-move.cert` in the form of Ganak's `--unicert`. Arjun and Ganak writing it on weighted inputs is in drafts (meelgroup/arjun#70, and the Ganak branch `cert/weighted`), which the tests here do not run |
 | 5 | Weighted tables | 4 to 6 days. #178, weighted cases of #197, #198, #203 |
 | 6 | Weighted diagrams and covers | 6 to 10 days. #187, #194 with weights, #199 needs parity as well |
 | 7 | `crt`, if 5 is too slow in big numbers | 6 to 10 days |
