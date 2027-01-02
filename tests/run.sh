@@ -141,6 +141,7 @@ both "[2, 0, 1]" warjun tests/whide.cert tests/whide.cnf
 t "REJECTED tests/wtwice.cnf: two weights for the literal 1" check examples/weighted.cert tests/wtwice.cnf
 t "REJECTED tests/wplain.cnf: there are weights, but a line 'c t' says that there are none" check examples/weighted.cert tests/wplain.cnf
 t "REJECTED tests/wdiv.cnf: '1/0' is no weight" check examples/weighted.cert tests/wdiv.cnf
+t "REJECTED tests/woptshow.cnf: 'c p optshow' is not supported with weights" check examples/weighted.cert tests/woptshow.cnf
 # warjun: what Arjun does to a weighted problem (a unit, opposite variables, a variable in no clause, other shown variables), then
 # the search. The second one also decides a hidden variable that a shown one determines, and counts what is left below the shown
 # variables without weights (wany).
@@ -196,5 +197,5 @@ t "REJECTED the last entry is not an answer for this input" check-scaled example
 t "REJECTED the last entry is not an answer for this input" check-scaled examples/factor.cert examples/warjun.cnf
 t "REJECTED the last entry is not an answer for this input" check-warjun examples/warjun.cert examples/factor.cnf
 t "REJECTED this checker is for another library, not 'scaled'" check-warjun examples/factor.cert examples/factor.cnf
-t "REJECTED tests/scaled-bad.cnf: it has to be 'c MUST MULTIPLY BY FACTOR 0'" check examples/factor.cert tests/scaled-bad.cnf
+t "REJECTED tests/scaled-bad.cnf: a factor has to be 'c MUST MULTIPLY BY FACTOR 0'" check examples/factor.cert tests/scaled-bad.cnf
 exit $bad

@@ -162,5 +162,5 @@ and say how they are written (`Formula.value` or `Formula.signed`, see `certifie
 Ganak and Arjun do not write certificates for `warjun.lib` yet: there are drafts (meelgroup/ganak#214 for the search, meelgroup/arjun#70 for
 Arjun's steps, which end in `wmove`), and no certificate of them is in the tests. `tools/weighted_cert.py` and `tools/warjun_cert.py` make weighted
 certificates for small CNFs, for the tests. Weights of hidden variables do not count, in the reader as in Ganak, and inputs with
-`c MUST MULTIPLY BY` have certificates of `scaled.lib`. Weights of variables of `c p optshow` that are not shown, as in some of Arjun's
-outputs, are not read, so Ganak does not certify such inputs. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.
+`c MUST MULTIPLY BY` have certificates of `scaled.lib`. The reader refuses a weighted input with `c p optshow`, as some of Arjun's outputs
+are: Ganak multiplies by the weights of those variables. [PLAN.md](PLAN.md) says what is missing for all runs of Ganak.

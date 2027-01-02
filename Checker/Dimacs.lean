@@ -4,9 +4,12 @@ Reads a DIMACS CNF as data: `[[variables, clauses], shown]`. Clauses and literal
 those that say nothing. `shown`: the variables of the line `c p show .. 0`, ascending and each once; all if there is none.
 With weights (`c p weight LITERAL WEIGHT 0`, or `c t wmc`), it is `[[variables, clauses], shown, weights]`: for each variable
 `[weight of v, weight of -v]`, and a weight is `[re, im, den]` for the number `(re + im·i) / den`, in lowest terms with `den > 0`.
-A weight of a variable that is not shown does not count, as in Ganak, which drops it: such a variable has `[1, 1]`.
+A weight of a variable that is not shown does not count, as in Ganak, which drops it: such a variable has `[1, 1]`. So
+`IsWeightedCount` has the weights of the shown variables only. A weighted file with `c p optshow` is an error: Ganak keeps the
+weights of those variables.
 With a line `c MUST MULTIPLY BY FACTOR 0` it is `[[[variables, clauses], shown, weights], factor]`, and the count is the factor
-times the weighted count. The factor is a number as a weight is. With more than one such line the last one counts, as in Ganak.
+times the weighted count. The factor is a number as a weight is, and an integer with `c t mc` or `c t pmc`. With more than one
+such line the last one counts, as in Ganak.
 Strict, as this says what the question is: what could mean something else is an error.
 -/
 namespace Cert.Dimacs
@@ -101,28 +104,32 @@ structure State where
   weights : List (Int × Weight) := []
   /-- The line `c MUST MULTIPLY BY`, the last one if there are more. -/
   factor : Option Weight := none
+  /-- Is there a line `c p optshow`? -/
+  optshow : Bool := false
   clauses : Array Value := #[]
   clause : Array Value := #[]
 
-/-- A weight and 0, at the end of a line. A weight `a+bi` can also be three words. -/
-def weightWords (what : String) : List String → R Weight
-  | ws =>
-    let w : Option String := match ws with
-      | [w, "0"] => some w
-      | [a, "+", b, "0"] => some (a ++ "+" ++ b)
-      | [a, "-", b, "0"] => some (a ++ "-" ++ b)
-      | _ => none
-    match w with
-    | none => .error s!"it has to be '{what} 0'"
-    | some w => match weight w.toList with
-      | some x => .ok x
-      | none => .error s!"'{w}' is no weight"
+def weightForm := "a weight has to be 'c p weight LITERAL WEIGHT 0'"
+def factorForm := "a factor has to be 'c MUST MULTIPLY BY FACTOR 0'"
+
+/-- A number and 0, at the end of a line. A number `a+bi` can also be three words. `form` is the error if the words are not so. -/
+def weightWords (form : String) (ws : List String) : R Weight :=
+  let w : Option String := match ws with
+    | [w, "0"] => some w
+    | [a, "+", b, "0"] => some (a ++ "+" ++ b)
+    | [a, "-", b, "0"] => some (a ++ "-" ++ b)
+    | _ => none
+  match w with
+  | none => .error form
+  | some w => match weight w.toList with
+    | some x => .ok x
+    | none => .error s!"'{w}' is no weight"
 
 /-- The words of a line `c p weight`, after these three: a literal, its weight, and 0. -/
 def weightLine : List String → R (Int × Weight)
-  | [] => .error "a weight has to be 'c p weight LITERAL WEIGHT 0'"
+  | [] => .error weightForm
   | l :: ws => do
-    let x ← weightWords "c p weight LITERAL WEIGHT" ws
+    let x ← weightWords weightForm ws
     let v ← nat (if l.startsWith "-" then (l.drop 1).toString else l)
     if v = 0 then .error "0 is no literal"
     .ok (if l.startsWith "-" then -(v : Int) else v, x)
@@ -131,8 +138,9 @@ def weightLine : List String → R (Int × Weight)
 def comment (s : State) : List String → R State
   | "c" :: "p" :: "show" :: vs => if s.shown.isSome then .error "two lines 'c p show'" else .ok { s with shown := some vs }
   | "c" :: "p" :: "weight" :: ws => do .ok { s with weights := (← weightLine ws) :: s.weights }
-  | "c" :: "MUST" :: "MULTIPLY" :: "BY" :: ws => do .ok { s with factor := some (← weightWords "c MUST MULTIPLY BY FACTOR" ws) }
-  | "c" :: "MUST" :: _ => .error "a factor has to be 'c MUST MULTIPLY BY FACTOR 0'"
+  | "c" :: "p" :: "optshow" :: _ => .ok { s with optshow := true }
+  | "c" :: "MUST" :: "MULTIPLY" :: "BY" :: ws => do .ok { s with factor := some (← weightWords factorForm ws) }
+  | "c" :: "MUST" :: _ => .error factorForm
   | "c" :: "t" :: t :: _ =>
     let task : Option Task := match t with
       | "mc" => some .mc
@@ -216,6 +224,9 @@ def read (b : ByteArray) : R Value := do
   let weighted := s.task.map Task.weighted
   if s.weights.isEmpty && weighted != some true && s.factor.isNone then return .list problem
   if !s.weights.isEmpty && weighted == some false then .error "there are weights, but a line 'c t' says that there are none"
+  if s.optshow then .error "'c p optshow' is not supported with weights"
+  if let some f := s.factor then
+    if weighted == some false && (f.im ≠ 0 || f.re % f.den ≠ 0) then .error "with 'c t mc' or 'c t pmc', the factor has to be an integer"
   let got ← place n (Array.replicate (2 * n + 2) none) s.weights
   -- Those of variables that are not shown are dropped.
   let ws := (Array.range n).map fun v => if marks[v + 1]! then pair got[2 * v + 2]! got[2 * v + 3]! else pair none none
@@ -290,5 +301,16 @@ private def wrong (cnf : String) : Bool := match read cnf.toUTF8 with | .error _
 #guard wrong "p cnf 2 1\n1 0\nc MUST MULTIPLY BY 1/0 0\n"
 #guard wrong "p cnf 2 1\n1 0\nc MUST MULTIPLY 2 0\n"
 #guard wrong "p cnf 2 1\n1 0\nc MUST multiply BY 2 0\n"
+-- Without weights, the factor is an integer.
+#guard same "c t pmc\np cnf 1 0\nc MUST MULTIPLY BY 6/3 0\n" "[[[1,[]],[1],[[[1,0,1],[1,0,1]]]],[2,0,1]]"
+#guard wrong "c t mc\np cnf 1 0\nc MUST MULTIPLY BY 1/2 0\n"
+#guard wrong "c t pmc\np cnf 1 0\nc MUST MULTIPLY BY 0.5 0\n"
+#guard wrong "c t mc\np cnf 1 0\nc MUST MULTIPLY BY 2+1i 0\n"
+-- 'c p optshow' says nothing about a count without weights. With weights it is an error: Ganak multiplies by the weights of
+-- those variables, here 0.5 and 0.5 for 2, and prints 1.
+#guard same "p cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\n" "[[2,[[1,-2],[-1,2]]],[1]]"
+#guard wrong "c t pwmc\np cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\nc p weight 2 0.5 0\n"
+#guard wrong "c t pwmc\np cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\n"
+#guard wrong "p cnf 2 2\n1 -2 0\n-1 2 0\nc p show 1 0\nc p optshow 1 2 0\nc MUST MULTIPLY BY 2 0\n"
 
 end Cert.Dimacs

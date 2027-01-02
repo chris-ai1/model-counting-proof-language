@@ -148,15 +148,18 @@ With weights, as Ganak and the model counting competition write them, the value 
   `(re + im i) / den`, in lowest terms, with `den > 0`.
 - If only one literal of a variable has a weight `W`, the other has `1 - W`. If none has, both have 1. This is what Ganak does.
 - A weight of a variable that is not shown does not count: the variable has `[1, 1]`, whatever the file says. Ganak drops such weights
-  too, so this is the count that Ganak prints. (`c p optshow` is not read: the shown variables are those of `c p show`.)
+  too, so this is the count that Ganak prints. Without weights, `c p optshow` is not read: the shown variables are those of `c p show`.
+  A weighted file with `c p optshow` is an error, as Ganak multiplies by the weights of those variables.
 - A file is weighted if it has a line `c p weight`, a line `c t wmc`, `c t pwmc` or `c t wpmc`, or a line `c MUST MULTIPLY BY`. Otherwise the
   value is as above, without `weights`.
 - `c MUST MULTIPLY BY F 0` is a factor for the count, a number as a weight is. Then the value is `[[[variables, clauses], shown, weights], F]`,
-  and the count is `F` times the weighted count (`IsScaledCount`, library `scaled`). With more than one such line the last one counts, as
-  in Ganak, whose parser sets the factor and does not multiply. The factor can be 0, negative or complex, and there can be one without weights
-  or with `c t mc`: then all weights are 1.
+  and the count is `F` times the weighted count (`IsScaledCount`, library `scaled`). With more than one such line the last one counts. For
+  factors that are well formed this is what Ganak does, whose parser sets the factor and does not multiply; a line that it cannot read, it
+  skips, and here that is an error. The factor can be 0, negative or complex, and there can be one without weights or with `c t mc`: then
+  all weights are 1. With `c t mc` or `c t pmc` it has to be an integer.
 - More errors: two weights for one literal, a denominator 0, weights together with `c t mc` or `c t pmc`, conflicting recognized `c t` tasks
-  (`pwmc` and `wpmc` are equivalent), and a line `c MUST` that is not `c MUST MULTIPLY BY F 0`.
+  (`pwmc` and `wpmc` are equivalent), a line `c MUST` that is not `c MUST MULTIPLY BY F 0`, a factor that is not an integer with `c t mc` or
+  `c t pmc`, and `c p optshow` in a weighted file.
 
 This reader, `Checker/Dimacs.lean`, is trusted. It is not part of the core and knows no library. So `sat`, whose input has no list `shown`, does not take CNFs yet.
 
