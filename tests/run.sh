@@ -115,6 +115,10 @@ both 3 layers --invariants examples/layers.cert examples/layers.input
 both 3 layers examples/layers.cert examples/layers.input
 t "REJECTED 155 := sweepStep .. is refused" check-layers tests/layers-step.cert examples/layers.input
 t "REJECTED 152 := sweepStart .. is refused" check-layers tests/layers-order.cert examples/layers.input
+# sweepEnd before the end, sweepCount with a chunk left, a wrong step after a split
+t "REJECTED 161 := sweepEnd .. is refused" check-layers tests/layers-end.cert examples/layers.input
+t "REJECTED 165 := sweepCount .. is refused" check-layers tests/layers-count.cert examples/layers.input
+t "REJECTED 160 := sweepStep .. is refused" check-layers tests/layers-split.cert examples/layers.input
 t "REJECTED the library 'horn' is not the one that is proven" check-layers examples/horn.cert examples/horn.input
 # ganak.lib has all of them: the same certificates under its name, and one that uses a table and a diagram for two parts of a formula.
 both 6 ganak --invariants examples/ganak.cert examples/ganak.cnf

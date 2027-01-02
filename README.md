@@ -21,6 +21,8 @@ Random tests, after `tests/run.sh`; each file says at its top what it takes:
     python3 tests/random/gen_cubes.py 1 300 /tmp/r .lake/build/bin/check-ganak ganak
     LIB=ganak python3 tests/random/mut.py 1 300 /tmp/r gen_dd .lake/build/bin/check-ganak
     python3 tests/random/gen_horn.py 1 300 /tmp/r .lake/build/bin/check-horn
+    python3 tests/random/gen_layers.py 1 300 /tmp/r .lake/build/bin/check-layers
+    LIB=ganak python3 tests/random/gen_layers.py 1 300 /tmp/r .lake/build/bin/check-ganak
 
 The certificate is read, checked and forgotten line by line. `-` reads it from the standard input.
 It can be compressed with `gzip` or `zstd`; that costs almost no time, and makes it 4 to 6 times smaller.

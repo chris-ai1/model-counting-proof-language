@@ -170,7 +170,7 @@ when the functions get other numbers.
 | Claim | Libraries | The answer |
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
-| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `horn`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `horn`, `layers`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
 | `CountsWeighted` | `weights` | is `[re, im, den]`, and `(re + im i) / den` is the weighted count: the sum, over the ways to set the shown variables that are part of a model, of the product of the weights of the literals that are true. The input is the CNF with the shown variables and a pair of weights for each variable. See `Meaning/Weighted.lean` |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
@@ -434,6 +434,43 @@ model, `lit[y]` is true where it is true in the least assignment. `Sides.lean` h
 each function keeps it. For `hornRelation`, the least assignment is the value of the hidden variables that `Relation` asks for.
 See `docs/ganak-emission-horn.md`.
 
+### The library `layers`
+
+It imports `horn`, and counts some parts of a Horn together, layer by layer through the shown variables, without a diagram for all of
+them. It is proven: `check-layers` says `PROVEN`.
+
+    import horn
+    record Chunk(level, states, counts)
+    record Sweep(F, show, opt, vars, clauseSet, nodes, order, rank, chunks, done)
+      invariant .. and ranked(..) and chunksOk(..) and extendableCount(..) <= done + pending(..) <= settledCount(..)
+
+A state is a list of nodes that are neither 0 nor 1. A `Chunk` has some states of one layer, with a number for each: in so many ways
+the variables `order[0 .. level - 1]` lead to the state. At the variable of a layer, a state becomes two, with its nodes once the
+variable is false and once it is true: node 0 leaves the state, and a state with node 1 is dead. `done` is the sum of the numbers of
+the states that reached the end without a node. `pending` is what is still to come: for each state, its number times the ways to set
+the later variables so that all its nodes are false.
+
+| Function | Result |
+|---|---|
+| `sweepStart(h, ps, vs, order, rank)` | one chunk with one state: `out` and the bad nodes of the parts `ps`. `order` has the shown variables in the order of the diagrams, `rank[v]` is the place of `v` in it, and `vs` are more variables that the count takes in. No gate is shown |
+| `sweepStep(s, m, succ)` | the last chunk goes to the next layer, which has `m` states. `succ` has a number for each state and side whose next state is not dead: 0 if the state is new, and gets the next free place, else its place + 1. Two states at one place must have the same nodes |
+| `sweepSplit(s, at)` | the last chunk becomes two: its states from `at` on, and, as the new last chunk, those before |
+| `sweepEnd(s)` | the last chunk is at the end: the numbers of its states without nodes go to `done` |
+| `sweepCount(s)` | the `Component` of the parts with the count `done`, once no chunk is left; then `whole` as for any other count |
+
+`sweepStart` checks with `ranked` that each node tests a shown variable of the parts, and that the nodes below it test later
+ones; this goes through all nodes of the Horn.
+
+The proof is in `theories/Layers/Proof/`. `Math.lean` has a state as mathematics: under one assignment, a state is alive exactly if
+its next state, for the value of the variable of the layer, is not dead and alive; and the ways from a state at a layer are the sum
+of the ways from its two next states that are not dead, since `ranked` puts each node before those below it and `chunksOk` keeps the
+nodes of a chunk at or after its level. At the end, a state has one way if it has no node. `Meaning.lean` has what the helper
+functions compute, `Ok.lean` the invariant of `Sweep`, and `Start.lean` and `Step.lean` that each function keeps it: `sweepStep`
+keeps `done + pending`, because each state and side that is not dead adds its number to exactly one place of the next layer, which has
+the same state; `sweepSplit` and `sweepEnd` keep it as well. At `sweepStart`, `pending` of the one state is the number of ways to set
+the shown variables where `out` and all bad nodes are false, which `horned` puts between the two bounds of a `Component`. See
+`docs/ganak-emission-horn.md`.
+
 ## 14. The library `cover`
 
 It is for projected counts without a search over the shown variables. It imports `arjun`. It is proven: `check-cover` says `PROVEN`. The proof is in `theories/Cover/Proof/`: `Math.lean` has what a blocked
@@ -487,14 +524,15 @@ With `follows` for the other direction and `reduce`, the counts are the same. Se
     import diagrams
     import cover
     import cubes
+    import layers
 
 It has no function of its own. A certificate that names it can use all of the above: Arjun's part, the search, tables, diagrams,
-covers and cubes, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
+covers and cubes, and the gates of `horn` counted by `layers`, also for different parts of one formula, which `product` puts together (`examples/ganak.cert`). `arjun` and `components` are
 imported by several of them and read once. It is proven: `check-ganak` says `PROVEN`.
 
 The proof in `theories/Ganak/Proof/Admitted.lean` derives function positions from the lengths of the imported libraries.
-The functions of `tables` keep their numbers. The new functions of `diagrams` follow them, then those of `cover` and `cubes`.
-The proof for `cubes` already includes `cover`. Lean checks each mapping with `Library.imports`, including calls and references
+The functions of `tables` keep their numbers. The new functions of `diagrams` follow them, then those of `cover` and `cubes`,
+then those of `horn` and `layers`. The proof for `cubes` already includes `cover`, and that for `layers` includes `horn`. Lean checks each mapping with `Library.imports`, including calls and references
 to invariants. The `Imports.append` theorem in `ProofKit/Import.lean` then extends the proof to each group of new functions.
 
 Weights are not in it. See `docs/ganak-emission.md` for what a weighted `ganak.lib` needs.
