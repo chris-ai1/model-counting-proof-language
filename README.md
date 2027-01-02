@@ -135,7 +135,7 @@ It compares the library that it runs with the proven one. With `check` and `lake
 To add a library `foo`, without a change to the checker:
 
 1. Write `theories/Foo/foo.lib`. `check` runs its certificates at once. For a library elsewhere: `--libraries DIR`, with `DIR/Foo/foo.lib`.
-2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `CountsWeighted`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`.
+2. Prove it: `Theorem.lean` ends with `certified : CountsModels foo.lib ..` (or `CountsProjected`, `CountsWeighted`, `Simplifies`, `DecidesModels`, or a new claim), and lists the axioms. The steps are in `Proof/`. They import another library's proof only if `foo.lib` imports it. For imports after the first one, see `ProofKit/Import.lean`. Proofs name functions, never their numbers: `foo.f.pos` is the number of `f`, and `admitted_by` (`ProofKit/Admit.lean`) proves `foo.lib.Admitted` from one proof for each function by its name, so a proof stays the same when functions are added to an imported library.
 3. For `check-foo`, write `Check.lean`, like that of `Arjun`. This also compiles the library; nothing has to be proven for it.
 4. Add a block for it to `lakefile.toml`.
 

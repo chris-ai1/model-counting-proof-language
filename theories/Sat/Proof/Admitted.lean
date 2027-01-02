@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Sat.Proof.Derive
 /-
 The proof of `sat.lib`: every function keeps the invariants.
@@ -111,7 +112,7 @@ theorem sat_some {n : Int} {cs : List (List Int)} {m : List Int} {v} (h : sat.sa
 
 /-! The functions. `hS`, `hK`: the numbers of the invariants in `C`. -/
 
-variable (hS : C[10]? = some sat.Solved.invariant.call) (hK : C[12]? = some sat.Derivation.invariant.call)
+variable (hS : C[sat.Solved.invariant.pos]? = some sat.Solved.invariant.call) (hK : C[sat.Derivation.invariant.pos]? = some sat.Derivation.invariant.call)
 
 include hS in
 theorem sat_ok : Keeps C sat.sat sat.sat.call := by
@@ -169,13 +170,10 @@ theorem unsat_ok : Keeps C sat.unsat sat.unsat.call := by
     cases cnf_iff.mp hσ [] hm
 
 theorem admitted : sat.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12 | 14 | 15 => cases hf; cases hc
-  | 11 => cases hf; cases hr; exact sat_ok rfl
-  | 13 => cases hf; cases hr; exact start_ok rfl
-  | 16 => cases hf; cases hr; exact derive_ok rfl
-  | 17 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | _ + 18 => cases hf
+  admitted_by sat with
+    | sat => sat_ok rfl
+    | start => start_ok rfl
+    | derive => derive_ok rfl
+    | unsat => unsat_ok rfl rfl
 
 end Cert.Sat

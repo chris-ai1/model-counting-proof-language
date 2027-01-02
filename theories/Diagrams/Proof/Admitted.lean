@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Diagrams.Proof.Ok
 /-
 The proof of `diagrams.lib`: every function keeps the invariants. Those of `components.lib` are not proven again.
@@ -128,8 +129,8 @@ theorem belowI_eq {n : Nat} {ds : List Raw} {a : Nat} {v : Int} (b : Bool) (hs :
     have e'' : ¬ ds[a].1.toNat = varN n v := by rw [this]; exact fun h => hv (varN_zero.mp h.symm)
     rw [ifn e', ifn e'']
 
-theorem below_eq (hc : C[55]? = some diagrams.below.call) {ds : List Raw} {lhs args : Expr} {env : Env} {a v x : Int} {b : Bool}
-    (h : (Expr.op2 .eq lhs (.call 55 args)).eval C env = some (.bool true)) (hl : lhs.eval C env = some (.int x))
+theorem below_eq (hc : C[diagrams.below.pos]? = some diagrams.below.call) {ds : List Raw} {lhs args : Expr} {env : Env} {a v x : Int} {b : Bool}
+    (h : (Expr.op2 .eq lhs (.call diagrams.below.pos args)).eval C env = some (.bool true)) (hl : lhs.eval C env = some (.int x))
     (ha : args.eval C env = some (.list ⟨[nodesV ds, .int a, .int v, .bool b]⟩)) :
     ∃ a' : Nat, a = a' ∧ a' < ds.length ∧ x = belowI ds a' v b := by
   obtain ⟨z, h1, h2⟩ := eq_true h
@@ -151,12 +152,12 @@ theorem combines_some {n : Nat} {xs ys ds : List Raw} {rx ry : Nat} {ss : List R
     (h : diagrams.combines.call [.int n, nodesV xs, .int rx, nodesV ys, .int ry, nodesV ds, stepsV ss, .bool both] = some v) :
     ∃ root : Nat, v = .int root ∧ shapedB n ds = true ∧ root < ds.length ∧
       ∀ σ, ev (nds ds) σ root = op both (ev (nds xs) σ rx) (ev (nds ys) σ ry) := by
-  have c47 : diagrams.combines.calls[47]? = some diagrams.shaped.call := rfl
-  have c55 : diagrams.combines.calls[55]? = some diagrams.below.call := rfl
+  have cShaped : diagrams.combines.calls[diagrams.shaped.pos]? = some diagrams.shaped.call := rfl
+  have cBelow : diagrams.combines.calls[diagrams.below.pos]? = some diagrams.below.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
-  rw [eval_call c47 (vs := [.int n, nodesV ds]) rfl, shaped_run] at hq
+  rw [eval_call cShaped (vs := [.int n, nodesV ds]) rfl, shaped_run] at hq
   have hs := Value.bool.inj (Option.some.inj hq)
   have hl2 : 2 ≤ ds.length := by simpa using ((Bool.and_eq_true _ _).mp hs).1
   obtain ⟨e2, h1, h⟩ := seq_some h
@@ -223,12 +224,12 @@ theorem combines_some {n : Nat} {xs ys ds : List Raw} {rx ry : Nat} {ss : List R
         obtain ⟨q1, q2⟩ := and_true hq1
         obtain ⟨hq2, q6⟩ := and_true hq2
         obtain ⟨q4, q5⟩ := and_true hq2
-        obtain ⟨a, rfl, ha, ea⟩ := below_eq c55 q1 (x := ss[lo].1) (ds := xs) (a := a) (v := v) (b := false) (by ev [E, step0]) (by ev [E, step0, step2])
-        obtain ⟨b, rfl, hb, eb⟩ := below_eq c55 q2 (x := ss[lo].2.1) (ds := ys) (a := b) (v := v) (b := false) (by ev [E, step1]) (by ev [E, step1, step2])
-        obtain ⟨r, rfl, hr', er⟩ := below_eq c55 q3 (x := ss[lo].2.2.2.1) (ds := ds) (a := r) (v := v) (b := false) (by ev [E, step3]) (by ev [E, step3, step2])
-        obtain ⟨a', e1, -, ea'⟩ := below_eq c55 q4 (x := ss[hi].1) (ds := xs) (a := a) (v := v) (b := true) (by ev [E, step0]) (by ev [E, step0, step2])
-        obtain ⟨b', e2, -, eb'⟩ := below_eq c55 q5 (x := ss[hi].2.1) (ds := ys) (a := b) (v := v) (b := true) (by ev [E, step1]) (by ev [E, step1, step2])
-        obtain ⟨r', e3, -, er'⟩ := below_eq c55 q6 (x := ss[hi].2.2.2.1) (ds := ds) (a := r) (v := v) (b := true) (by ev [E, step3]) (by ev [E, step3, step2])
+        obtain ⟨a, rfl, ha, ea⟩ := below_eq cBelow q1 (x := ss[lo].1) (ds := xs) (a := a) (v := v) (b := false) (by ev [E, step0]) (by ev [E, step0, step2])
+        obtain ⟨b, rfl, hb, eb⟩ := below_eq cBelow q2 (x := ss[lo].2.1) (ds := ys) (a := b) (v := v) (b := false) (by ev [E, step1]) (by ev [E, step1, step2])
+        obtain ⟨r, rfl, hr', er⟩ := below_eq cBelow q3 (x := ss[lo].2.2.2.1) (ds := ds) (a := r) (v := v) (b := false) (by ev [E, step3]) (by ev [E, step3, step2])
+        obtain ⟨a', e1, -, ea'⟩ := below_eq cBelow q4 (x := ss[hi].1) (ds := xs) (a := a) (v := v) (b := true) (by ev [E, step0]) (by ev [E, step0, step2])
+        obtain ⟨b', e2, -, eb'⟩ := below_eq cBelow q5 (x := ss[hi].2.1) (ds := ys) (a := b) (v := v) (b := true) (by ev [E, step1]) (by ev [E, step1, step2])
+        obtain ⟨r', e3, -, er'⟩ := below_eq cBelow q6 (x := ss[hi].2.2.2.1) (ds := ds) (a := r) (v := v) (b := true) (by ev [E, step3]) (by ev [E, step3, step2])
         cases Int.ofNat.inj e1; cases Int.ofNat.inj e2; cases Int.ofNat.inj e3
         refine ⟨⟨.int k, stepV ((a : Int), (b : Int), v, (r : Int), (lo : Int), (hi : Int)), stepV ss[lo], stepV ss[hi], w12, by simp [E]⟩, ?_,
           Int.natCast_nonneg _, by simpa using hr'⟩
@@ -303,8 +304,8 @@ theorem bit_full {n v : Nat} (h1 : 1 ≤ v) (hn : v ≤ n) : 2 ^ v &&& full n = 
   · subst e; simp [h1, hn]
   · simp [e]
 
-variable (hF : C[8]? = some components.Implied.invariant.call) (hP : C[20]? = some components.Component.invariant.call)
-  (hR : C[51]? = some diagrams.Relation.invariant.call) (hCo : C[59]? = some diagrams.Cofactor.invariant.call)
+variable (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) (hP : C[components.Component.invariant.pos]? = some components.Component.invariant.call)
+  (hR : C[diagrams.Relation.invariant.pos]? = some diagrams.Relation.invariant.call) (hCo : C[diagrams.Cofactor.invariant.pos]? = some diagrams.Cofactor.invariant.call)
 
 include hF hR in
 theorem ddTrue_keeps : Keeps C diagrams.ddTrue diagrams.ddTrue.call := by
@@ -322,15 +323,15 @@ theorem ddTrue_keeps : Keeps C diagrams.ddTrue diagrams.ddTrue.call := by
     obtain ⟨S, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h1)
     obtain ⟨O, rfl⟩ := Int.eq_ofNat_of_zero_le (not_lt_some h2)
     have hSO := subset_some h3 rfl rfl
-    have c16 : diagrams.ddTrue.calls[16]? = some components.setOf.call := rfl
+    have cSetOf : diagrams.ddTrue.calls[components.setOf.pos]? = some components.setOf.call := rfl
     cases hset : components.setOf.call [.int n, ints vs] with
-    | none => ev_at hr [diagrams.ddTrue, c16, hset, cnfValue]
+    | none => ev_at hr [diagrams.ddTrue, cSetOf, hset, cnfValue]
     | some z =>
       obtain ⟨hv, rfl⟩ := setOf_some hset
       refine ⟨n, cs, S, O, setN vs, 0, 0, base.map raw, 1, hc, hSO, by simp, shapedB_of (base_shaped n), by simp [base],
         RelOk.top (by rw [nds_raw]; exact (base_shaped n).1), ?_⟩
       refine Option.some.inj (hr.symm.trans ?_)
-      ev [diagrams.ddTrue, c16, hset, cnfValue, relV, nodesV, nodeV, base, raw]
+      ev [diagrams.ddTrue, cSetOf, hset, cnfValue, relV, nodesV, nodeV, base, raw]
 
 include hR in
 theorem ddAnd_keeps : Keeps C diagrams.ddAnd diagrams.ddAnd.call := by
@@ -361,7 +362,7 @@ theorem ddAnd_keeps : Keeps C diagrams.ddAnd diagrams.ddAnd.call := by
     have d1 : H &&& W = 0 := zero_meet q1 (by ev [relV, get5]) (by ev [relV])
     have d2 : H' &&& V = 0 := zero_meet q2 (by ev [relV, get5]) (by ev [relV])
     obtain ⟨z, hz, rfl⟩ := set_some h
-    rw [eval_call (show diagrams.ddAnd.calls[56]? = some diagrams.combines.call from rfl)
+    rw [eval_call (show diagrams.ddAnd.calls[diagrams.combines.pos]? = some diagrams.combines.call from rfl)
       (vs := [.int n, nodesV xs, .int rx, nodesV ys, .int ry, nodesV ds, stepsV ss, .bool true]) (by ev [relV, cnfValue, get5, get6, get7])] at hz
     obtain ⟨root, rfl, hs, hroot, hev⟩ := combines_some hxs hys hz
     refine ⟨n, cs, S, O, V ||| W, K ||| K', H ||| H', ds, root, hc, hSO, or_full hH hH', hs, hroot,
@@ -404,7 +405,7 @@ theorem ddExists_keeps : Keeps C diagrams.ddExists diagrams.ddExists.call := by
   cases val_of (not_true q2) (y := .bool b1) (by ev [relV, cofV])
   cases val_of q3 (y := .bool b2) (by ev [relV, cofV])
   obtain ⟨z, hz, rfl⟩ := set_some h
-  rw [eval_call (show diagrams.ddExists.calls[56]? = some diagrams.combines.call from rfl)
+  rw [eval_call (show diagrams.ddExists.calls[diagrams.combines.pos]? = some diagrams.combines.call from rfl)
     (vs := [.int n, nodesV d1, .int r1, nodesV d2, .int r2, nodesV ds, stepsV ss, .bool false]) (by ev [diagrams.ddExists, relV, cofV, cnfValue, get5, get6, get7])] at hz
   obtain ⟨root, rfl, hs, hroot, hev⟩ := combines_some hd1 hd2 hz
   refine ⟨n, cs, S, O, V, K, H ||| 2 ^ v1, ds, root, hc, hSO, or_full hH (bit_full hv1 hvn1), hs, hroot,
@@ -430,8 +431,8 @@ theorem ddCofactor_keeps : Keeps C diagrams.ddCofactor diagrams.ddCofactor.call 
   obtain ⟨n, cs, S, O, V, K, H, xs, rx, hc, hSO, hH, hxs, hrx, hrel, rfl⟩ := (relation_iff hR).mp hx
   obtain ⟨ds, rfl⟩ := (nodes_ok _).mp hn
   obtain ⟨ss, rfl⟩ := (moves_ok _).mp hst
-  have c47 : diagrams.ddCofactor.calls[47]? = some diagrams.shaped.call := rfl
-  have c55 : diagrams.ddCofactor.calls[55]? = some diagrams.below.call := rfl
+  have cShaped : diagrams.ddCofactor.calls[diagrams.shaped.pos]? = some diagrams.shaped.call := rfl
+  have cBelow : diagrams.ddCofactor.calls[diagrams.below.pos]? = some diagrams.below.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -442,7 +443,7 @@ theorem ddCofactor_keeps : Keeps C diagrams.ddCofactor diagrams.ddCofactor.call 
   obtain ⟨q1, q2⟩ := and_true hq
   have hw0 : 0 < w := by ev_at q1 [diagrams.ddCofactor]; exact q1
   have hwn : w ≤ n := by ev_at q2 [diagrams.ddCofactor]; omega
-  rw [eval_call c47 (vs := [.int n, nodesV ds]) (by ev [diagrams.ddCofactor]), shaped_run] at q3
+  rw [eval_call cShaped (vs := [.int n, nodesV ds]) (by ev [diagrams.ddCofactor]), shaped_run] at q3
   have hs := Value.bool.inj (Option.some.inj q3)
   have hl2 : 2 ≤ ds.length := by simpa using ((Bool.and_eq_true _ _).mp hs).1
   obtain ⟨w, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hw0)
@@ -541,9 +542,9 @@ theorem ddCofactor_keeps : Keeps C diagrams.ddCofactor diagrams.ddCofactor.call 
           obtain ⟨hq, q3⟩ := and_true hq
           obtain ⟨q1, q2⟩ := and_true hq
           have e1 : ss[lo].1 = elo := same_int q1 (by ev [E, move0]) (by ev [E, node1])
-          obtain ⟨r, rfl, hr', er⟩ := below_eq c55 q2 (x := ss[lo].2.1) (ds := ds) (a := r) (v := u) (b := false) (by ev [E, move1]) (by ev [E, move1, node0])
+          obtain ⟨r, rfl, hr', er⟩ := below_eq cBelow q2 (x := ss[lo].2.1) (ds := ds) (a := r) (v := u) (b := false) (by ev [E, move1]) (by ev [E, move1, node0])
           have e3 : ss[hi].1 = ehi := same_int q3 (by ev [E, move0]) (by ev [E, node2])
-          obtain ⟨r', e', -, er'⟩ := below_eq c55 q4 (x := ss[hi].2.1) (ds := ds) (a := r) (v := u) (b := true) (by ev [E, move1]) (by ev [E, move1, node0])
+          obtain ⟨r', e', -, er'⟩ := below_eq cBelow q4 (x := ss[hi].2.1) (ds := ds) (a := r) (v := u) (b := true) (by ev [E, move1]) (by ev [E, move1, node0])
           cases Int.ofNat.inj e'
           refine ⟨⟨.int k, moveV ((a : Int), (r : Int), (lo : Int), (hi : Int)), nodeV ((u : Int), (elo : Int), (ehi : Int)), moveV ss[lo], moveV ss[hi], w11, by simp [E]⟩, ?_, ha0, Int.natCast_nonneg _, by simpa using hr'⟩
           simp only [MoveOk, toMv, Int.toNat_natCast]
@@ -621,7 +622,7 @@ theorem ddClause_keeps : Keeps C diagrams.ddClause diagrams.ddClause.call := by
   obtain ⟨n, cs, dsI, hc, -, -, rfl⟩ := (implied_iff hF).mp hD
   obtain ⟨order, rfl⟩ := (ints_ok _).mp hord
   obtain ⟨inv, rfl⟩ := (ints_ok _).mp hinv
-  have c52 : diagrams.ddClause.calls[52]? = some diagrams.covers.call := rfl
+  have cCovers : diagrams.ddClause.calls[diagrams.covers.pos]? = some diagrams.covers.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -642,7 +643,7 @@ theorem ddClause_keeps : Keeps C diagrams.ddClause diagrams.ddClause.call := by
   have hSO := subset_some q3 (S := S) (O := O) (by ev [diagrams.ddClause]) (by ev [diagrams.ddClause])
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨hq, rfl⟩ := require_some h1
-  rw [eval_call c52 (vs := [.int c.length, ints order, ints inv]) (by ev [diagrams.ddClause, len_ints])] at hq
+  rw [eval_call cCovers (vs := [.int c.length, ints order, ints inv]) (by ev [diagrams.ddClause, len_ints])] at hq
   have hcov := covers_some hq
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -770,7 +771,7 @@ theorem ddCount_keeps : Keeps C diagrams.ddCount diagrams.ddCount.call := by
   obtain ⟨n, cs, S, O, V, K, H, ds, root, hc, hSO, hH, hs, hroot, hrel, rfl⟩ := (relation_iff hR).mp hx
   obtain ⟨rankL, rfl⟩ := (ints_ok _).mp hrk
   obtain ⟨counts, rfl⟩ := (ints_ok _).mp hcn
-  have c9 : diagrams.ddCount.calls[9]? = some components.has.call := rfl
+  have cHas : diagrams.ddCount.calls[components.has.pos]? = some components.has.call := rfl
   have hl2 : 2 ≤ ds.length := by simpa using ((Bool.and_eq_true _ _).mp hs).1
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
@@ -793,12 +794,12 @@ theorem ddCount_keeps : Keeps C diagrams.ddCount diagrams.ddCount.call := by
     h1 (by ev [diagrams.ddCount]) ⟨_, rfl⟩ (by
       rintro k e e' hk ⟨w6, rfl⟩ h
       rcases ite_some h with ⟨hc', h⟩ | ⟨hc', h⟩
-      · rw [eval_call c9 (vs := [.int (V &&& S : Nat), .int ((k : Int) + 1)]) (by ev [E]), has_run'] at hc'
+      · rw [eval_call cHas (vs := [.int (V &&& S : Nat), .int ((k : Int) + 1)]) (by ev [E]), has_run'] at hc'
         have hg : g k = true := Value.bool.inj (Option.some.inj hc')
         obtain ⟨z, hz, rfl⟩ := set_some h
         cases val_of hz (y := .int (((List.range k).countP g : Nat) + 1)) (by ev [E])
         exact ⟨.int k, by simp [E, List.range_succ, List.countP_append, hg]⟩
-      · rw [eval_call c9 (vs := [.int (V &&& S : Nat), .int ((k : Int) + 1)]) (by ev [E]), has_run'] at hc'
+      · rw [eval_call cHas (vs := [.int (V &&& S : Nat), .int ((k : Int) + 1)]) (by ev [E]), has_run'] at hc'
         have hg : g k = false := Value.bool.inj (Option.some.inj hc')
         rw [Stmt.exec] at h
         cases h
@@ -841,7 +842,7 @@ theorem ddCount_keeps : Keeps C diagrams.ddCount diagrams.ddCount.call := by
         cases val_of hz (y := nodeV ((u : Int), (lo : Int), (hi : Int))) (by ev [E, relV, get6, get_nodes hk, hd])
         obtain ⟨e1, h1, h⟩ := seq_some h
         obtain ⟨hq, rfl⟩ := require_some h1
-        rw [eval_call c9 (vs := [.int (V &&& S : Nat), .int u]) (by ev [E, node0]), has_run] at hq
+        rw [eval_call cHas (vs := [.int (V &&& S : Nat), .int u]) (by ev [E, node0]), has_run] at hq
         have hbit : (V &&& S).testBit u = true := Value.bool.inj (Option.some.inj hq)
         obtain ⟨e1, h1, h⟩ := seq_some h
         obtain ⟨hq1, rfl⟩ := require_some h1
@@ -910,28 +911,15 @@ theorem ddCount_keeps : Keeps C diagrams.ddCount diagrams.ddCount.call := by
   have : counts[root] = _ := (getD_get hroot').symm.trans hcount
   ev [diagrams.ddCount, E, relV, get5, get6, get7, componentValue, get_ints hroot', this, ints_nil]
 
+theorem has_components : Imports components.lib diagrams.lib id := Library.imports_ok (by decide +kernel)
+
 theorem admitted : diagrams.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 29 | 30
-  | 31 | 35 | 36 | 37 | 38 | 39 | 44 | 47 | 48 | 49 | 50 | 51 | 52 | 55 | 56 | 58 | 59 => cases hf; cases hc
-  | 25 => cases hf; cases hr; exact start_ok rfl
-  | 26 => cases hf; cases hr; exact learn_ok rfl
-  | 32 => cases hf; cases hr; exact index_ok rfl rfl
-  | 33 => cases hf; cases hr; exact empty_ok rfl rfl
-  | 34 => cases hf; cases hr; exact product_ok rfl
-  | 40 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 41 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 42 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | 43 => cases hf; cases hr; exact same_ok rfl
-  | 45 => cases hf; cases hr; exact whole_ok rfl rfl rfl
-  | 46 => cases hf; cases hr; exact formula_ok
-  | 53 => cases hf; cases hr; exact ddClause_keeps rfl rfl
-  | 54 => cases hf; cases hr; exact ddTrue_keeps rfl rfl
-  | 57 => cases hf; cases hr; exact ddAnd_keeps rfl
-  | 60 => cases hf; cases hr; exact ddCofactor_keeps rfl rfl
-  | 61 => cases hf; cases hr; exact ddExists_keeps rfl rfl
-  | 62 => cases hf; cases hr; exact ddCount_keeps rfl rfl
-  | _ + 63 => cases hf
+  admitted_by diagrams after components by fun _ h => has_components.admitted Components.admitted h with
+    | ddClause => ddClause_keeps rfl rfl
+    | ddTrue => ddTrue_keeps rfl rfl
+    | ddAnd => ddAnd_keeps rfl
+    | ddCofactor => ddCofactor_keeps rfl rfl
+    | ddExists => ddExists_keeps rfl rfl
+    | ddCount => ddCount_keeps rfl rfl
 
 end Cert.Diagrams

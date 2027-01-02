@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Count.Proof.Meaning
 /-
 The proof of `count.lib`: every function keeps the invariant `n == count(formula)`.
@@ -9,7 +10,7 @@ open Cert
 set_option linter.unusedSimpArgs false
 
 /-! `C`: any library that starts with the functions of `count.lib`. -/
-variable {C : Calls} (hC : C[4]? = some count.Counted.invariant.call)
+variable {C : Calls} (hC : C[count.Counted.invariant.pos]? = some count.Counted.invariant.call)
 include hC
 
 theorem counted_arg {ks v vs} (h : Promised C (count.Counted :: ks) (v :: vs)) :
@@ -293,14 +294,11 @@ theorem permute_ok : Keeps C count.permute count.permute.call := by
 
 omit hC in
 theorem admitted : count.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 => cases hf; cases hc
-  | 5 => cases hf; cases hr; exact empty_ok rfl
-  | 6 => cases hf; cases hr; exact free_ok rfl
-  | 7 => cases hf; cases hr; exact forced_ok rfl
-  | 8 => cases hf; cases hr; exact merge_ok rfl
-  | 9 => cases hf; cases hr; exact permute_ok rfl
-  | _ + 10 => cases hf
+  admitted_by count with
+    | empty => empty_ok rfl
+    | free => free_ok rfl
+    | forced => forced_ok rfl
+    | merge => merge_ok rfl
+    | permute => permute_ok rfl
 
 end Cert.Count

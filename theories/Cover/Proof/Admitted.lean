@@ -1,3 +1,4 @@
+import ProofKit.Admit
 import Diagrams.Proof.Ok
 import Cover.Proof.Ok
 /-
@@ -11,13 +12,13 @@ set_option linter.unusedVariables false
 
 variable {C : Calls}
 
-theorem variable_eval (hc : C[49]? = some arjun.variable.call) {a : Expr} {env : Env} {l : Int} (ha : a.eval C env = some (.int l)) :
-    (Expr.call 49 (.op2 .push (.const (.list #[])) a)).eval C env = some (.int l.natAbs) := by
+theorem variable_eval (hc : C[arjun.variable.pos]? = some arjun.variable.call) {a : Expr} {env : Env} {l : Int} (ha : a.eval C env = some (.int l)) :
+    (Expr.call cover.variable.pos (.op2 .push (.const (.list #[])) a)).eval C env = some (.int l.natAbs) := by
   rw [eval_call hc (vs := [.int l]) (by ev [ha]), variable_run]
 
-theorem has_eval (hc : C[9]? = some components.has.call) {a b : Expr} {env : Env} {V i : Nat} (ha : a.eval C env = some (.int V))
+theorem has_eval (hc : C[components.has.pos]? = some components.has.call) {a b : Expr} {env : Env} {V i : Nat} (ha : a.eval C env = some (.int V))
     (hb : b.eval C env = some (.int i)) :
-    (Expr.call 9 (.op2 .push (.op2 .push (.const (.list #[])) a) b)).eval C env = some (.bool (V.testBit i)) := by
+    (Expr.call cover.has.pos (.op2 .push (.op2 .push (.const (.list #[])) a) b)).eval C env = some (.bool (V.testBit i)) := by
   rw [eval_call hc (vs := [.int V, .int i]) (by ev [ha, hb]), has_run]
 
 theorem ne_of_eq_false {a b : Expr} {env : Env} {x y : Value} (h : (Expr.op2 .eq a b).eval C env = some (.bool false))
@@ -48,7 +49,7 @@ theorem mem_keep {cs : List (List Int)} {A k : Nat} {d : List Int} : d ∈ keep 
   · rintro ⟨i, hi, hA, h⟩
     exact ⟨i, List.mem_range.mpr hi, by rw [if_pos hA]; exact h⟩
 
-variable (hI : C[31]? = some components.Index.invariant.call) (hR : C[48]? = some arjun.Reduced.invariant.call)
+variable (hI : C[components.Index.invariant.pos]? = some components.Index.invariant.call) (hR : C[arjun.Reduced.invariant.pos]? = some arjun.Reduced.invariant.call)
 
 include hI hR in
 theorem hideBlocked_keeps : Keeps C cover.hideBlocked cover.hideBlocked.call := by
@@ -58,10 +59,10 @@ theorem hideBlocked_keeps : Keeps C cover.hideBlocked cover.hideBlocked.call := 
   obtain ⟨n', cs', occ, xps, xpl, hocc, -, -, rfl⟩ := index_iff hI hX
   obtain ⟨n, cs, vs, rfl⟩ := problem_ok.mp hP
   obtain ⟨ds, rfl⟩ := (drops_ok _).mp hD
-  have c2 : cover.hideBlocked.calls[2]? = some cnf.wellFormed.call := rfl
-  have c9 : cover.hideBlocked.calls[9]? = some components.has.call := rfl
-  have c16 : cover.hideBlocked.calls[16]? = some components.setOf.call := rfl
-  have c49 : cover.hideBlocked.calls[49]? = some arjun.variable.call := rfl
+  have cWellFormed : cover.hideBlocked.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have cHas : cover.hideBlocked.calls[components.has.pos]? = some components.has.call := rfl
+  have cSetOf : cover.hideBlocked.calls[components.setOf.pos]? = some components.setOf.call := rfl
+  have cVariable : cover.hideBlocked.calls[arjun.variable.pos]? = some arjun.variable.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -75,12 +76,12 @@ theorem hideBlocked_keeps : Keeps C cover.hideBlocked cover.hideBlocked.call := 
   obtain ⟨z, hz1, hz2⟩ := eq_true q1
   cases val_of hz1 (y := cnfValue n' cs') (by ev [cover.hideBlocked])
   obtain ⟨rfl, rfl⟩ := cnf_inj (val_of hz2 (y := cnfValue n cs) (by ev [cover.hideBlocked]))
-  rw [eval_call c2 (vs := [cnfValue n cs]) (by ev [cover.hideBlocked]), wellFormed_run] at q2
+  rw [eval_call cWellFormed (vs := [cnfValue n cs]) (by ev [cover.hideBlocked]), wellFormed_run] at q2
   obtain ⟨n, rfl, hc⟩ := wellFormedB_iff.mp (Value.bool.inj (Option.some.inj q2))
   obtain ⟨a, rfl, hoc⟩ := occurrences_full hc hocc
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
-  rw [eval_call c16 (vs := [.int n, ints vs]) (by ev [cover.hideBlocked, problemValue])] at hz
+  rw [eval_call cSetOf (vs := [.int n, ints vs]) (by ev [cover.hideBlocked, problemValue])] at hz
   obtain ⟨hv, rfl⟩ := setOf_some hz
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -130,10 +131,10 @@ theorem hideBlocked_keeps : Keeps C cover.hideBlocked cover.hideBlocked.call := 
       obtain ⟨hq, rfl⟩ := require_some h1
       obtain ⟨q1, q2⟩ := and_true hq
       have hAi : A.testBit i = true :=
-        Value.bool.inj (val_of q1 (has_eval c9 (a := .var 6) (b := .var 9) (V := A) (i := i) (by ev [E]) (by ev [E])))
+        Value.bool.inj (val_of q1 (has_eval cHas (a := .var 6) (b := .var 9) (V := A) (i := i) (by ev [E]) (by ev [E])))
       have hS : (setN vs).testBit l.natAbs = false :=
-        Value.bool.inj (val_of (not_true q2) (has_eval c9 (a := .var 5) (V := setN vs) (i := l.natAbs) (by ev [E])
-          (variable_eval c49 (a := .var 11) (l := l) (by ev [E]))))
+        Value.bool.inj (val_of (not_true q2) (has_eval cHas (a := .var 5) (V := setN vs) (i := l.natAbs) (by ev [E])
+          (variable_eval cVariable (a := .var 11) (l := l) (by ev [E]))))
       -- the literals of the clause are marked
       obtain ⟨e1, h1, h⟩ := seq_some h
       simp only [E, List.set_cons_succ, List.set_cons_zero] at h1
@@ -266,12 +267,12 @@ theorem hideBlocked_keeps : Keeps C cover.hideBlocked cover.hideBlocked.call := 
       rintro k e e' hk ⟨u9, rfl⟩ h
       rcases ite_some h with ⟨hc', h⟩ | ⟨hc', h⟩
       · have hA : A.testBit k = true :=
-          Value.bool.inj (val_of hc' (has_eval c9 (a := .var 6) (b := .var 9) (V := A) (i := k) (by ev []) (by ev [])))
+          Value.bool.inj (val_of hc' (has_eval cHas (a := .var 6) (b := .var 9) (V := A) (i := k) (by ev []) (by ev [])))
         obtain ⟨z, hz, rfl⟩ := set_some h
         cases val_of hz (y := cls (keep cs A k ++ [cs[k]])) (by ev [cnfValue, get_cls hk, push_cls])
         exact ⟨.int k, by simp [keep_succ cs A hk, hA]⟩
       · have hA : A.testBit k = false :=
-          Value.bool.inj (val_of hc' (has_eval c9 (a := .var 6) (b := .var 9) (V := A) (i := k) (by ev []) (by ev [])))
+          Value.bool.inj (val_of hc' (has_eval cHas (a := .var 6) (b := .var 9) (V := A) (i := k) (by ev []) (by ev [])))
         rw [Stmt.exec] at h
         cases h
         exact ⟨.int k, by simp [keep_succ cs A hk, hA]⟩)
@@ -414,7 +415,7 @@ theorem get_int_some {d : List Int} {i v : Value} (h : Op2.eval .get (ints d) i 
   obtain ⟨m, -, l, hl, rfl⟩ := map_get (f := Value.int) h
   exact ⟨l, List.mem_of_getElem? hl, rfl⟩
 
-variable (hF : C[8]? = some components.Implied.invariant.call) (hP : C[20]? = some components.Component.invariant.call)
+variable (hF : C[components.Implied.invariant.pos]? = some components.Implied.invariant.call) (hP : C[components.Component.invariant.pos]? = some components.Component.invariant.call)
 
 set_option maxHeartbeats 1600000 in
 include hF hP in
@@ -428,8 +429,8 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
   obtain ⟨ws, rfl⟩ := (cls_ok _).mp hwv
   obtain ⟨N, gs, us, hg, hus, hentU, rfl⟩ := (implied_iff hF).mp hU
   obtain ⟨ys, rfl⟩ := (whys_ok _).mp hwhy
-  have c9 : cover.covered.calls[9]? = some components.has.call := rfl
-  have c49 : cover.covered.calls[49]? = some arjun.variable.call := rfl
+  have cHas : cover.covered.calls[components.has.pos]? = some components.has.call := rfl
+  have cVariable : cover.covered.calls[arjun.variable.pos]? = some arjun.variable.call := rfl
   obtain ⟨env, h, hr⟩ := call_some h
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨z, hz, rfl⟩ := set_some h1
@@ -465,11 +466,11 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
     h1 (by ev [cover.covered]) ⟨_, rfl⟩ (by
       rintro k e e' hk ⟨w16, rfl⟩ h
       rcases ite_some h with ⟨hc', h⟩ | ⟨hc', h⟩
-      · have hg : g k = true := Value.bool.inj (val_of hc' (has_eval c9 (a := .var 1) (V := S) (i := k + 1) (by ev [B]) (by ev [B])))
+      · have hg : g k = true := Value.bool.inj (val_of hc' (has_eval cHas (a := .var 1) (V := S) (i := k + 1) (by ev [B]) (by ev [B])))
         obtain ⟨z, hz, rfl⟩ := set_some h
         cases val_of hz (y := .int (((List.range k).countP g : Nat) + 1)) (by ev [B])
         exact ⟨.int k, by simp [B, List.range_succ, List.countP_append, hg]⟩
-      · have hg : g k = false := Value.bool.inj (val_of hc' (has_eval c9 (a := .var 1) (V := S) (i := k + 1) (by ev [B]) (by ev [B])))
+      · have hg : g k = false := Value.bool.inj (val_of hc' (has_eval cHas (a := .var 1) (V := S) (i := k + 1) (by ev [B]) (by ev [B])))
         rw [Stmt.exec] at h
         cases h
         exact ⟨.int k, by simp [B, List.range_succ, List.countP_append, hg]⟩)
@@ -514,7 +515,7 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
           rintro t e e' hk ⟨last, w16, w20, rfl, hfac, hpw⟩ h
           obtain ⟨e1, h1, h⟩ := seq_some h
           obtain ⟨z, hz, rfl⟩ := set_some h1
-          cases val_of hz (variable_eval c49 (a := .op2 .get (.var 4) (.var 20)) (l := reject[t]) (by ev [B, get_ints hk]))
+          cases val_of hz (variable_eval cVariable (a := .op2 .get (.var 4) (.var 20)) (l := reject[t]) (by ev [B, get_ints hk]))
           obtain ⟨e1, h1, h⟩ := seq_some h
           obtain ⟨hq, rfl⟩ := require_some h1
           obtain ⟨hq, q3⟩ := and_true hq
@@ -522,7 +523,7 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
           have l1 : (last : Int) < (reject[t].natAbs : Int) := lt_true q1 (by ev [B]) (by ev [B])
           have l2 : (reject[t].natAbs : Int) ≤ (n : Int) := not_lt_some q2 (by ev [B]) (by ev [B])
           have l3 : S.testBit reject[t].natAbs = true :=
-            Value.bool.inj (val_of q3 (has_eval c9 (a := .var 1) (b := .var 16) (V := S) (i := reject[t].natAbs) (by ev [B]) (by ev [B])))
+            Value.bool.inj (val_of q3 (has_eval cHas (a := .var 1) (b := .var 16) (V := S) (i := reject[t].natAbs) (by ev [B]) (by ev [B])))
           obtain ⟨e1, h1, h⟩ := seq_some h
           obtain ⟨z, hz, rfl⟩ := set_some h1
           cases val_of hz (y := .int reject[t].natAbs) (by ev [B])
@@ -614,8 +615,8 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
           have q1 := not_true q1
           have q2 := not_true q2
           have l1 : S.testBit ws[j][t].natAbs = false :=
-            Value.bool.inj (val_of q1 (has_eval c9 (a := .var 1) (V := S) (i := ws[j][t].natAbs) (by ev [B])
-              (variable_eval c49 (by ev [B, get_ints hk']))))
+            Value.bool.inj (val_of q1 (has_eval cHas (a := .var 1) (V := S) (i := ws[j][t].natAbs) (by ev [B])
+              (variable_eval cVariable (by ev [B, get_ints hk']))))
           obtain ⟨row, hrow, hfalse⟩ := get2_some q2 (a := a) (j := j) (i := n + -1 * ws[j][t]) (by ev [B]) (by ev [B])
             (by ev [B, get_ints hk'])
           obtain ⟨v, i1, i2, row', b', a', hv, hi1, hi2, hrow', hpb, hpa, rfl⟩ := put2_some h (a := a) (by simp [B])
@@ -795,8 +796,8 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
                 (by ev [E, B, g0]) (by ev [E, B]))
               have e1 := Value.int.inj (eq_vals q4 (x := .int gs[k][1]) (y := .int (0 + -1 * l)) (by ev [E, B, g1]) (by ev [E, B]))
               have hbit : S.testBit l.natAbs = true :=
-                Value.bool.inj (val_of q5 (has_eval c9 (a := .var 1) (V := S) (i := l.natAbs) (by ev [E, B])
-                  (variable_eval c49 (by ev [E, B]))))
+                Value.bool.inj (val_of q5 (has_eval cHas (a := .var 1) (V := S) (i := l.natAbs) (by ev [E, B])
+                  (variable_eval cVariable (by ev [E, B]))))
               refine ⟨.int j, _, .int c, .int l, rfl, .inr (.inr (.inr ⟨j, c, d, l, hj, hdc, hl, hbit, ?_⟩))⟩
               have h0 : gs[k][0] = -((aux n cs.length j c : Nat) : Int) := by rw [e0, haux]; omega
               have h1 : gs[k][1] = -l := by rw [e1]; omega
@@ -826,36 +827,11 @@ theorem covered_keeps : Keeps C cover.covered cover.covered.call := by
   have en : ints [] = .list #[] := rfl
   ev [cover.covered, E, B, cnt, cnfValue, componentValue, len_cls, eb, bit_pow, e1, e2, en]
 
+theorem has_arjun : Imports arjun.lib cover.lib id := Library.imports_ok (by decide +kernel)
+
 theorem admitted : cover.lib.Admitted := by
-  intro i f run hf hr hc
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 29 | 30
-  | 31 | 35 | 36 | 37 | 38 | 39 | 44 | 47 | 48 | 49 | 55 | 57 | 60 | 61 | 62 => cases hf; cases hc
-  | 25 => cases hf; cases hr; exact start_ok rfl
-  | 26 => cases hf; cases hr; exact learn_ok rfl
-  | 32 => cases hf; cases hr; exact index_ok rfl rfl
-  | 33 => cases hf; cases hr; exact empty_ok rfl rfl
-  | 34 => cases hf; cases hr; exact product_ok rfl
-  | 40 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 41 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 42 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | 43 => cases hf; cases hr; exact same_ok rfl
-  | 45 => cases hf; cases hr; exact whole_ok rfl rfl rfl
-  | 46 => cases hf; cases hr; exact formula_ok
-  | 50 => cases hf; cases hr; exact pick_ok
-  | 51 => cases hf; cases hr; exact follows_ok rfl rfl
-  | 52 => cases hf; cases hr; exact define_ok rfl
-  | 53 => cases hf; cases hr; exact big_ok rfl
-  | 54 => cases hf; cases hr; exact reduce_ok rfl rfl
-  | 56 => cases hf; cases hr; exact twice_ok
-  | 58 => cases hf; cases hr; exact determined_ok rfl rfl
-  | 59 => cases hf; cases hr; exact reproject_ok rfl rfl
-  | 63 => cases hf; cases hr; exact flips_ok rfl rfl
-  | 64 => cases hf; cases hr; exact left_ok rfl
-  | 65 => cases hf; cases hr; exact chain_ok rfl
-  | 66 => cases hf; cases hr; exact back_ok rfl rfl
-  | 67 => cases hf; cases hr; exact hideBlocked_keeps rfl rfl
-  | 68 => cases hf; cases hr; exact covered_keeps rfl rfl
-  | _ + 69 => cases hf
+  admitted_by cover after arjun by fun _ h => has_arjun.admitted Arjun.admitted h with
+    | hideBlocked => hideBlocked_keeps rfl rfl
+    | covered => covered_keeps rfl rfl
 
 end Cert.Cover
