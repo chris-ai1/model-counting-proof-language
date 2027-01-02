@@ -222,6 +222,21 @@ partial def exprAs (st : State) (e : Cert.Expr) (want : Kind) : M Out := do
     let code := bindOf int int x.code (.lam `a int (bindOf int int y.code (.lam `b int
       (mkApp2 (mkConst ``subI) (.bvar 1) (.bvar 0)) .default)) .default)
     return ⟨.int, code, mkAppN (mkConst ``Gives.sub) #[(← read).calls, envOf st, x.code, y.code, a.quote, b.quote, x.proof, y.proof]⟩
+  -- `a * bit(b)` is a shift: no multiplication, and no number 2^b.
+  | .op2 .mul a (.op1 .bit b) =>
+    if (← natural a) == .nat then
+      let x ← expr st a .nat
+      let y ← expr st b .nat
+      let nat := Kind.nat.type
+      let code := bindOf nat nat x.code (.lam `a nat (bindOf nat nat y.code (.lam `b nat
+        (mkApp2 (mkConst ``shlN) (.bvar 1) (.bvar 0)) .default)) .default)
+      return ⟨.nat, code, mkAppN (mkConst ``Gives.shl) #[(← read).calls, envOf st, x.code, y.code, a.quote, b.quote, x.proof, y.proof]⟩
+    else
+      let x ← expr st a .int
+      let y ← expr st b .nat
+      let code := bindOf Kind.int.type Kind.int.type x.code (.lam `a Kind.int.type (bindOf Kind.nat.type Kind.int.type y.code
+        (.lam `b Kind.nat.type (mkApp2 (mkConst ``shlI) (.bvar 1) (.bvar 0)) .default)) .default)
+      return ⟨.int, code, mkAppN (mkConst ``Gives.shlI) #[(← read).calls, envOf st, x.code, y.code, a.quote, b.quote, x.proof, y.proof]⟩
   | .op2 .add a b =>
     if (← natural e) == .nat then two .add a b .nat .nat .nat ``addN ``addN_ok else two .add a b .int .int .int ``addI ``addI_ok
   | .op2 .mul a b =>

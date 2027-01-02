@@ -12,8 +12,8 @@ set_option linter.unusedSimpArgs false
 variable {C : Calls}
 
 variable (hF : C[8]? = some components.Implied.invariant.call) (hD : C[23]? = some components.Determined.invariant.call)
-  (hN : C[24]? = some components.Counted.invariant.call) (hA : C[42]? = some arjun.AtMost.invariant.call)
-  (hR : C[43]? = some arjun.Reduced.invariant.call)
+  (hN : C[24]? = some components.Counted.invariant.call) (hA : C[47]? = some arjun.AtMost.invariant.call)
+  (hR : C[48]? = some arjun.Reduced.invariant.call)
 
 theorem map_take_succ {α β} (f : α → β) {xs : List α} {k : Nat} (h : k < xs.length) :
     (xs.take (k + 1)).map f = (xs.take k).map f ++ [f xs[k]] := by
@@ -33,16 +33,16 @@ theorem variable_run (l : Int) : arjun.variable.call [.int l] = some (.int l.nat
 
 theorem copied_run (n T : Nat) (l : Int) : arjun.copied.call [.int n, .int T, .int l] = some (.int (copy n T l)) := by
   have c9 : arjun.copied.calls[9]? = some components.has.call := rfl
-  have c44 : arjun.copied.calls[44]? = some arjun.variable.call := rfl
+  have c49 : arjun.copied.calls[49]? = some arjun.variable.call := rfl
   have run := has_run T l.natAbs
   unfold arjun.copied.call Fn.run arjun.copied copy
   cases hb : T.testBit l.natAbs
   · rw [hb] at run
     by_cases h : l < 0
-    · ev [Stmt.exec, List.replicate, h, update, Value.put, c9, c44, variable_run, run]; omega
-    · ev [Stmt.exec, List.replicate, h, update, Value.put, c9, c44, variable_run, run]
+    · ev [Stmt.exec, List.replicate, h, update, Value.put, c9, c49, variable_run, run]; omega
+    · ev [Stmt.exec, List.replicate, h, update, Value.put, c9, c49, variable_run, run]
   · rw [hb] at run
-    ev [Stmt.exec, List.replicate, update, Value.put, c9, c44, variable_run, run]
+    ev [Stmt.exec, List.replicate, update, Value.put, c9, c49, variable_run, run]
 
 theorem onlyThese_some {c : List Int} {a b : Int} (h : arjun.onlyThese.call [ints c, .int a, .int b] = some (.bool true)) :
     ∀ l ∈ c, l = a ∨ l = b := by
@@ -454,7 +454,7 @@ theorem twice_run (n T : Nat) (cs : List (List Int)) :
     (by ev [F]) ⟨.int 0, .int 0, .int 0, .int 0, by simp⟩ (by
       rintro i e hi ⟨w1, w2, w3, w4, rfl⟩
       obtain ⟨w, h⟩ := push_loop (C := arjun.twice.calls) cs[i] (fun l => .int (copy n T l)) (s := 6) (i := 7) (bound := .op1 .len (.var 5))
-        (e := .call 50 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 2)) (.var 1)) (.op2 .get (.var 5) (.var 7))))
+        (e := .call 55 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.var 2)) (.var 1)) (.op2 .get (.var 5) (.var 7))))
         (E := fun a w => [F, .int T, .int n, cls (cs ++ (cs.take i).map (·.map (copy n T))), .int i, ints cs[i], a, w]) (w := w4)
         places (by ev []) (fun k hk a => by
           rw [eval_call (run := arjun.copied.call) rfl (vs := [.int n, .int T, .int cs[i][k]]) (by ev [get_ints hk]), copied_run])
@@ -560,7 +560,7 @@ theorem determined_ok : Keeps C arjun.determined arjun.determined.call := by
         subst e
         obtain ⟨q1, q2⟩ := and_true hq
         have clause_of {i a b : Expr} {x y : Int} {env : Env}
-            (h : (Expr.call 52 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.op2 .get (.var 0) (.const (.int 1))) i)) a) b)).eval
+            (h : (Expr.call 57 (.op2 .push (.op2 .push (.op2 .push (.const (.list #[])) (.op2 .get (.op2 .get (.var 0) (.const (.int 1))) i)) a) b)).eval
               arjun.determined.calls env = some (.bool true)) (h0 : env[0]? = some D) (ha : a.eval arjun.determined.calls env = some (.int x))
             (hb : b.eval arjun.determined.calls env = some (.int y)) : ∃ d ∈ ds, ∀ l ∈ d, l = x ∨ l = y := by
           have h0 : (Expr.op2 .get (.var 0) (.const (.int 1))).eval arjun.determined.calls env = some (cls ds) := by
@@ -639,7 +639,7 @@ theorem group_some {G : List Int} {l : Int} {v : Value} (h : Op2.eval .get (ints
 theorem flipped_some {G : List Int} {w l : Int} {v : Value} (h : arjun.flipped.call [ints G, .int w, .int l] = some v) :
     v = .int (flipLit (groupOf G) w l) := by
   obtain ⟨env, h, hr⟩ := call_some h
-  have key {r : Bool} (hq : (Expr.op2 .eq (.op2 .get (.var 0) (.call 44 (.op2 .push (.const (.list #[])) (.var 2)))) (.var 1)).eval
+  have key {r : Bool} (hq : (Expr.op2 .eq (.op2 .get (.var 0) (.call 49 (.op2 .push (.const (.list #[])) (.var 2)))) (.var 1)).eval
       arjun.flipped.calls [ints G, .int w, .int l] = some (.bool r)) : r = decide (groupOf G l.natAbs = w) := by
     obtain ⟨x, y, h1, h2, h3⟩ := op2_some hq
     cases h2
@@ -926,31 +926,31 @@ theorem back_ok : Keeps C arjun.back arjun.back.call := by
 theorem admitted : arjun.lib.Admitted := by
   intro i f run hf hr hc
   match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 32 | 33 | 34
-  | 39 | 42 | 43 | 44 | 50 | 52 | 55 | 56 | 57 => cases hf; cases hc
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 27 | 28 | 29 | 30
+  | 31 | 35 | 36 | 37 | 38 | 39 | 44 | 47 | 48 | 49 | 55 | 57 | 60 | 61 | 62 => cases hf; cases hc
   | 25 => cases hf; cases hr; exact start_ok rfl
   | 26 => cases hf; cases hr; exact learn_ok rfl
-  | 29 => cases hf; cases hr; exact index_ok rfl rfl
-  | 30 => cases hf; cases hr; exact empty_ok rfl rfl
-  | 31 => cases hf; cases hr; exact product_ok rfl
-  | 35 => cases hf; cases hr; exact imply_ok rfl rfl rfl
-  | 36 => cases hf; cases hr; exact split_ok rfl rfl rfl
-  | 37 => cases hf; cases hr; exact unsat_ok rfl rfl
-  | 38 => cases hf; cases hr; exact same_ok rfl
-  | 40 => cases hf; cases hr; exact whole_ok rfl rfl rfl
-  | 41 => cases hf; cases hr; exact formula_ok
-  | 45 => cases hf; cases hr; exact pick_ok
-  | 46 => cases hf; cases hr; exact follows_ok rfl rfl
-  | 47 => cases hf; cases hr; exact define_ok rfl
-  | 48 => cases hf; cases hr; exact big_ok rfl
-  | 49 => cases hf; cases hr; exact reduce_ok rfl rfl
-  | 51 => cases hf; cases hr; exact twice_ok
-  | 53 => cases hf; cases hr; exact determined_ok rfl rfl
-  | 54 => cases hf; cases hr; exact reproject_ok rfl rfl
-  | 58 => cases hf; cases hr; exact flips_ok rfl rfl
-  | 59 => cases hf; cases hr; exact left_ok rfl
-  | 60 => cases hf; cases hr; exact chain_ok rfl
-  | 61 => cases hf; cases hr; exact back_ok rfl rfl
-  | _ + 62 => cases hf
+  | 32 => cases hf; cases hr; exact index_ok rfl rfl
+  | 33 => cases hf; cases hr; exact empty_ok rfl rfl
+  | 34 => cases hf; cases hr; exact product_ok rfl
+  | 40 => cases hf; cases hr; exact imply_ok rfl rfl rfl
+  | 41 => cases hf; cases hr; exact split_ok rfl rfl rfl
+  | 42 => cases hf; cases hr; exact unsat_ok rfl rfl
+  | 43 => cases hf; cases hr; exact same_ok rfl
+  | 45 => cases hf; cases hr; exact whole_ok rfl rfl rfl
+  | 46 => cases hf; cases hr; exact formula_ok
+  | 50 => cases hf; cases hr; exact pick_ok
+  | 51 => cases hf; cases hr; exact follows_ok rfl rfl
+  | 52 => cases hf; cases hr; exact define_ok rfl
+  | 53 => cases hf; cases hr; exact big_ok rfl
+  | 54 => cases hf; cases hr; exact reduce_ok rfl rfl
+  | 56 => cases hf; cases hr; exact twice_ok
+  | 58 => cases hf; cases hr; exact determined_ok rfl rfl
+  | 59 => cases hf; cases hr; exact reproject_ok rfl rfl
+  | 63 => cases hf; cases hr; exact flips_ok rfl rfl
+  | 64 => cases hf; cases hr; exact left_ok rfl
+  | 65 => cases hf; cases hr; exact chain_ok rfl
+  | 66 => cases hf; cases hr; exact back_ok rfl rfl
+  | _ + 67 => cases hf
 
 end Cert.Arjun

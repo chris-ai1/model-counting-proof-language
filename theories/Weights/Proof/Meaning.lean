@@ -51,7 +51,7 @@ theorem okWeights_run (n : Int) (wl : List (List Frac)) : weights.okWeights.call
   · exact places
   · ev [len_ws]
   · intro k h b
-    ev [get_ws h, show weights.okWeights.calls[46]? = some weights.okPair.call from rfl, okPair_run]
+    ev [get_ws h, show weights.okWeights.calls[51]? = some weights.okPair.call from rfl, okPair_run]
   · rw [exec_put]; ev [weights.okWeights, List.replicate, len_ws]
 
 /-- A pair of weights for each of the `n` variables, with denominators above 0. -/
@@ -125,9 +125,9 @@ theorem weightOf_run {n : Nat} {wl : List (List Frac)} {r : List Bool} (hw : OkW
   · ev [len_ws, hw.1]
   · intro k h b
     have hk : k < n := by simpa using h
-    have c48 : weights.weightOf.calls[48]? = some weights.rowWeight.call := rfl
-    have c43 : weights.weightOf.calls[43]? = some weights.numMul.call := rfl
-    simp [Expr.eval, c48, c43, op_push, rowWeight_run hw hr V hk, numMul_run]
+    have c53 : weights.weightOf.calls[53]? = some weights.rowWeight.call := rfl
+    have c48 : weights.weightOf.calls[48]? = some weights.numMul.call := rfl
+    simp [Expr.eval, c53, c48, op_push, rowWeight_run hw hr V hk, numMul_run]
 
 theorem weightF_num {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (V : Nat) (σ : Assignment) :
     ∀ k, 0 < (weightF wl V σ k).den ∧ (weightF wl V σ k).num = wt (wfun wl) V k σ
@@ -180,9 +180,9 @@ theorem weightedCount_run {n : Nat} {cs : List (List Int)} {vs : List Int} {wl :
     have hm := List.getElem_mem h
     simp [Expr.eval, op_get, get0, get1, get2, op_push, wproblemValue, get_rows h,
       show weights.weightedCount.calls[14]? = some components.extendsToModel.call from rfl, ext,
-      show weights.weightedCount.calls[49]? = some weights.weightOf.call from rfl, weightOf_run hw (table_length hm),
-      show weights.weightedCount.calls[45]? = some weights.choose.call from rfl, chooseZ_run,
-      show weights.weightedCount.calls[42]? = some weights.numAdd.call from rfl, numAdd_run]
+      show weights.weightedCount.calls[54]? = some weights.weightOf.call from rfl, weightOf_run hw (table_length hm),
+      show weights.weightedCount.calls[50]? = some weights.choose.call from rfl, chooseZ_run,
+      show weights.weightedCount.calls[47]? = some weights.numAdd.call from rfl, numAdd_run]
   · rw [exec_put]
     ev [weights.weightedCount, List.replicate, wproblemValue, show weights.weightedCount.calls[16]? = some components.setOf.call from rfl,
       setOf_run hv]
@@ -242,9 +242,9 @@ theorem waysSum_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (P m : Nat
     have hm := List.getElem_mem h
     simp [Expr.eval, op_get, op_push, get_rows h, getD_table' h,
       show weights.waysSum.calls[9]? = some components.has.call from rfl, has_run,
-      show weights.waysSum.calls[49]? = some weights.weightOf.call from rfl, weightOf_run hw (table_length hm),
-      show weights.waysSum.calls[45]? = some weights.choose.call from rfl, chooseZ_run,
-      show weights.waysSum.calls[42]? = some weights.numAdd.call from rfl, numAdd_run]
+      show weights.waysSum.calls[54]? = some weights.weightOf.call from rfl, weightOf_run hw (table_length hm),
+      show weights.waysSum.calls[50]? = some weights.choose.call from rfl, chooseZ_run,
+      show weights.waysSum.calls[47]? = some weights.numAdd.call from rfl, numAdd_run]
 
 /-- Is `x` the sum of a set of rows between the bounds? -/
 def betweenB (cs : List (List Int)) (n S : Nat) (wl : List (List Frac)) (V : Nat) (outer : List Int) (K : Nat) (x : Frac) : Bool :=
@@ -265,9 +265,9 @@ theorem between_run {n : Nat} {cs : List (List Int)} {outer : List Int} {wl : Li
   · intro k h b
     have h : k < 2 ^ (table n).length := by simpa using h
     simp [Expr.eval, op_meet, op_push,
-      show weights.between.calls[52]? = some weights.waysOk.call from rfl, waysOk_run hc ho,
-      show weights.between.calls[53]? = some weights.waysSum.call from rfl, waysSum_run hw,
-      show weights.between.calls[44]? = some weights.numEqual.call from rfl, numEqual_run, op_and]
+      show weights.between.calls[57]? = some weights.waysOk.call from rfl, waysOk_run hc ho,
+      show weights.between.calls[58]? = some weights.waysSum.call from rfl, waysSum_run hw,
+      show weights.between.calls[49]? = some weights.numEqual.call from rfl, numEqual_run, op_and]
   · rw [exec_put]
     ev [weights.between, List.replicate, show weights.between.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
 

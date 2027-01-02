@@ -175,7 +175,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
     (h : horn.sides.call [hornV H, ints c, .int skip, ints atoms, ints ws] = some res) :
     ∃ b lo up hd f, res = sidesV b lo up hd f ∧ SidesInv H skip c b lo up hd f := by
   have c9 : horn.sides.calls[9]? = some components.has.call := rfl
-  have c79 : horn.sides.calls[79]? = some horn.look.call := rfl
+  have c84 : horn.sides.calls[84]? = some horn.look.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts ok.gates
   obtain ⟨-, hfx, hfn, hup, h2, hout, hv, -⟩ := gateShapedB_facts ok.shape
   let E (b lo up hd : Int) (f : Bool) (w : Int) (a b' c' d e : Value) : Env :=
@@ -246,7 +246,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
         have hw : 0 ≤ w ∧ w < ws.length := by
           apply Classical.byContradiction; intro hw
           ev_at hx [E, hornV, get11, get14, get_ints_none hw]
-        obtain ⟨lo', rfl, hlo⟩ := look_eval c79 ok.good (w := iget ws w.toNat) (both := false) (a := lo) (b := iget H.func l.natAbs) hx
+        obtain ⟨lo', rfl, hlo⟩ := look_eval c84 ok.good (w := iget ws w.toNat) (both := false) (a := lo) (b := iget H.func l.natAbs) hx
           (by ev [E, hornV, get11, get14, get_int_ints hw.1 hw.2, get_ints' hfY])
         obtain ⟨e1, h1, h⟩ := seq_some h
         obtain ⟨x, hx, rfl⟩ := set_some h1
@@ -254,7 +254,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
         have hw1 : 0 ≤ w + 1 ∧ w + 1 < ws.length := by
           apply Classical.byContradiction; intro hw1
           ev_at hx [E, hornV, get12, get14, get_ints_none hw1]
-        obtain ⟨up', rfl, hup'⟩ := look_eval c79 ok.good (w := iget ws (w + 1).toNat) (both := false) (a := up) (b := iget H.up l.natAbs) hx
+        obtain ⟨up', rfl, hup'⟩ := look_eval c84 ok.good (w := iget ws (w + 1).toNat) (both := false) (a := up) (b := iget H.up l.natAbs) hx
           (by ev [E, hornV, get12, get14, get_int_ints hw1.1 hw1.2, get_ints' huY])
         obtain ⟨x, hx, rfl⟩ := set_some h
         obtain rfl : x = .int (w + 2) := Option.some.inj (hx.symm.trans (by ev [E]))
@@ -321,7 +321,7 @@ theorem sides_some {H : HornD} (ok : H.Ok) {c : List Int} (hsc : Scope H.n c) {s
         have hw : 0 ≤ w ∧ w < ws.length := by
           apply Classical.byContradiction; intro hw
           ev_at hx [E, hornV, get14, get_ints_none hw]
-        obtain ⟨b2, rfl, hb2⟩ := look_eval c79 ok.good (w := iget ws w.toNat) (both := true) (a := b) (b := X) hx
+        obtain ⟨b2, rfl, hb2⟩ := look_eval c84 ok.good (w := iget ws w.toNat) (both := true) (a := b) (b := X) hx
           (by ev [E, hornV, get14, get_int_ints hw.1 hw.2])
         obtain ⟨x, hx, rfl⟩ := set_some h
         obtain rfl : x = .int (w + 1) := Option.some.inj (hx.symm.trans (by ev [E]))

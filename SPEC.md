@@ -253,7 +253,7 @@ If `vars` are all variables, `assumedFalse` is empty and `clauseSet` has all cla
 | Function | Result |
 |---|---|
 | `start(F)`, `learn(D, steps)` | clauses, each by unit propagation over the given earlier ones, as in LRAT |
-| `index(D)` | for each literal, the set of clauses with it |
+| `index(D)` | for each literal, the set of clauses with it, also in pieces of 30 clauses, so that a long branch adds its clauses piece by piece |
 | `empty(D, show, opt)` | the component without variables, `n = 1` |
 | `product(x, y)` | two components without a common variable: `x.n * y.n` |
 | `split(D, X, p, q, s)` | a decision: the sum of both sides. Given clauses lead to the literals of each side by unit propagation |
@@ -266,7 +266,8 @@ A side can also set hidden variables that nothing forces (`chosen`): it is enoug
 `check --invariants` also evaluates the invariant of each entry. That is only for tests on very small formulas.
 A long list of steps can be cut into several calls of `learn`; the clauses keep their numbers.
 
-Open: sets of clauses take one bit for each clause of `F`, which is slow above about 100,000 clauses.
+Open: sets of clauses take one bit for each clause of `F`. A long branch builds its sets from pieces, but the other steps still work on
+whole sets, which is slow above about 100,000 clauses.
 
 ## 11. The libraries `arjun` and `simplify`
 

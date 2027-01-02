@@ -37,7 +37,7 @@ theorem HornD.Ok.rel {H : HornD} (ok : H.Ok) {P : Nat} (hP : P < H.ps.length) {V
       apply Classical.byContradiction; intro h0; simp [h0] at hg
     rw [least_free (ok := toGates_ok ok.gates ok.forcing) (σ := ofRow r) h0, a v h1 h2]
 
-variable {C : Calls} (hH : C[74]? = some horn.Horn.invariant.call) (hR : C[46]? = some diagrams.Relation.invariant.call)
+variable {C : Calls} (hH : C[79]? = some horn.Horn.invariant.call) (hR : C[51]? = some diagrams.Relation.invariant.call)
 
 include hH hR in
 theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call := by
@@ -48,7 +48,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   obtain ⟨vs, rfl⟩ := (ints_ok _).mp hvs
   obtain ⟨w, rfl⟩ := (ints_ok _).mp hw
   have c16 : horn.hornRelation.calls[16]? = some components.setOf.call := rfl
-  have c79 : horn.hornRelation.calls[79]? = some horn.look.call := rfl
+  have c84 : horn.hornRelation.calls[84]? = some horn.look.call := rfl
   let E (a b : Value) : Env := [hornV H, .int p, ints vs, .int R, ints w, a, b]
   obtain ⟨env, h, hr⟩ := call_some h
   have eE : [hornV H, .int p, ints vs, .int R, ints w] ++ List.replicate horn.hornRelation.locals (Value.int 0) =
@@ -67,7 +67,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   obtain ⟨KP, eKP⟩ := Int.eq_ofNat_of_zero_le hp1
   obtain ⟨e1, h1, h⟩ := seq_some h
   obtain ⟨x, hx, rfl⟩ := set_some h1
-  obtain ⟨m, rfl, -, -, -, -, hm0, hm1, hm⟩ := look_eval c79 ok.good (w := iget w 0) (both := false) (a := (pget H.ps P).bad)
+  obtain ⟨m, rfl, -, -, -, -, hm0, hm1, hm⟩ := look_eval c84 ok.good (w := iget w 0) (both := false) (a := (pget H.ps P).bad)
     (b := H.out) hx (by
       have : 0 < w.length := by
         apply Classical.byContradiction; intro hw0
@@ -79,7 +79,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   have hw1 : 1 < w.length := by
     apply Classical.byContradiction; intro hw1
     ev_at hz [E, hornV, get14, get_ints_none (show ¬ (0 ≤ (1 : Int) ∧ (1 : Int) < w.length) by omega)]
-  obtain ⟨z0, rfl, hR0, hR1, -, -, -, -, h0⟩ := look_eval c79 ok.good (w := iget w 1) (both := true) (a := R) (b := m) hz
+  obtain ⟨z0, rfl, hR0, hR1, -, -, -, -, h0⟩ := look_eval c84 ok.good (w := iget w 1) (both := true) (a := R) (b := m) hz
     (by ev [E, hornV, get14, get_int_ints (cs := w) (j := 1) (by omega) (by omega)])
   obtain rfl : z0 = 0 := by ev_at hz0 []; exact hz0.symm
   obtain ⟨hq, rfl⟩ := require_some h
@@ -87,7 +87,7 @@ theorem hornRelation_keeps : Keeps C horn.hornRelation horn.hornRelation.call :=
   have hw2 : 2 < w.length := by
     apply Classical.byContradiction; intro hw2
     ev_at hz [E, hornV, get14, get_ints_none (show ¬ (0 ≤ (2 : Int) ∧ (2 : Int) < w.length) by omega)]
-  obtain ⟨z1, rfl, -, -, -, -, -, -, h1⟩ := look_eval c79 ok.good (w := iget w 2) (both := false) (a := R) (b := m) hz
+  obtain ⟨z1, rfl, -, -, -, -, -, -, h1⟩ := look_eval c84 ok.good (w := iget w 2) (both := false) (a := R) (b := m) hz
     (by ev [E, hornV, get14, get_int_ints (cs := w) (j := 2) (by omega) (by omega)])
   obtain rfl : z1 = 1 := by ev_at hz1 []; exact hz1.symm
   obtain ⟨RN, rfl⟩ := Int.eq_ofNat_of_zero_le hR0

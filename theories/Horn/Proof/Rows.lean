@@ -241,13 +241,13 @@ theorem horned_run {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {
     horn.horned.call [cnfValue n cs, ints lit, cls forcing, ints order, ints fix, .int out, .int K, ints func, ints up, nodesV ds, partsV ps] =
       some (.bool (hornedB n cs lit forcing order place fix out K func up ds ps)) := by
   have c0 : horn.horned.calls[0]? = some cnf.assignments.call := rfl
-  have c43 : horn.horned.calls[43]? = some diagrams.values.call := rfl
+  have c48 : horn.horned.calls[48]? = some diagrams.values.call := rfl
   have c5 : horn.horned.calls[5]? = some cnf.holds.call := rfl
-  have c64 : horn.horned.calls[64]? = some horn.least.call := rfl
-  have c71 : horn.horned.calls[71]? = some horn.bounded.call := rfl
-  have c70 : horn.horned.calls[70]? = some horn.fixed.call := rfl
-  have c69 : horn.horned.calls[69]? = some horn.defined.call := rfl
-  have c72 : horn.horned.calls[72]? = some horn.partsHold.call := rfl
+  have c69 : horn.horned.calls[69]? = some horn.least.call := rfl
+  have c76 : horn.horned.calls[76]? = some horn.bounded.call := rfl
+  have c75 : horn.horned.calls[75]? = some horn.fixed.call := rfl
+  have c74 : horn.horned.calls[74]? = some horn.defined.call := rfl
+  have c77 : horn.horned.calls[77]? = some horn.partsHold.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts hg
   obtain ⟨hfl, -, ho, hcl⟩ := forcingOkB_facts hf
   obtain ⟨-, hfx, hfn, hup, -, hout, hv, hp⟩ := gateShapedB_facts hsh
@@ -283,8 +283,8 @@ theorem horned_run {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {
         obtain ⟨a1, a2, a3, a4⟩ := hp p hp'
         exact ⟨a1, a2, a3, by simpa using a4⟩)
       rw [hbe] at hdef hph
-      ev [E, horn.horned, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, hrk, c43, values_run hs hr,
-        c5, holds_run hr hc, hvo, c64, hbl, c71, hbnd, c70, hfix, c69, hdef, c72, hph, F, rowB, Gt, Bool.and_assoc])
+      ev [E, horn.horned, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, hrk, c48, values_run hs hr,
+        c5, holds_run hr hc, hvo, c69, hbl, c76, hbnd, c75, hfix, c74, hdef, c77, hph, F, rowB, Gt, Bool.and_assoc])
   obtain ⟨b, c, d, f, g, h, rfl⟩ := hq
   rw [List.take_length] at h1
   refine call_run (seq_run (e := E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)) ?_

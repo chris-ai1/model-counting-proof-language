@@ -130,9 +130,9 @@ theorem look_some {fs : List RFact} {w a b : Int} {both : Bool} {x : Value}
 variable {C : Calls}
 
 /-- A call of `look` in the body of a function, with a good list of facts. -/
-theorem look_eval (hC : C[79]? = some horn.look.call) {n : Nat} {ds : List Raw} {fs : List RFact} (g : FactsGood n ds fs)
+theorem look_eval (hC : C[84]? = some horn.look.call) {n : Nat} {ds : List Raw} {fs : List RFact} (g : FactsGood n ds fs)
     {args : Expr} {env : Env} {w a b : Int} {both : Bool} {x : Value}
-    (h : (Expr.call 79 args).eval C env = some x) (ha : args.eval C env = some (.list ⟨[factsV fs, .int w, .bool both, .int a, .int b]⟩)) :
+    (h : (Expr.call 84 args).eval C env = some x) (ha : args.eval C env = some (.list ⟨[factsV fs, .int w, .bool both, .int a, .int b]⟩)) :
     ∃ r : Int, x = .int r ∧ Is ds both a b r := by
   rw [eval_call hC ha] at h
   obtain ⟨k, rfl, hk, eb, eab, rfl⟩ := look_some h

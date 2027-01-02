@@ -45,7 +45,7 @@ theorem pattern_run (U : List Int) (j : Nat) : tables.pattern.call [ints U, .int
   · ev []
   · intro k h a
     have h : k < U.length := by simpa using h
-    ev [get_ints h, show tables.pattern.calls[62]? = some tables.sign.call from rfl, sign_run,
+    ev [get_ints h, show tables.pattern.calls[67]? = some tables.sign.call from rfl, sign_run,
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
   · have : ints (pat U j) = .list ((List.range U.length).map fun k => Value.int ((if j.testBit k then 1 else -1) * U.getD k 0)).toArray := by
       simp [ints, pat, List.map_map]
@@ -99,7 +99,7 @@ theorem fixedWay_run {b : List Bool} {cs : List (List Int)} {V W K : Nat} {A : L
   · intro k h a
     have hm := List.getElem_mem h
     ev [get_rows h, show tables.fixedWay.calls[13]? = some components.settled.call from rfl, settled_run (table_length hm) hc,
-      show tables.fixedWay.calls[65]? = some tables.allFixed.call from rfl, allFixed_run (table_length hm) hA,
+      show tables.fixedWay.calls[70]? = some tables.allFixed.call from rfl, allFixed_run (table_length hm) hA,
       show tables.fixedWay.calls[10]? = some components.restrict.call from rfl, restrict_run hm, row_inj, fixedB]
 
 theorem fixedCount_run {cs : List (List Int)} {V W K : Nat} {A : List Int} (hc : InScope n cs) (hA : Scope n A) :
@@ -110,7 +110,7 @@ theorem fixedCount_run {cs : List (List Int)} {V W K : Nat} {A : List Int} (hc :
   · exact places
   · ev []
   · intro k h a
-    ev [get_rows h, show tables.fixedCount.calls[66]? = some tables.fixedWay.call from rfl, fixedWay_run hc hA]
+    ev [get_rows h, show tables.fixedCount.calls[71]? = some tables.fixedWay.call from rfl, fixedWay_run hc hA]
   · rw [exec_put]; ev [tables.fixedCount, List.replicate, show tables.fixedCount.calls[0]? = some cnf.assignments.call from rfl, assignments_run]
 
 /-- As `lower_of`, with literals. -/
@@ -191,12 +191,12 @@ theorem entryHolds_run {cs : List (List Int)} {S O V K j : Nat} {U : List Int} {
     tables.entryHolds.call [cnfValue n cs, .int S, .int O, .int V, ints U, .int K, .int j, .int m] =
       some (.bool (entryB cs n S O V U K j m)) := by
   have c15 : tables.entryHolds.calls[15]? = some components.extendableCount.call := rfl
-  have c63 : tables.entryHolds.calls[63]? = some tables.pattern.call := rfl
-  have c64 : tables.entryHolds.calls[64]? = some tables.negated.call := rfl
-  have c67 : tables.entryHolds.calls[67]? = some tables.fixedCount.call := rfl
+  have c68 : tables.entryHolds.calls[68]? = some tables.pattern.call := rfl
+  have c69 : tables.entryHolds.calls[69]? = some tables.negated.call := rfl
+  have c72 : tables.entryHolds.calls[72]? = some tables.fixedCount.call := rfl
   have hA := scope_pat hU j
   unfold tables.entryHolds.call Fn.run tables.entryHolds
-  ev [Stmt.exec, List.replicate, update, Value.put, c15, c63, c64, c67, pattern_run, negated_run, extendableCount_run hc (scope_neg hA),
+  ev [Stmt.exec, List.replicate, update, Value.put, c15, c68, c69, c72, pattern_run, negated_run, extendableCount_run hc (scope_neg hA),
     fixedCount_run hc hA, entryB]
 
 theorem entry_iff {cs : List (List Int)} {n S O V K j m : Nat} {U : List Int} (hc : InScope n cs) (hU : Asc n U) :
@@ -222,7 +222,7 @@ theorem entriesHold_run {cs : List (List Int)} {S O V K : Nat} {U : List Int} {m
   · ev []
   · intro k h b
     have h : k < ms.length := by simpa using h
-    ev [get_ints h, show tables.entriesHold.calls[68]? = some tables.entryHolds.call from rfl, entryHolds_run hc hU,
+    ev [get_ints h, show tables.entriesHold.calls[73]? = some tables.entryHolds.call from rfl, entryHolds_run hc hU,
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
 
 /-- All entries are right, for numbers that are not negative. -/
@@ -269,7 +269,7 @@ theorem ascending_run (n : Int) (vs : List Int) : tables.ascending.call [.int n,
   · ev []
   · intro k h b
     have h : k < vs.length := by simpa using h
-    ev [get_ints h, show tables.ascending.calls[70]? = some tables.before.call from rfl, before_run h,
+    ev [get_ints h, show tables.ascending.calls[75]? = some tables.before.call from rfl, before_run h,
       List.getD_eq_getElem?_getD (l := vs) (i := k), List.getElem?_eq_getElem h]
 
 theorem ascB_iff {n : Nat} {vs : List Int} : ascB n vs = true ↔ Asc n vs := by
