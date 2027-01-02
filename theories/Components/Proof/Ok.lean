@@ -25,7 +25,9 @@ def IsDetermined (v : Value) : Prop :=
     v = .list #[cnfValue n cs, .int S, .int O]
 
 def IsIndex (v : Value) : Prop :=
-  ∃ (n : Int) (cs : List (List Int)) (occ : Value), components.occurrences.call [cnfValue n cs] = some occ ∧ v = .list #[cnfValue n cs, occ]
+  ∃ (n : Int) (cs : List (List Int)) (occ ps pl : Value), components.occurrences.call [cnfValue n cs] = some occ ∧
+    components.pieces.call [cnfValue n cs] = some ps ∧ components.places.call [.int (n + cs.length)] = some pl ∧
+    v = .list #[cnfValue n cs, occ, ps, pl]
 
 def IsCounted (v : Value) : Prop :=
   ∃ (n : Nat) (cs : List (List Int)) (vs : List Int), InScope n cs ∧ Vars n vs ∧
@@ -107,17 +109,25 @@ theorem implied_iff (hC : C[8]? = some components.Implied.invariant.call) {v : V
 
 /-! `Index` -/
 
-theorem index_iff (hC : C[28]? = some components.Index.invariant.call) {v : Value} : components.Index.Ok C v → IsIndex v := by
-  rintro ⟨⟨x, _, rfl, hF, y, _, e, hy, e'⟩, _, _, hr, e'', h⟩
-  cases e; cases e'; cases e''
+theorem index_iff (hC : C[31]? = some components.Index.invariant.call) {v : Value} : components.Index.Ok C v → IsIndex v := by
+  rintro ⟨⟨x, _, rfl, hF, y, _, e1, -, z, _, e2, -, w, _, e3, -, e4⟩, _, _, hr, e5, h⟩
+  cases e1; cases e2; cases e3; cases e4; cases e5
   cases hC.symm.trans hr
   obtain ⟨_, h1, h⟩ := call_some h
   cases h1
   obtain ⟨n, cs, rfl⟩ := cnf_ok.mp hF
-  obtain ⟨z, h1, h2⟩ := eq_true h
-  cases h1
-  rw [eval_call (run := components.occurrences.call) rfl (vs := [cnfValue n cs]) rfl] at h2
-  exact ⟨n, cs, _, h2, rfl⟩
+  obtain ⟨h, h3⟩ := and_true h
+  obtain ⟨h1, h2⟩ := and_true h
+  obtain ⟨a, ha, h1⟩ := eq_true h1
+  cases ha
+  obtain ⟨b, hb, h2⟩ := eq_true h2
+  cases hb
+  obtain ⟨c, hc, h3⟩ := eq_true h3
+  cases hc
+  rw [eval_call (run := components.occurrences.call) rfl (vs := [cnfValue n cs]) rfl] at h1
+  rw [eval_call (run := components.pieces.call) rfl (vs := [cnfValue n cs]) rfl] at h2
+  rw [eval_call (run := components.places.call) rfl (vs := [.int (n + cs.length)]) (by ev [cnfValue])] at h3
+  exact ⟨n, cs, _, _, _, h1, h2, h3, rfl⟩
 
 /-! `Component` -/
 

@@ -34,7 +34,7 @@ theorem same_problem {C : Calls} {a b : Expr} {env} {n m cs ds vs ws} (h : (Expr
   rw [hb, ← h1] at h2
   exact problem_inj (Option.some.inj h2)
 
-theorem atMost_iff (hC : C[42]? = some arjun.AtMost.invariant.call) {v : Value} : arjun.AtMost.Ok C v ↔ IsAtMost v := by
+theorem atMost_iff (hC : C[47]? = some arjun.AtMost.invariant.call) {v : Value} : arjun.AtMost.Ok C v ↔ IsAtMost v := by
   have c2 : arjun.AtMost.invariant.calls[2]? = some cnf.wellFormed.call := rfl
   have c17 : arjun.AtMost.invariant.calls[17]? = some components.projectedCount.call := rfl
   constructor
@@ -76,7 +76,7 @@ theorem bit_some {a v : Value} (h : Op1.eval .bit a = some v) : ∃ k : Nat, a =
   | .bool _ => cases h
   | .list _ => cases h
 
-theorem reduced_iff (hC : C[43]? = some arjun.Reduced.invariant.call) {v : Value} : arjun.Reduced.Ok C v ↔ IsReduced v := by
+theorem reduced_iff (hC : C[48]? = some arjun.Reduced.invariant.call) {v : Value} : arjun.Reduced.Ok C v ↔ IsReduced v := by
   have c2 : arjun.Reduced.invariant.calls[2]? = some cnf.wellFormed.call := rfl
   have c17 : arjun.Reduced.invariant.calls[17]? = some components.projectedCount.call := rfl
   constructor
