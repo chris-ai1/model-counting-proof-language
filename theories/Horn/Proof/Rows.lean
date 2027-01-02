@@ -11,10 +11,10 @@ variable {C : Calls}
 
 /-! Numbers below 0 where the checks want none -/
 
-theorem gatesOk_neg (n : Int) (lit : List Int) {G : Int} (hG : G < 0) :
+theorem gatesOk_neg (n : Nat) (lit : List Int) {G : Int} (hG : G < 0) :
     horn.gatesOk.call [.int n, ints lit, .int G] = some (.bool false) := by
   refine call_run (seq_run (e := [.int n, ints lit, .int G, .bool false, .int 0]) ?_ (ite_no rfl rfl)) rfl
-  rw [exec_put]; ev [horn.gatesOk, List.replicate, hG]
+  rw [exec_put]; ev [horn.gatesOk, List.replicate, hG, bit_succ]
 
 theorem gateShaped_neg (n : Int) (lit fix : List Int) {out K : Int} (func up : List Int) (size : Int) (ps : List RPart)
     (hneg : out < 0 ∨ K < 0) :
@@ -33,12 +33,27 @@ theorem gatesOkB_facts {n : Nat} {lit : List Int} {G : Nat} (h : gatesOkB n lit 
     lit.length = n + 1 ∧ iget lit 0 = 0 ∧
       ∀ v ≤ n, (iget lit v = 0 ∨ iget lit v = v ∨ iget lit v = -(v : Int)) ∧ (G.testBit v = !decide (iget lit v = 0)) := by
   simp only [gatesOkB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hl, h0⟩, ha⟩ := h
+  obtain ⟨⟨⟨hl, -⟩, h0⟩, ha⟩ := h
   have hl' : lit.length = n + 1 := by omega
   refine ⟨hl', h0, fun v hv => ?_⟩
   have := all_range ha (i := v) (by omega)
   simp only [gateB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
   exact ⟨by rcases this.1 with (h | h) | h <;> simp [h], this.2⟩
+
+/-- The gates are variables 1 to n, so the mask of the variables keeps them all. -/
+theorem gates_full {n : Nat} {lit : List Int} {G : Nat} (h : gatesOkB n lit G = true) : G &&& full n = G := by
+  have hG : G < 2 ^ (n + 1) := by
+    simp only [gatesOkB, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.1.1.2
+  obtain ⟨-, h0, ha⟩ := gatesOkB_facts h
+  apply Nat.eq_of_testBit_eq; intro v
+  rw [Nat.testBit_and, full_bit]
+  by_cases hv : v = 0
+  · subst hv; rw [(ha 0 (by omega)).2, h0]; simp
+  · by_cases hn : v ≤ n
+    · simp [show 1 ≤ v by omega, hn]
+    · have : G.testBit v = false :=
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hG (Nat.pow_le_pow_right (by omega) (by omega)))
+      simp [this]
 
 theorem iget_abs {n : Nat} {lit : List Int} {G : Nat} (h : gatesOkB n lit G = true) (v : Nat) : (iget lit v).natAbs ≤ n := by
   obtain ⟨hl, -, hv⟩ := gatesOkB_facts h
@@ -243,11 +258,11 @@ theorem horned_run {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {
   have c0 : horn.horned.calls[0]? = some cnf.assignments.call := rfl
   have c48 : horn.horned.calls[48]? = some diagrams.values.call := rfl
   have c5 : horn.horned.calls[5]? = some cnf.holds.call := rfl
-  have c69 : horn.horned.calls[69]? = some horn.least.call := rfl
-  have c76 : horn.horned.calls[76]? = some horn.bounded.call := rfl
-  have c75 : horn.horned.calls[75]? = some horn.fixed.call := rfl
-  have c74 : horn.horned.calls[74]? = some horn.defined.call := rfl
-  have c77 : horn.horned.calls[77]? = some horn.partsHold.call := rfl
+  have c78 : horn.horned.calls[78]? = some horn.least.call := rfl
+  have c88 : horn.horned.calls[88]? = some horn.bounded.call := rfl
+  have c87 : horn.horned.calls[87]? = some horn.fixed.call := rfl
+  have c86 : horn.horned.calls[86]? = some horn.defined.call := rfl
+  have c89 : horn.horned.calls[89]? = some horn.partsHold.call := rfl
   obtain ⟨hl, -, hlv⟩ := gatesOkB_facts hg
   obtain ⟨hfl, -, ho, hcl⟩ := forcingOkB_facts hf
   obtain ⟨-, hfx, hfn, hup, -, hout, hv, hp⟩ := gateShapedB_facts hsh
@@ -284,7 +299,7 @@ theorem horned_run {n : Nat} {cs : List (List Int)} {lit : List Int} {G : Nat} {
         exact ⟨a1, a2, a3, by simpa using a4⟩)
       rw [hbe] at hdef hph
       ev [E, horn.horned, Stmt.nth, Stmt.drop, Stmt.round, Stmt.exec, noPath, update, Value.put, get_rows hk, hrk, c48, values_run hs hr,
-        c5, holds_run hr hc, hvo, c69, hbl, c76, hbnd, c75, hfix, c74, hdef, c77, hph, F, rowB, Gt, Bool.and_assoc])
+        c5, holds_run hr hc, hvo, c78, hbl, c88, hbnd, c87, hfix, c86, hdef, c89, hph, F, rowB, Gt, Bool.and_assoc])
   obtain ⟨b, c, d, f, g, h, rfl⟩ := hq
   rw [List.take_length] at h1
   refine call_run (seq_run (e := E (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0) (.int 0)) ?_
