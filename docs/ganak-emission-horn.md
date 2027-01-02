@@ -5,7 +5,7 @@ computes the least value of each gate as a function of the shown variables, and 
 under which no test fails.
 
 **State:** proven. `check-horn` is the checker with the proof built in, and prints `PROVEN n`. `tests/random/gen_horn.py`
-compares it with brute force. How the proof goes is at the end.
+compares it with brute force. How the proof goes is in the section on `horn` of [SPEC.md](../SPEC.md).
 
 The header of the certificate is `library horn`, which imports `diagrams`.
 
@@ -39,8 +39,7 @@ All diagrams are nodes of one list. Node 0 is false, node 1 is true, a node is `
     h := hornGrow h m                         the nodes go to the end of the list
 
 All that the certificate says about 'and' and 'or' of two nodes is one list of facts, which every later line can use by its
-number. A pair of nodes needs one fact, however often it is met. This is what keeps the certificate small: in the first draft
-each 'and' had its own list of steps, and the same pairs were written again and again.
+number. A pair of nodes needs one fact, however often it is met. This is what keeps the certificate small.
 
     f := literal list(Fact) [[both,a,b,v,r,lo,hi], ..]
     h := hornFacts h f
@@ -81,26 +80,3 @@ function (`hornUpper`), and `x` is the body outside these.
 All parts are joined (`hornJoin`), and the one that is left becomes a `Relation` of `diagrams.lib`, which `ddCount` counts:
 
     x := hornRelation h p vs r w              r: the node that is true where part p is not bad and 'out' is false
-
-## The proof
-
-The library is proven as the others are: `theories/Horn/Proof/*.lean`, `theories/Horn/Theorem.lean` (`Cert.Horn.certified`, with
-the standard axioms only), and the sealed checker `check-horn`. The mathematics is about a model of the library in Lean (`Gates`,
-`FactOk`, `HornD.Ok`): `Facts.lean` (`facts_sound`) and `Math.lean` (`least_free`, `least_gate`, `least_below`, `forcing_true`,
-`covered_true`). `Ok.lean` says what the invariant of `Horn` is (`horn_iff`), `Meaning.lean` and `Rows.lean` that the helper
-functions compute it, `Sem.lean` what it means row by row (`RowP`), and `Keeps.lean`, `Parts.lean`, `Sides.lean`, `Force.lean` and
-`Relation.lean` that each function keeps it. `Admitted.lean` puts them together. The steps:
-
-1. Facts. If `factsOk`, then for each fact the value of `r` is the 'and' or the 'or' of the values of `a` and `b`, under every
-   assignment: by induction on the number of the fact, with `ev_below` of `Diagrams/Proof/Math.lean` for the step at `v`.
-   `look` then gives this for the node it returns.
-2. The least assignment `least`: (a) it is the given assignment on the variables that are no gates; (b) for a gate `y`, `lit[y]`
-   is true in it if and only if a clause of `forcing[y]` has all other literals false in it, by induction along `order`, since
-   `forcingOk` puts the gates that these clauses read before `y`; (c) in a model, `lit[y]` is true wherever it is true in the
-   least assignment of that model: the forcing clauses are clauses of the formula.
-3. `sides`: where `out` is false, `body` is true exactly where all literals that are no heads are false in the least assignment;
-   `lo` is true only where a head is true in it; and in a model, a true head makes `up` true.
-4. Each function keeps `horned`: `hornForce` by 2b and 3; `hornForcing` by 2b; `hornCovered` by 2b, with the hit of the clause
-   that fires; `hornTrue` and `hornClause` by 3 and 2c; `hornUpper` by 3 and 2c; `hornExclude` and `hornFix` because all that is
-   said is said where `out` is false, and `out` only grows.
-5. `hornRelation`: the least assignment is the value of the hidden variables that `RelOk.ways` asks for.
