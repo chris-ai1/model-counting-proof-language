@@ -180,7 +180,7 @@ when the functions get other numbers.
 | Claim | Libraries | The answer |
 |---|---|---|
 | `CountsModels` | `count`, `clauses` | is its number of models |
-| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
+| `CountsProjected` | `components`, `arjun`, `tables`, `diagrams`, `horn`, `cover`, `cubes`, `ganak` | is the number of ways to set the shown variables that are part of a model. The input is the CNF with a list of these |
 | `CountsWeighted` | `weights`, `warjun` | is `[re, im, den]`, and `(re + im i) / den` is the weighted count: the sum, over the ways to set the shown variables that are part of a model, of the product of the weights of the literals that are true. The input is the CNF with the shown variables and a pair of weights for each variable. See `Meaning/Weighted.lean` |
 | `Simplifies` | `simplify` | is `[problem, k]`: the count of the input is `2^k` times the count of this problem |
 | `DecidesModels` | `sat` | is `[true, literals]`, and all assignments that make these literals true are models, and there is one; or `[false, []]`, and there is no model |
@@ -378,6 +378,71 @@ as the prover's work, and the new diagram can be reduced. A step of `ddCofactor`
 Only `ddCount` needs an order of the variables: `rank` has a number for each, which grows along each edge. Then the two nodes below a
 node do not depend on its variable, and `2 * counts[i] == counts[lo] + counts[hi]`, where `counts[1]` is 2 to the number of shown
 variables of `x`. See `docs/ganak-emission-diagrams.md`.
+
+### The library `horn`
+
+It imports `diagrams`, for projected counts where the hidden variables are gates that clauses force one way (the polarity route of
+Ganak). It is proven: `check-horn` says `PROVEN`.
+
+    import diagrams
+    record Fact(both, a, b, v, r, lo, hi)
+    record Part(vars, clauseSet, bad)
+    record Nodes(pieces, starts, size, rounds)
+    record Facts(pieces, starts, size, rounds)
+    record Horn(F, show, opt, lit, gates, forcing, order, place, fix, out, known, func, up, nodes, facts, parts)
+      invariant wellFormed(F) and .. and gatesOk(..) and forcingOk(..) and nodesOk(..) and factsOk(..) and gateShaped(..) and horned(..)
+
+A gate `y` has a forced literal `lit[y]`, `y` or `-y`; `gates` is their set, and no gate is shown. `forcing[y]` are the clauses that
+force `y`: they have `lit[y]` and no forced literal of another gate. `order` has the gates, each after those that its clauses read.
+For a way to set the variables that are no gates, the least assignment goes through the gates in this order and makes `lit[y]` true
+exactly if a clause of `forcing[y]` has all other literals false. All else that a `Horn` says is about this assignment:
+
+- `func[y]`: a node that is true where `lit[y]` is true in the least assignment; `up[y]`: an upper function, true where `lit[y]` is
+  true in a model.
+- a part: the clauses of `clauseSet`, with a node `bad`. No model makes `bad` true, and where it is false, the clauses are true in the
+  least assignment.
+- `out`: a node that no model makes true. All but what is said about models is only said where `out` is false. `fix` has the
+  literals of shown variables that are true there.
+
+All diagrams are nodes of one list, with node 0 false and node 1 true, and all that is known about `and` and `or` of two nodes is one
+list of facts. A fact is a step of `ddAnd`, with `both` for `and`: node `r` is the `and` or the `or` of `a` and `b`, in any order. The
+two lists are kept in pieces, one for each line that adds to them, so that a line does not copy the list; `starts` and `rounds`
+find the piece of a place by halving.
+
+| Function | Result |
+|---|---|
+| `hornStart(D, show, opt, lit, gates, forcing, order, place)` | the gates and their forcing clauses; the nodes 0 and 1, and part 0 without clauses |
+| `hornGrow(h, more)` | more nodes, at the end |
+| `hornFacts(h, more)` | more facts, at the end |
+| `hornPart(h, p)` | one more part, the same as part `p` |
+| `hornForce(h, y, atoms, ws, ors)` | `func[y]`: the `or` of the bodies of the clauses that force `y` |
+| `hornForcing(h, y, j, p)` | clause `forcing[y][j]` joins part `p` |
+| `hornCovered(h, i, t, hits, p)` | clause `i` joins part `p`: its literal at `t` is the other literal of a gate, and each clause that forces the gate has the negation of another of its literals |
+| `hornTrue(h, i, t, p, x, w)` | clause `i` joins part `p`: its literal at `t` is true where the part is not bad |
+| `hornClause(h, i, atoms, ws, p, x, w)` | clause `i` joins part `p`, which is now bad where node `x` is true as well |
+| `hornUpper(h, y, i, atoms, ws, z, w)` | a smaller upper function for `y`, from clause `i`, which has its other literal |
+| `hornWiden(h, y, z, w)` | a larger upper function for `y`: node `z` |
+| `hornExclude(h, p, w)` | `out` is now true where part `p` is bad as well |
+| `hornFix(h, l, x, w)` | the literal `l` of a shown variable is true where `out` is false |
+| `hornJoin(h, p, q, w)` | part `q` joins part `p`, and is empty afterwards |
+| `hornRelation(h, p, vs, r, w)` | a `Relation` of `diagrams`: node `r` is true where part `p` is not bad and `out` is false. The gates are its hidden variables, and its nodes are the whole list of nodes |
+
+The arguments `w` and `ws` name facts; the comments in `horn.lib` say which. So the count of the formula is the number of ways to set
+the shown variables where `out` and all bad nodes are false, and `ddCount` counts the relation of the part that is left once all are
+joined.
+
+Some lines take time in the size of the formula or of a list, not only in their own length: a clause that joins a part sets its bit
+in `clauseSet`, a number with one bit for each clause, and its variables in `vars`; a line that changes `func`, `up`, `fix` or
+`parts` copies that list; and `hornRelation` copies the whole list of nodes into the `Relation`.
+
+The proof is in `theories/Horn/Proof/`. `Facts.lean` shows that each fact is true under every assignment, by induction on its number,
+with the rule of `ddAnd` for the step at `v`. `Math.lean` has the least assignment: it is the given one on the variables that are no
+gates; `lit[y]` is true in it exactly if a clause of `forcing[y]` has all other literals false, by induction along `order`; and in a
+model, `lit[y]` is true where it is true in the least assignment. `Sides.lean` has what the three nodes of a clause mean: its body,
+`lo` and `up`. `Ok.lean` says what the invariant is, `Pieces.lean` and `More.lean` what the lists in pieces hold, `Meaning.lean`,
+`Rows.lean` and `Sem.lean` that the helper functions compute it, and `Keeps.lean`, `Parts.lean`, `Force.lean` and `Relation.lean` that
+each function keeps it. For `hornRelation`, the least assignment is the value of the hidden variables that `Relation` asks for.
+See `docs/ganak-emission-horn.md`.
 
 ## 14. The library `cover`
 

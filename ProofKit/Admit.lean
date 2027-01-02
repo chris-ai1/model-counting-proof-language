@@ -47,11 +47,11 @@ def first (t : TSyntax `tactic) : TacticM Unit := do
     evalTactic (← `(tactic| apply Cert.Library.admitted_of_all; intro i hi))
     let libC := mkIdent (lib ++ `lib)
     evalTactic (← `(tactic| replace hi : i < $(quote kinds.size) :=
-      (show ($libC).fns.length = $(quote kinds.size) from rfl) ▸ hi))
+      (show ($libC).fns.length = $(quote kinds.size) by decide +kernel) ▸ hi))
     match pre with
     | some h =>
       evalTactic (← `(tactic| by_cases hp : i < $(quote start)))
-      first (← `(tactic| exact $h i (Nat.lt_of_lt_of_le hp (by decide))))
+      first (← `(tactic| exact $h i (Nat.lt_of_lt_of_le hp (by decide +kernel))))
     | none => evalTactic (← `(tactic| have hp : ¬ i < 0 := Nat.not_lt_zero i))
     -- From the last function down: `i` is that one, or smaller.
     for k' in [0:kinds.size - start] do

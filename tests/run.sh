@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds everything, which checks the proofs, and runs the examples. Fails if one gives another result.
-cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun check-scaled || exit 1
+cd "$(dirname "$0")/.." && lake build ProofKit check check-count check-clauses check-components check-arjun check-simplify check-tables check-diagrams check-cover check-cubes check-ganak check-sat check-weights check-warjun check-scaled check-horn || exit 1
 lake env lean tests/CompiledCover.lean || exit 1
 bad=0
 t() {
@@ -88,6 +88,28 @@ t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-shown.cert exampl
 t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-both.cert examples/cover.input
 t "REJECTED 25 := cubes .. is refused" check-cubes tests/cubes-question.cert examples/cover.input
 t "REJECTED the library 'cover' is not the one that is proven" check-cubes examples/cover.cert examples/cover.cnf
+# Horn, with the invariant of every entry evaluated and without. Wrong: a fact with another node; a fixed literal that is not; a gate that
+# is not the one; a test whose part is not bad enough; a covered clause at another place; a literal that is not true; an upper function
+# that is too small; a relation with another root.
+both 4 horn --invariants examples/horn.cert examples/horn.input
+both 4 horn examples/horn.cert examples/horn.input
+t "REJECTED 13 := hornFacts .. is refused" check-horn tests/horn-fact.cert examples/horn.input
+t "REJECTED 27 := hornFix .. is refused" check-horn tests/horn-fix.cert examples/horn.input
+t "REJECTED 32 := hornForce .. is refused" check-horn tests/horn-force.cert examples/horn.input
+t "REJECTED 20 := hornClause .. is refused" check-horn tests/horn-clause.cert examples/horn.input
+t "REJECTED 63 := hornCovered .. is refused" check-horn tests/horn-covered.cert examples/horn.input
+t "REJECTED 77 := hornTrue .. is refused" check-horn tests/horn-true.cert examples/horn.input
+t "REJECTED 54 := hornUpper .. is refused" check-horn tests/horn-upper.cert examples/horn.input
+t "REJECTED 86 := hornRelation .. is refused" check-horn tests/horn-relation.cert examples/horn.input
+# hornStart: a shown gate, a gate that is no variable, a gate twice in the order, a forcing clause with two forced literals, two
+# gates that wait for each other. Then a node that tests a gate, a wrong fact, a part that is not there, a part joined with itself.
+for f in shown gates twice both cycle; do t "REJECTED 9 := hornStart .. is refused" check-horn tests/horn-$f.cert examples/horn.input; done
+t "REJECTED 11 := hornGrow .. is refused" check-horn tests/horn-grow.cert examples/horn.input
+t "REJECTED 23 := hornExclude .. is refused" check-horn tests/horn-exclude.cert examples/horn.input
+t "REJECTED 56 := hornPart .. is refused" check-horn tests/horn-part.cert examples/horn.input
+t "REJECTED 69 := hornJoin .. is refused" check-horn tests/horn-join.cert examples/horn.input
+t "REJECTED 82 := hornWiden .. is refused" check-horn tests/horn-widen.cert examples/horn.input
+t "REJECTED the library 'diagrams' is not the one that is proven" check-horn examples/diagrams.cert examples/diagrams.input
 # ganak.lib has all of them: the same certificates under its name, and one that uses a table and a diagram for two parts of a formula.
 both 6 ganak --invariants examples/ganak.cert examples/ganak.cnf
 both 6 ganak examples/ganak.cert examples/ganak.input
