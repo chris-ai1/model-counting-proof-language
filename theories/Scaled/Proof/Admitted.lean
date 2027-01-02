@@ -1,7 +1,8 @@
+import ProofKit.Admit
 import Warjun.Proof.Admitted
 /-
-The proof of `scaled.lib`: `scaled` keeps the invariant of `Scaled`. `warjun` is its only import, so the 112 functions of
-`warjun.lib` keep their numbers, and its proof holds as it is. The invariant of `Scaled` is function 112.
+The proof of `scaled.lib`: `scaled` keeps the invariant of `Scaled`. `warjun` is its only import, so the functions of
+`warjun.lib` keep their numbers, and its proof holds as it is.
 -/
 namespace Cert.Scaled
 open Cert Cert.Count Cert.Cnf Cert.Components Cert.Weights
@@ -32,12 +33,12 @@ theorem sproblem_ok {v : Value} : scaled.SProblem.Ok C v ↔ ∃ n cs vs wl f, v
   · rintro ⟨n, cs, vs, wl, f, rfl⟩
     exact ⟨_, _, rfl, wproblem_ok.mpr ⟨_, _, _, _, rfl⟩, _, _, rfl, (num_ok _).mpr ⟨_, rfl⟩, rfl⟩
 
-theorem scaled_iff (hC : C[112]? = some scaled.Scaled.invariant.call) {v : Value} : scaled.Scaled.Ok C v ↔ IsScaled v := by
-  have c2 : scaled.Scaled.invariant.calls[2]? = some cnf.wellFormed.call := rfl
-  have c48 : scaled.Scaled.invariant.calls[48]? = some weights.numMul.call := rfl
-  have c49 : scaled.Scaled.invariant.calls[49]? = some weights.numEqual.call := rfl
-  have c52 : scaled.Scaled.invariant.calls[52]? = some weights.okWeights.call := rfl
-  have c55 : scaled.Scaled.invariant.calls[55]? = some weights.weightedCount.call := rfl
+theorem scaled_iff (hC : C[scaled.Scaled.invariant.pos]? = some scaled.Scaled.invariant.call) {v : Value} : scaled.Scaled.Ok C v ↔ IsScaled v := by
+  have c2 : scaled.Scaled.invariant.calls[cnf.wellFormed.pos]? = some cnf.wellFormed.call := rfl
+  have c48 : scaled.Scaled.invariant.calls[weights.numMul.pos]? = some weights.numMul.call := rfl
+  have c49 : scaled.Scaled.invariant.calls[weights.numEqual.pos]? = some weights.numEqual.call := rfl
+  have c52 : scaled.Scaled.invariant.calls[weights.okWeights.pos]? = some weights.okWeights.call := rfl
+  have c55 : scaled.Scaled.invariant.calls[weights.weightedCount.pos]? = some weights.weightedCount.call := rfl
   constructor
   · rintro ⟨⟨x, _, rfl, hP, y, _, e, hy, e'⟩, _, _, hr, e'', h⟩
     cases e; cases e'; cases e''
@@ -75,7 +76,7 @@ theorem scaled_iff (hC : C[112]? = some scaled.Scaled.invariant.call) {v : Value
         rw [hx, fmul_num (by omega) (by have := (countF_num hw cs (setN vs)).1; omega)]
       simp [Expr.eval, c48, c49, c55, op_push, op_get, get0, get1, sproblemValue, weightedCount_run hc hv hw, numMul_run, numEqual_run, this]
 
-variable (hN : C[56]? = some weights.Weighted.invariant.call) (hS : C[112]? = some scaled.Scaled.invariant.call)
+variable (hN : C[weights.Weighted.invariant.pos]? = some weights.Weighted.invariant.call) (hS : C[scaled.Scaled.invariant.pos]? = some scaled.Scaled.invariant.call)
 
 include hN hS in
 theorem scaled_ok : Keeps C scaled.scaled scaled.scaled.call := by
@@ -98,7 +99,7 @@ theorem scaled_ok : Keeps C scaled.scaled scaled.scaled.call := by
   refine ⟨n, cs, vs, wl, f, fmul f x, hc, hv, hw, hf, fmul_den hf hd, by rw [fmul_num (by omega) (by omega), e], ?_⟩
   refine Option.some.inj (hr.symm.trans ?_)
   simp [scaled.scaled, Expr.eval, op_get, op_push, get0, get1, sproblemValue, wproblemValue, loc, List.replicate,
-    show scaled.scaled.calls[48]? = some weights.numMul.call from rfl, numMul_run]
+    show scaled.scaled.calls[weights.numMul.pos]? = some weights.numMul.call from rfl, numMul_run]
 
 /-! All functions -/
 
@@ -106,15 +107,7 @@ theorem has_warjun : Imports warjun.lib scaled.lib id := Library.imports_ok (by 
 
 set_option maxRecDepth 100000 in
 theorem admitted : scaled.lib.Admitted := by
-  refine Library.admitted_of_all fun i hi => ?_
-  have hi : i < 115 := hi
-  by_cases h1 : i < 112
-  · exact has_warjun.admitted Warjun.admitted (i := i) h1
-  · intro f run hf hr hc
-    have : i = 112 ∨ i = 113 ∨ i = 114 := by omega
-    rcases this with rfl | rfl | rfl
-    · cases hf; cases hc
-    · cases hf; cases hc
-    · cases hf; cases hr; exact scaled_ok rfl rfl
+  admitted_by scaled after warjun by fun _ h => has_warjun.admitted Warjun.admitted h with
+    | scaled => scaled_ok rfl rfl
 
 end Cert.Scaled

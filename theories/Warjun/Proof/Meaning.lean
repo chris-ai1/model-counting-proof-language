@@ -28,8 +28,8 @@ def plainB (wl : List (List Frac)) (A B : Nat) (vs : List Int) : Bool :=
 
 theorem plain_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (A B : Nat) {vs : List Int} (hs : Components.Vars n vs) :
     warjun.plain.call [wsValue wl, .int A, .int B, ints vs] = some (.bool (plainB wl A B vs)) := by
-  have c9 : warjun.plain.calls[9]? = some components.has.call := rfl
-  have c49 : warjun.plain.calls[49]? = some weights.numEqual.call := rfl
+  have c9 : warjun.plain.calls[warjun.has.pos]? = some components.has.call := rfl
+  have c49 : warjun.plain.calls[warjun.numEqual.pos]? = some weights.numEqual.call := rfl
   have one : Value.list #[.int 1, .int 0, .int 1] = fone.value := rfl
   refine (all_loop vs (fun v => A.testBit v.natAbs || !B.testBit v.natAbs ||
       (feq (fw wl v.natAbs true) fone && feq (fw wl v.natAbs false) fone)) (b := true)
@@ -74,7 +74,7 @@ theorem unused_run (cs : List (List Int)) (v : Int) : warjun.unused.call [cls cs
   · exact places
   · ev []
   · intro k h b
-    ev [get_cls h, show warjun.unused.calls[100]? = some warjun.without.call from rfl, without_run]
+    ev [get_cls h, show warjun.unused.calls[warjun.without.pos]? = some warjun.without.call from rfl, without_run]
   · simp [warjun.unused, Expr.eval, unusedB]
 
 theorem unused_iff {cs : List (List Int)} {x : Nat} (h : unusedB cs x = true) : ∀ c ∈ cs, ∀ l ∈ c, l.natAbs ≠ x := by
@@ -100,7 +100,7 @@ theorem cat_cls (a b : List (List Int)) : Op2.eval .cat (cls a) (cls b) = some (
 
 theorem wunits_run (n : Int) (cs : List (List Int)) (vs : List Int) (wl : List (List Frac)) (ls : List Int) :
     warjun.wunits.call [wproblemValue n cs vs wl, ints ls] = some (wproblemValue n (cs ++ against ls) vs wl) := by
-  have c104 : warjun.wunits.calls[104]? = some warjun.against.call := rfl
+  have c104 : warjun.wunits.calls[warjun.against.pos]? = some warjun.against.call := rfl
   unfold warjun.wunits.call Fn.run warjun.wunits
   ev [Stmt.exec, List.replicate, wproblemValue, cnfValue, c104, against_run, cat_cls]
 
@@ -116,10 +116,10 @@ def zerosB (wl : List (List Frac)) (S : Nat) (ls : List Int) : Bool :=
 
 theorem zeros_run {n : Nat} {wl : List (List Frac)} (hw : OkW n wl) (S : Nat) {ls : List Int} (hs : Scope n ls) :
     warjun.zeros.call [wsValue wl, .int S, ints ls] = some (.bool (zerosB wl S ls)) := by
-  have c9 : warjun.zeros.calls[9]? = some components.has.call := rfl
-  have c49 : warjun.zeros.calls[49]? = some weights.numEqual.call := rfl
-  have c65 : warjun.zeros.calls[65]? = some weights.shownWeight.call := rfl
-  have c77 : warjun.zeros.calls[77]? = some arjun.variable.call := rfl
+  have c9 : warjun.zeros.calls[warjun.has.pos]? = some components.has.call := rfl
+  have c49 : warjun.zeros.calls[warjun.numEqual.pos]? = some weights.numEqual.call := rfl
+  have c65 : warjun.zeros.calls[warjun.shownWeight.pos]? = some weights.shownWeight.call := rfl
+  have c77 : warjun.zeros.calls[warjun.variable.pos]? = some arjun.variable.call := rfl
   have zero : Value.list #[.int 0, .int 0, .int 1] = fzero.value := rfl
   refine (all_loop ls (fun l => S.testBit l.natAbs && feq (swF wl S l) fzero) (b := true)
     (E := fun a w => [wsValue wl, .int S, ints ls, a, w]) (w := .int 0) ?_ ?_ ?_).elim fun w h =>
